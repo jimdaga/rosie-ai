@@ -1,0 +1,66 @@
+# Local Agent
+
+## What This Is
+
+A personal AI assistant that runs locally and continuously ingests email and meeting notes from Google Workspace, building a queryable knowledge base about what you and your small team (3-8 people) are working on. Interact via CLI or a browser-based chat UI, with cloud AI (Claude/GPT) handling the reasoning.
+
+## Core Value
+
+Ask a natural language question about your team's work — like "What is Bob working on?" — and get an accurate, current answer drawn from emails and meeting notes, without manually reading everything yourself.
+
+## Requirements
+
+### Validated
+
+(None yet — ship to validate)
+
+### Active
+
+- [ ] Ingest Gmail messages continuously (near real-time)
+- [ ] Ingest Google Meet auto-generated meeting summaries (emailed)
+- [ ] Ingest linked Google Docs from meeting notes
+- [ ] Build and maintain a knowledge base of team members and their work
+- [ ] Answer natural language questions about team members' activities
+- [ ] CLI interface for querying the agent
+- [ ] Browser-based chat UI for querying the agent
+- [ ] Cloud AI integration (Claude or GPT) for reasoning over ingested data
+- [ ] Local agent code with all data stored locally
+- [ ] Near real-time data freshness (continuous sync)
+
+### Out of Scope
+
+- Calendar integration — deferred to future milestone
+- Jira integration — deferred to future milestone
+- Slack integration — deferred to future milestone (may have corporate access limitations)
+- Fully local LLM — cloud AI is acceptable
+- Mobile app — desktop only for now
+
+## Context
+
+- User is on Google Workspace (Gmail, Google Meet, Google Docs) through their company
+- Team is small (3-8 people), so data volume is manageable
+- User is new to agent development — this is a learning project as much as a product
+- Cloud AI APIs are acceptable for processing work data (no strict privacy constraints)
+- Python is the implementation language
+- Future extensibility to other tools (calendar, Jira, Slack) is a design consideration but not v1 scope
+
+## Constraints
+
+- **Platform**: macOS laptop — agent runs locally
+- **Language**: Python
+- **AI**: Cloud-based LLM (Claude or GPT API) — no local model requirement
+- **Data source**: Google Workspace (Gmail API, Google Docs API)
+- **Auth**: Google OAuth2 for API access
+- **Storage**: All ingested data stored locally on the laptop
+
+## Key Decisions
+
+| Decision | Rationale | Outcome |
+|----------|-----------|---------|
+| Cloud AI over local LLM | Simpler setup, better quality, user is learning | — Pending |
+| Python | Best ecosystem for AI/agent tooling | — Pending |
+| Both CLI and chat UI | User wants flexibility in interaction mode | — Pending |
+| Near real-time sync | User wants current answers, not stale data | — Pending |
+
+---
+*Last updated: 2026-04-03 after initialization*
