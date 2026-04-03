@@ -31,7 +31,7 @@
 ### Interface
 
 - [x] **INTF-01**: User can query the agent via CLI in the terminal
-- [ ] **INTF-02**: User can query the agent via browser-based chat UI
+- [x] **INTF-02**: User can query the agent via browser-based chat UI
 - [ ] **INTF-03**: Both interfaces share the same backend/knowledge base
 
 ## v2 Requirements
@@ -95,7 +95,7 @@
 | QUER-04 | Phase 2 | Complete |
 | QUER-05 | Phase 3 | Complete |
 | INTF-01 | Phase 3 | Complete |
-| INTF-02 | Phase 3 | Pending |
+| INTF-02 | Phase 3 | Complete |
 | INTF-03 | Phase 3 | Complete |
 
 **Coverage:**
