@@ -184,3 +184,16 @@ def sample_gdoc_with_table():
             ]
         }
     }
+
+
+@pytest.fixture
+def tmp_chroma_path(tmp_path):
+    """Temporary path for ChromaDB test databases."""
+    return str(tmp_path / "chroma_test")
+
+
+@pytest.fixture
+def vector_store(tmp_chroma_path):
+    """VectorStore instance with temporary ChromaDB path."""
+    from local_agent.embeddings.vectorstore import VectorStore
+    return VectorStore(persist_path=tmp_chroma_path)
