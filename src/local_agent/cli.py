@@ -5,6 +5,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 import os
 
+from rich.console import Console
 from local_agent.auth.oauth import get_credentials
 from local_agent.gmail.client import build_gmail_service
 from local_agent.gmail.sync import sync_messages
@@ -12,6 +13,7 @@ from local_agent.storage.database import get_db_connection, init_schema
 from local_agent.gdocs.client import build_docs_service
 from local_agent.indexing.orchestrator import run_indexing
 from local_agent.embeddings.vectorstore import VectorStore
+from local_agent.query import QueryEngine
 
 logger = structlog.get_logger()
 
@@ -71,6 +73,48 @@ def cmd_index(args):
     conn.close()
 
 
+def cmd_chat(args, input_fn=input):
+    """Start interactive chat with Rosie."""
+    data_dir, secrets_path = get_config()
+    data_dir.mkdir(parents=True, exist_ok=True)
+    chroma_path = str(data_dir / 'chroma_db')
+
+    # Initialize VectorStore and check if empty
+    vector_store = VectorStore(persist_path=chroma_path)
+    if vector_store.count() == 0:
+        console = Console()
+        console.print("[yellow]No indexed data found. Run \"local-agent index\" to build the knowledge base before chatting.[/yellow]")
+        return
+
+    # Initialize QueryEngine (uses ADC for auth, no API key needed)
+    engine = QueryEngine(vector_store=vector_store)
+    console = Console()
+
+    # REPL loop
+    while True:
+        try:
+            question = input_fn("rosie> ")
+            if question.strip().lower() in ('exit', 'quit'):
+                console.print("[dim]Goodbye.[/dim]")
+                break
+            if not question.strip():
+                continue
+
+            console.print()
+            console.print("[bold steel_blue1]Rosie:[/bold steel_blue1]")
+            for chunk in engine.query(question):
+                console.print(chunk, end="", highlight=False)
+            console.print()
+            console.print()
+
+        except KeyboardInterrupt:
+            console.print("\n[dim]Goodbye.[/dim]")
+            break
+        except Exception as e:
+            console.print(f"\n[red]{e}[/red]")
+            console.print()
+
+
 def main():
     """Main CLI entry point."""
     parser = argparse.ArgumentParser(prog='local-agent', description='Local AI Personal Knowledge Agent')
@@ -88,6 +132,10 @@ def main():
     # index command
     index_parser = subparsers.add_parser('index', help='Index synced content into the knowledge base')
     index_parser.set_defaults(func=cmd_index)
+
+    # chat command
+    chat_parser = subparsers.add_parser('chat', help='Start interactive chat with Rosie')
+    chat_parser.set_defaults(func=cmd_chat)
 
     args = parser.parse_args()
     if hasattr(args, 'func'):
