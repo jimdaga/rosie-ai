@@ -7,8 +7,8 @@
 
 ## Phases
 
-- [ ] **Phase 1: Foundation & Data Access** - Establish authentication, storage, and basic data ingestion
-- [ ] **Phase 2: Knowledge Base & RAG** - Build retrieval-augmented generation pipeline with embeddings and vector search
+- [x] **Phase 1: Foundation & Data Access** - Establish authentication, storage, and basic data ingestion
+- [x] **Phase 2: Knowledge Base & RAG** - Build retrieval-augmented generation pipeline with embeddings and vector search
 - [ ] **Phase 3: Query Interfaces** - Deploy CLI and web chat UI with agent orchestration
 - [ ] **Phase 4: Production Ready** - Enable continuous sync and finalize system reliability
 
@@ -73,7 +73,12 @@ Plans:
 5. Both CLI and web UI query the same backend knowledge base (no data divergence)
 6. Multi-turn conversations maintain context within a session
 
-**Plans:** TBD
+**Plans:** 3 plans
+
+Plans:
+- [ ] 03-01-PLAN.md — Shared query engine with Claude API streaming, RAG retrieval, and citation formatting
+- [ ] 03-02-PLAN.md — CLI chat REPL with Rich formatted streaming output
+- [ ] 03-03-PLAN.md — Streamlit web chat UI with sidebar stats and sync button
 
 ---
 
@@ -100,8 +105,8 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation & Data Access | 2/2 | Complete | 2026-04-03 |
-| 2. Knowledge Base & RAG | 1/3 | In Progress | - |
-| 3. Query Interfaces | 0/TBD | Not started | - |
+| 2. Knowledge Base & RAG | 3/3 | Complete | 2026-04-03 |
+| 3. Query Interfaces | 0/3 | In Progress | - |
 | 4. Production Ready | 0/TBD | Not started | - |
 
 ---
@@ -139,10 +144,10 @@ Plans:
 ## Notes
 
 **Granularity Calibration:** Coarse granularity applied by combining research's 5-phase suggestion into 4 phases:
-- Research Phase 1 (Foundation) + Phase 2 partial (basic ingestion) → Roadmap Phase 1
-- Research Phase 2 (RAG Pipeline) → Roadmap Phase 2
-- Research Phase 3 (CLI) + Phase 5 (Web UI) → Roadmap Phase 3
-- Research Phase 4 (Continuous Sync) → Roadmap Phase 4
+- Research Phase 1 (Foundation) + Phase 2 partial (basic ingestion) -> Roadmap Phase 1
+- Research Phase 2 (RAG Pipeline) -> Roadmap Phase 2
+- Research Phase 3 (CLI) + Phase 5 (Web UI) -> Roadmap Phase 3
+- Research Phase 4 (Continuous Sync) -> Roadmap Phase 4
 
 **Dependency Rationale:**
 - Phase 1 establishes data access (auth + storage) that all other phases require
