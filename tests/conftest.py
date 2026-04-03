@@ -207,3 +207,16 @@ def mock_vector_store():
     mock.get_existing_hashes.return_value = set()
     mock.count.return_value = 0
     return mock
+
+
+@pytest.fixture
+def mock_anthropic_vertex():
+    """Mock AnthropicVertex client for testing without API calls."""
+    mock_client = MagicMock()
+    mock_stream_ctx = MagicMock()
+    mock_stream_ctx.__enter__ = MagicMock(return_value=mock_stream_ctx)
+    mock_stream_ctx.__exit__ = MagicMock(return_value=False)
+    mock_stream_ctx.text_stream = iter(["Hello", " world"])
+    mock_stream_ctx.get_final_message.return_value = MagicMock(content=[MagicMock(text="Hello world")])
+    mock_client.messages.stream.return_value = mock_stream_ctx
+    return mock_client
