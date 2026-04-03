@@ -27,7 +27,11 @@
 3. OAuth tokens refresh automatically when expired without requiring user re-authentication
 4. All ingested email data is stored locally and accessible for downstream processing
 
-**Plans:** TBD
+**Plans:** 2 plans
+
+Plans:
+- [ ] 01-01-PLAN.md — Scaffold Python project with uv and implement SQLite storage layer
+- [ ] 01-02-PLAN.md — OAuth2 authentication, Gmail sync pipeline, and CLI entry point
 
 ---
 
@@ -90,7 +94,7 @@
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation & Data Access | 0/TBD | Not started | - |
+| 1. Foundation & Data Access | 0/2 | Planned | - |
 | 2. Knowledge Base & RAG | 0/TBD | Not started | - |
 | 3. Query Interfaces | 0/TBD | Not started | - |
 | 4. Production Ready | 0/TBD | Not started | - |
