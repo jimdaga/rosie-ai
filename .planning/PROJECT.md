@@ -17,13 +17,13 @@ Ask a natural language question about your team's work — like "What is Bob wor
 - [x] Ingest Google Meet auto-generated meeting summaries (emailed) — Validated in Phase 2: Knowledge Base & RAG
 - [x] Ingest linked Google Docs from meeting notes — Validated in Phase 2: Knowledge Base & RAG
 - [x] Build and maintain a knowledge base of team members and their work — Validated in Phase 2: Knowledge Base & RAG
+- [x] Answer natural language questions about team members' activities — Validated in Phase 3: Query Interfaces
+- [x] CLI interface for querying the agent — Validated in Phase 3: Query Interfaces
+- [x] Browser-based chat UI for querying the agent — Validated in Phase 3: Query Interfaces
+- [x] Cloud AI integration (Claude or GPT) for reasoning over ingested data — Validated in Phase 3: Query Interfaces
 
 ### Active
 
-- [ ] Answer natural language questions about team members' activities
-- [ ] CLI interface for querying the agent
-- [ ] Browser-based chat UI for querying the agent
-- [ ] Cloud AI integration (Claude or GPT) for reasoning over ingested data
 - [ ] Near real-time data freshness (continuous sync)
 
 ### Out of Scope
@@ -57,12 +57,12 @@ Ask a natural language question about your team's work — like "What is Bob wor
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Claude API only | Only paid resource available; no OpenAI budget | — Pending |
+| Claude API only | Only paid resource available; no OpenAI budget | AnthropicVertex, claude-sonnet-4-6 — Validated Phase 3 |
 | Local embeddings (sentence-transformers) | Free; avoids paid embedding API costs | all-MiniLM-L6-v2, 384-dim — Validated Phase 2 |
 | ChromaDB + SQLite | Free, open-source, runs locally | ChromaDB persistent + SQLite — Validated Phase 2 |
 | Python | Best ecosystem for AI/agent tooling | — Pending |
-| Both CLI and chat UI | User wants flexibility in interaction mode | — Pending |
+| Both CLI and chat UI | User wants flexibility in interaction mode | Rich REPL + Streamlit — Validated Phase 3 |
 | Near real-time sync | User wants current answers, not stale data | — Pending |
 
 ---
-*Last updated: 2026-04-03 after Phase 2 completion*
+*Last updated: 2026-04-03 after Phase 3 completion*
