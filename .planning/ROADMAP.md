@@ -76,7 +76,7 @@ Plans:
 **Plans:** 3 plans
 
 Plans:
-- [ ] 03-01-PLAN.md — Shared query engine with Claude API streaming, RAG retrieval, and citation formatting
+- [x] 03-01-PLAN.md — Shared query engine with Claude API streaming, RAG retrieval, and citation formatting (DONE: 03-01-SUMMARY.md)
 - [ ] 03-02-PLAN.md — CLI chat REPL with Rich formatted streaming output
 - [ ] 03-03-PLAN.md — Streamlit web chat UI with sidebar stats and sync button
 

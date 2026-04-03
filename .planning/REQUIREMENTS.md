@@ -89,14 +89,14 @@
 | INGE-04 | Phase 4 | Pending |
 | INGE-05 | Phase 1 | Complete |
 | INGE-06 | Phase 2 | Pending |
-| QUER-01 | Phase 3 | Pending |
+| QUER-01 | Phase 3 | Complete |
 | QUER-02 | Phase 2 | Complete |
-| QUER-03 | Phase 3 | Pending |
+| QUER-03 | Phase 3 | Complete |
 | QUER-04 | Phase 2 | Complete |
-| QUER-05 | Phase 3 | Pending |
+| QUER-05 | Phase 3 | Complete |
 | INTF-01 | Phase 3 | Pending |
 | INTF-02 | Phase 3 | Pending |
-| INTF-03 | Phase 3 | Pending |
+| INTF-03 | Phase 3 | Complete |
 
 **Coverage:**
 - v1 requirements: 17 total
