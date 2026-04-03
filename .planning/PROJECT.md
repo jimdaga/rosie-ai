@@ -48,7 +48,8 @@ Ask a natural language question about your team's work — like "What is Bob wor
 
 - **Platform**: macOS laptop — agent runs locally
 - **Language**: Python
-- **AI**: Cloud-based LLM (Claude or GPT API) — no local model requirement
+- **AI**: Claude API only — no OpenAI or other paid LLM APIs
+- **Cost**: Free/open-source tools only (except Claude API) — no paid SaaS databases, no paid embedding APIs
 - **Data source**: Google Workspace (Gmail API, Google Docs API)
 - **Auth**: Google OAuth2 for API access
 - **Storage**: All ingested data stored locally on the laptop
@@ -57,7 +58,9 @@ Ask a natural language question about your team's work — like "What is Bob wor
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Cloud AI over local LLM | Simpler setup, better quality, user is learning | — Pending |
+| Claude API only | Only paid resource available; no OpenAI budget | — Pending |
+| Local embeddings (sentence-transformers) | Free; avoids paid embedding API costs | — Pending |
+| ChromaDB + SQLite | Free, open-source, runs locally | — Pending |
 | Python | Best ecosystem for AI/agent tooling | — Pending |
 | Both CLI and chat UI | User wants flexibility in interaction mode | — Pending |
 | Near real-time sync | User wants current answers, not stale data | — Pending |
