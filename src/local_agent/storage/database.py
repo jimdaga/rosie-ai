@@ -12,7 +12,19 @@ def get_db_connection(db_path: Path) -> sqlite3.Connection:
     Returns:
         Configured SQLite connection
     """
-    raise NotImplementedError("RED phase - tests should fail")
+    conn = sqlite3.connect(db_path)
+
+    # Enable WAL mode (persists in DB file header)
+    conn.execute("PRAGMA journal_mode=WAL;")
+
+    # Performance settings
+    conn.execute("PRAGMA synchronous=NORMAL;")  # Balance durability/speed
+    conn.execute("PRAGMA busy_timeout=5000;")   # Wait 5s for write locks
+
+    # Return dict-like rows instead of tuples
+    conn.row_factory = sqlite3.Row
+
+    return conn
 
 
 def init_schema(conn: sqlite3.Connection) -> None:
@@ -21,4 +33,32 @@ def init_schema(conn: sqlite3.Connection) -> None:
     Args:
         conn: SQLite connection
     """
-    raise NotImplementedError("RED phase - tests should fail")
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS messages (
+            message_id TEXT PRIMARY KEY,
+            thread_id TEXT NOT NULL,
+            from_addr TEXT NOT NULL,
+            to_addr TEXT,
+            cc_addr TEXT,
+            subject TEXT,
+            date INTEGER NOT NULL,
+            body_text TEXT,
+            received_at INTEGER DEFAULT (strftime('%s', 'now'))
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_messages_date
+            ON messages(date DESC);
+
+        CREATE INDEX IF NOT EXISTS idx_messages_thread
+            ON messages(thread_id, date DESC);
+
+        CREATE TABLE IF NOT EXISTS sync_state (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            last_synced_at INTEGER,
+            last_history_id TEXT
+        );
+
+        INSERT OR IGNORE INTO sync_state (id, last_synced_at, last_history_id)
+            VALUES (1, NULL, NULL);
+    """)
+    conn.commit()
