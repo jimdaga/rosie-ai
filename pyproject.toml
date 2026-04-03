@@ -23,7 +23,7 @@ dev = [
 ]
 
 [project.scripts]
-local-agent = "local_agent:main"
+local-agent = "local_agent.cli:main"
 
 [build-system]
 requires = ["hatchling"]
