@@ -17,6 +17,9 @@ dependencies = [
     "lxml",
     "chromadb",
     "sentence-transformers",
+    "anthropic[vertex]",
+    "rich",
+    "streamlit",
 ]
 
 [project.optional-dependencies]
