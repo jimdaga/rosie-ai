@@ -23,9 +23,9 @@
 ### Query
 
 - [ ] **QUER-01**: User can ask natural language questions about ingested data
-- [ ] **QUER-02**: Agent uses RAG (retrieval-augmented generation) to find relevant content
+- [x] **QUER-02**: Agent uses RAG (retrieval-augmented generation) to find relevant content
 - [ ] **QUER-03**: Agent uses Claude API for reasoning over retrieved content
-- [ ] **QUER-04**: Agent uses local embeddings (sentence-transformers) for vector search
+- [x] **QUER-04**: Agent uses local embeddings (sentence-transformers) for vector search
 - [ ] **QUER-05**: User can ask team-oriented questions like "What is Bob working on?"
 
 ### Interface
@@ -90,9 +90,9 @@
 | INGE-05 | Phase 1 | Complete |
 | INGE-06 | Phase 2 | Pending |
 | QUER-01 | Phase 3 | Pending |
-| QUER-02 | Phase 2 | Pending |
+| QUER-02 | Phase 2 | Complete |
 | QUER-03 | Phase 3 | Pending |
-| QUER-04 | Phase 2 | Pending |
+| QUER-04 | Phase 2 | Complete |
 | QUER-05 | Phase 3 | Pending |
 | INTF-01 | Phase 3 | Pending |
 | INTF-02 | Phase 3 | Pending |

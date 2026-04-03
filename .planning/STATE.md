@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-stopped_at: Completed 02-01-PLAN.md (Gemini meeting note detection)
-last_updated: "2026-04-03T19:14:43.290Z"
+stopped_at: Completed 02-02-PLAN.md (Embedding pipeline)
+last_updated: "2026-04-03T19:15:06.278Z"
 progress:
   total_phases: 4
   completed_phases: 1
@@ -51,6 +51,7 @@ Plan: 3 of 3
 *Updated after each plan completion*
 | Phase 01 P02 | 5 | 3 tasks | 9 files |
 | Phase 02 P01 | 4 | 2 tasks | 9 files |
+| Phase 02 P02 | 5 | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -70,6 +71,9 @@ Recent decisions affecting current work:
 - [Phase 01]: Custom retry predicate for tenacity: only retry HTTP 429/5xx, not auth errors (01-02)
 - [Phase 01]: Return -1 sentinel from incremental_sync on 404 for full_sync fallback (01-02)
 - [Phase 01]: dotenv-based config: GOOGLE_CLIENT_SECRETS_PATH and LOCAL_AGENT_DATA_DIR (01-02)
+- [Phase 02]: all-MiniLM-L6-v2 over all-mpnet-base-v2: 5x faster, 84-85% accuracy sufficient for small team corpus (02-02)
+- [Phase 02]: SHA256 for content hashing: better collision resistance than MD5 for deduplication (02-02)
+- [Phase 02]: Cosine similarity with normalized embeddings: enables faster dot-product instead of full cosine calculation (02-02)
 
 ### Pending Todos
 
@@ -93,8 +97,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-04-03T19:12:35Z
-Stopped at: Completed 02-01-PLAN.md (Gemini meeting note detection)
+Last session: 2026-04-03T19:15:06.276Z
+Stopped at: Completed 02-02-PLAN.md (Embedding pipeline)
 Resume file: None
 
 ---
