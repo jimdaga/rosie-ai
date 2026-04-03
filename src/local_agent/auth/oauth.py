@@ -7,7 +7,10 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 
 logger = structlog.get_logger()
 
-SCOPES = ['https://www.googleapis.com/auth/gmail.readonly']
+SCOPES = [
+    'https://www.googleapis.com/auth/gmail.readonly',
+    'https://www.googleapis.com/auth/documents.readonly',
+]
 
 
 def get_credentials(
