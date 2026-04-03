@@ -18,7 +18,7 @@
 - [x] **INGE-03**: Agent follows and ingests linked Google Docs from meeting notes
 - [ ] **INGE-04**: Agent continuously syncs new data via polling (1-5 minute intervals)
 - [x] **INGE-05**: Agent stores all ingested data locally (SQLite + ChromaDB)
-- [ ] **INGE-06**: Agent performs incremental sync (only processes new/changed content)
+- [x] **INGE-06**: Agent performs incremental sync (only processes new/changed content)
 
 ### Query
 

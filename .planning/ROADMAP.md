@@ -49,12 +49,12 @@ Plans:
 4. System can retrieve relevant content chunks for a given natural language query using hybrid search
 5. Retrieval only processes new/changed content (incremental indexing based on content hashing)
 
-**Plans:** 1/3 plans executed
+**Plans:** 3/3 plans executed
 
 Plans:
 - [x] 02-01-PLAN.md — Gemini meeting note detection from Gmail and Google Docs content fetching
-- [ ] 02-02-PLAN.md — Text chunking, sentence-transformers embeddings, and ChromaDB vector store
-- [ ] 02-03-PLAN.md — Incremental indexing orchestrator and CLI 'index' command
+- [x] 02-02-PLAN.md — Text chunking, sentence-transformers embeddings, and ChromaDB vector store
+- [x] 02-03-PLAN.md — Incremental indexing orchestrator and CLI 'index' command
 
 ---
 
