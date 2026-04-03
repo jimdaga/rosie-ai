@@ -80,29 +80,35 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| AUTH-01 | — | Pending |
-| AUTH-02 | — | Pending |
-| AUTH-03 | — | Pending |
-| INGE-01 | — | Pending |
-| INGE-02 | — | Pending |
-| INGE-03 | — | Pending |
-| INGE-04 | — | Pending |
-| INGE-05 | — | Pending |
-| INGE-06 | — | Pending |
-| QUER-01 | — | Pending |
-| QUER-02 | — | Pending |
-| QUER-03 | — | Pending |
-| QUER-04 | — | Pending |
-| QUER-05 | — | Pending |
-| INTF-01 | — | Pending |
-| INTF-02 | — | Pending |
-| INTF-03 | — | Pending |
+| AUTH-01 | Phase 1 | Pending |
+| AUTH-02 | Phase 1 | Pending |
+| AUTH-03 | Phase 1 | Pending |
+| INGE-01 | Phase 1 | Pending |
+| INGE-02 | Phase 2 | Pending |
+| INGE-03 | Phase 2 | Pending |
+| INGE-04 | Phase 4 | Pending |
+| INGE-05 | Phase 1 | Pending |
+| INGE-06 | Phase 2 | Pending |
+| QUER-01 | Phase 3 | Pending |
+| QUER-02 | Phase 2 | Pending |
+| QUER-03 | Phase 3 | Pending |
+| QUER-04 | Phase 2 | Pending |
+| QUER-05 | Phase 3 | Pending |
+| INTF-01 | Phase 3 | Pending |
+| INTF-02 | Phase 3 | Pending |
+| INTF-03 | Phase 3 | Pending |
 
 **Coverage:**
 - v1 requirements: 17 total
-- Mapped to phases: 0
-- Unmapped: 17 ⚠️
+- Mapped to phases: 17 (100%)
+- Unmapped: 0
+
+**By Phase:**
+- Phase 1 (Foundation & Data Access): 5 requirements
+- Phase 2 (Knowledge Base & RAG): 5 requirements
+- Phase 3 (Query Interfaces): 6 requirements
+- Phase 4 (Production Ready): 1 requirement
 
 ---
 *Requirements defined: 2026-04-03*
-*Last updated: 2026-04-03 after initial definition*
+*Last updated: 2026-04-03 after roadmap creation*
