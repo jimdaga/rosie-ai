@@ -197,3 +197,13 @@ def vector_store(tmp_chroma_path):
     """VectorStore instance with temporary ChromaDB path."""
     from local_agent.embeddings.vectorstore import VectorStore
     return VectorStore(persist_path=tmp_chroma_path)
+
+
+@pytest.fixture
+def mock_vector_store():
+    """Mock VectorStore for testing indexing pipeline."""
+    mock = MagicMock()
+    mock.add_chunks.return_value = 0
+    mock.get_existing_hashes.return_value = set()
+    mock.count.return_value = 0
+    return mock

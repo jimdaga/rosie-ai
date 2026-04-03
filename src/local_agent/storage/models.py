@@ -101,3 +101,16 @@ def get_sync_state(conn: sqlite3.Connection) -> dict:
     cursor = conn.execute("SELECT * FROM sync_state WHERE id = 1")
     row = cursor.fetchone()
     return dict(row)
+
+
+def get_all_messages(conn: sqlite3.Connection) -> list[dict]:
+    """Get all messages from the database, ordered by date DESC.
+
+    Args:
+        conn: SQLite connection
+
+    Returns:
+        List of message dicts, ordered newest first
+    """
+    cursor = conn.execute("SELECT * FROM messages ORDER BY date DESC")
+    return [dict(row) for row in cursor.fetchall()]
