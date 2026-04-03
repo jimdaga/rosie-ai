@@ -12,11 +12,11 @@ Ask a natural language question about your team's work — like "What is Bob wor
 
 ### Validated
 
-(None yet — ship to validate)
+- [x] Local agent code with all data stored locally — Validated in Phase 1: Foundation & Data Access
+- [x] Ingest Gmail messages continuously (near real-time) — Validated in Phase 1: Foundation & Data Access
 
 ### Active
 
-- [ ] Ingest Gmail messages continuously (near real-time)
 - [ ] Ingest Google Meet auto-generated meeting summaries (emailed)
 - [ ] Ingest linked Google Docs from meeting notes
 - [ ] Build and maintain a knowledge base of team members and their work
@@ -24,7 +24,6 @@ Ask a natural language question about your team's work — like "What is Bob wor
 - [ ] CLI interface for querying the agent
 - [ ] Browser-based chat UI for querying the agent
 - [ ] Cloud AI integration (Claude or GPT) for reasoning over ingested data
-- [ ] Local agent code with all data stored locally
 - [ ] Near real-time data freshness (continuous sync)
 
 ### Out of Scope
@@ -66,4 +65,4 @@ Ask a natural language question about your team's work — like "What is Bob wor
 | Near real-time sync | User wants current answers, not stale data | — Pending |
 
 ---
-*Last updated: 2026-04-03 after initialization*
+*Last updated: 2026-04-03 after Phase 1 completion*
