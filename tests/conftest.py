@@ -88,3 +88,99 @@ def sample_message_payload():
             'body': {'data': 'SGVsbG8gV29ybGQ='}  # "Hello World" base64url
         }
     }
+
+
+@pytest.fixture
+def mock_labels_response():
+    """Mock Gmail labels API response."""
+    return {
+        'labels': [
+            {'id': 'Label_1', 'name': 'INBOX'},
+            {'id': 'Label_42', 'name': 'Gemini'}
+        ]
+    }
+
+
+@pytest.fixture
+def sample_gemini_email_payload():
+    """Sample Gemini email with Google Docs link."""
+    import base64
+    # HTML body with Google Docs link and a non-Docs link
+    html_body = """
+    <html>
+    <body>
+    <p>Here are the meeting notes:</p>
+    <a href="https://docs.google.com/document/d/abc123/edit">Meeting notes</a>
+    <p>And the spreadsheet:</p>
+    <a href="https://docs.google.com/spreadsheets/d/xyz/edit">Budget</a>
+    </body>
+    </html>
+    """
+    encoded_body = base64.urlsafe_b64encode(html_body.encode('utf-8')).decode('utf-8')
+
+    return {
+        'id': 'gemini_msg1',
+        'threadId': 'gemini_thread1',
+        'historyId': '67890',
+        'payload': {
+            'headers': [
+                {'name': 'From', 'value': 'gemini-notes@google.com'},
+                {'name': 'To', 'value': 'user@example.com'},
+                {'name': 'Subject', 'value': 'Meeting summary - Team Sync'},
+                {'name': 'Date', 'value': 'Wed, 3 Apr 2026 12:00:00 +0000'}
+            ],
+            'mimeType': 'text/html',
+            'body': {'data': encoded_body}
+        }
+    }
+
+
+@pytest.fixture
+def sample_gdoc_response():
+    """Sample Google Docs API response."""
+    return {
+        'title': 'Team Sync - 2026-04-03',
+        'documentId': 'abc123',
+        'body': {
+            'content': [
+                {'paragraph': {'elements': [{'textRun': {'content': 'Meeting Summary\n'}}]}},
+                {'paragraph': {'elements': [{'textRun': {'content': 'We discussed the Q2 roadmap.\n'}}]}},
+                {'paragraph': {'elements': [{'textRun': {'content': 'Transcript\n'}}]}},
+                {'paragraph': {'elements': [{'textRun': {'content': 'Alice: Let us begin.\n'}}]}},
+                {'paragraph': {'elements': [{'textRun': {'content': 'Bob: Sounds good.\n'}}]}}
+            ]
+        }
+    }
+
+
+@pytest.fixture
+def sample_gdoc_with_table():
+    """Sample Google Doc with table structure."""
+    return {
+        'title': 'Document with Table',
+        'documentId': 'table123',
+        'body': {
+            'content': [
+                {'paragraph': {'elements': [{'textRun': {'content': 'Introduction\n'}}]}},
+                {
+                    'table': {
+                        'tableRows': [
+                            {
+                                'tableCells': [
+                                    {'content': [{'paragraph': {'elements': [{'textRun': {'content': 'Cell A1\n'}}]}}]},
+                                    {'content': [{'paragraph': {'elements': [{'textRun': {'content': 'Cell A2\n'}}]}}]}
+                                ]
+                            },
+                            {
+                                'tableCells': [
+                                    {'content': [{'paragraph': {'elements': [{'textRun': {'content': 'Cell B1\n'}}]}}]},
+                                    {'content': [{'paragraph': {'elements': [{'textRun': {'content': 'Cell B2\n'}}]}}]}
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {'paragraph': {'elements': [{'textRun': {'content': 'Conclusion\n'}}]}}
+            ]
+        }
+    }

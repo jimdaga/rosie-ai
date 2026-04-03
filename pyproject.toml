@@ -13,6 +13,8 @@ dependencies = [
     "tenacity",
     "structlog",
     "python-dotenv",
+    "beautifulsoup4",
+    "lxml",
 ]
 
 [project.optional-dependencies]
