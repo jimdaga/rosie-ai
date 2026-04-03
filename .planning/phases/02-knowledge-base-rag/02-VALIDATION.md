@@ -2,8 +2,8 @@
 phase: 2
 slug: knowledge-base-rag
 status: draft
-nyquist_compliant: false
-wave_0_complete: false
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-04-03
 ---
 
@@ -38,16 +38,15 @@ created: 2026-04-03
 
 | Task ID | Plan | Wave | Requirement | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|-----------|-------------------|-------------|--------|
-| 02-01-01 | 01 | 0 | INGE-02 | unit | `pytest tests/test_gmail_parser.py::test_extract_gdocs_links -x` | ❌ W0 | ⬜ pending |
-| 02-01-02 | 01 | 0 | INGE-02 | unit | `pytest tests/test_gmail_labels.py::test_fetch_gemini_notes -x` | ❌ W0 | ⬜ pending |
-| 02-01-03 | 01 | 0 | INGE-03 | integration | `pytest tests/test_gdocs_client.py::test_fetch_document -x` | ❌ W0 | ⬜ pending |
-| 02-01-04 | 01 | 0 | INGE-03 | unit | `pytest tests/test_gdocs_extractor.py::test_recursive_text_extraction -x` | ❌ W0 | ⬜ pending |
-| 02-01-05 | 01 | 0 | INGE-06 | unit | `pytest tests/test_indexing_hasher.py::test_hash_content -x` | ❌ W0 | ⬜ pending |
-| 02-01-06 | 01 | 0 | INGE-06 | unit | `pytest tests/test_indexing_hasher.py::test_filter_new_content -x` | ❌ W0 | ⬜ pending |
-| 02-01-07 | 01 | 0 | QUER-02 | unit | `pytest tests/test_embeddings_chunker.py::test_recursive_split -x` | ❌ W0 | ⬜ pending |
-| 02-01-08 | 01 | 0 | QUER-02 | integration | `pytest tests/test_embeddings_vectorstore.py::test_query_topn -x` | ❌ W0 | ⬜ pending |
-| 02-01-09 | 01 | 0 | QUER-04 | unit | `pytest tests/test_embeddings_embedder.py::test_embed_text -x` | ❌ W0 | ⬜ pending |
-| 02-01-10 | 01 | 0 | QUER-04 | integration | `pytest tests/test_embeddings_vectorstore.py::test_add_chunks -x` | ❌ W0 | ⬜ pending |
+| 02-01-01 | 01 | 1 | INGE-02 | unit | `pytest tests/test_gmail_parser.py::test_extract_gdocs_links -x` | TDD (created in task) | ⬜ pending |
+| 02-01-02 | 01 | 1 | INGE-02 | unit | `pytest tests/test_gmail_labels.py::test_fetch_gemini_notes -x` | TDD (created in task) | ⬜ pending |
+| 02-01-03 | 01 | 1 | INGE-03 | integration | `pytest tests/test_gdocs_client.py::test_fetch_document -x` | TDD (created in task) | ⬜ pending |
+| 02-01-04 | 01 | 1 | INGE-03 | unit | `pytest tests/test_gdocs_extractor.py::test_recursive_text_extraction -x` | TDD (created in task) | ⬜ pending |
+| 02-01-05 | 02 | 1 | QUER-02 | unit | `pytest tests/test_embeddings_chunker.py::test_recursive_split -x` | TDD (created in task) | ⬜ pending |
+| 02-01-06 | 02 | 1 | QUER-04 | unit | `pytest tests/test_embeddings_embedder.py::test_embed_text -x` | TDD (created in task) | ⬜ pending |
+| 02-01-07 | 02 | 1 | QUER-02, QUER-04 | integration | `pytest tests/test_embeddings_vectorstore.py -x` | TDD (created in task) | ⬜ pending |
+| 02-01-08 | 03 | 2 | INGE-06 | unit | `pytest tests/test_indexing_hasher.py -x` | TDD (created in task) | ⬜ pending |
+| 02-01-09 | 03 | 2 | INGE-06 | integration | `pytest tests/test_indexing_orchestrator.py -x` | TDD (created in task) | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -55,17 +54,10 @@ created: 2026-04-03
 
 ## Wave 0 Requirements
 
-- [ ] `tests/test_gmail_parser.py` — stubs for INGE-02 (link extraction, HTML parsing)
-- [ ] `tests/test_gmail_labels.py` — stubs for INGE-02 (label-based queries)
-- [ ] `tests/test_gdocs_client.py` — stubs for INGE-03 (Google Docs API fetching)
-- [ ] `tests/test_gdocs_extractor.py` — stubs for INGE-03 (recursive text extraction)
-- [ ] `tests/test_indexing_hasher.py` — stubs for INGE-06 (content hashing, deduplication)
-- [ ] `tests/test_embeddings_chunker.py` — stubs for QUER-02 (text chunking)
-- [ ] `tests/test_embeddings_embedder.py` — stubs for QUER-04 (embedding generation)
-- [ ] `tests/test_embeddings_vectorstore.py` — stubs for QUER-02, QUER-04 (ChromaDB operations)
-- [ ] Extend `tests/conftest.py` — shared fixtures: ChromaDB temp client, mock Google Docs responses
+All test files are created inline by TDD tasks (tests written first, then implementation). No separate Wave 0 test stub creation needed.
 
-*Framework already installed (pytest 9.0.2 in pyproject.toml).*
+- [x] Framework: pytest 9.0.2 already installed (pyproject.toml)
+- [ ] Extend `tests/conftest.py` — shared fixtures: ChromaDB temp client, mock Google Docs responses (created during first TDD task that needs them)
 
 ---
 
