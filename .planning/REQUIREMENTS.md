@@ -7,13 +7,13 @@
 
 ### Authentication
 
-- [ ] **AUTH-01**: User can authenticate with Google Workspace via OAuth2
-- [ ] **AUTH-02**: OAuth tokens persist securely across agent restarts
-- [ ] **AUTH-03**: Agent gracefully handles token expiration and re-authentication
+- [x] **AUTH-01**: User can authenticate with Google Workspace via OAuth2
+- [x] **AUTH-02**: OAuth tokens persist securely across agent restarts
+- [x] **AUTH-03**: Agent gracefully handles token expiration and re-authentication
 
 ### Ingestion
 
-- [ ] **INGE-01**: Agent ingests Gmail messages from user's inbox
+- [x] **INGE-01**: Agent ingests Gmail messages from user's inbox
 - [ ] **INGE-02**: Agent parses Google Meet auto-generated meeting summaries from email
 - [ ] **INGE-03**: Agent follows and ingests linked Google Docs from meeting notes
 - [ ] **INGE-04**: Agent continuously syncs new data via polling (1-5 minute intervals)
@@ -80,10 +80,10 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| AUTH-01 | Phase 1 | Pending |
-| AUTH-02 | Phase 1 | Pending |
-| AUTH-03 | Phase 1 | Pending |
-| INGE-01 | Phase 1 | Pending |
+| AUTH-01 | Phase 1 | Complete |
+| AUTH-02 | Phase 1 | Complete |
+| AUTH-03 | Phase 1 | Complete |
+| INGE-01 | Phase 1 | Complete |
 | INGE-02 | Phase 2 | Pending |
 | INGE-03 | Phase 2 | Pending |
 | INGE-04 | Phase 4 | Pending |
