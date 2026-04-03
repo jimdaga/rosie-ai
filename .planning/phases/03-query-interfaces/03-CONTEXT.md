@@ -14,10 +14,14 @@ Users can ask natural language questions about their team's work and receive acc
 ## Implementation Decisions
 
 ### Answer generation
-- Use Claude API for reasoning over retrieved chunks (QUER-03) — Claude API only, no OpenAI
+- Use Claude via **Vertex AI** for reasoning over retrieved chunks (QUER-03) — `from anthropic import AnthropicVertex`, NOT `anthropic.Anthropic()`
+- Auth via Google Cloud Application Default Credentials (gcloud ADC) — NO `ANTHROPIC_API_KEY` needed
+- Env vars: `ANTHROPIC_VERTEX_PROJECT_ID` (default: `itpc-gcp-hcm-pe-eng-claude`), `CLOUD_ML_REGION` (default: `us-east5`)
+- Model: `claude-sonnet-4-6-20250514`
+- Client init: `AnthropicVertex(project_id=project_id, region=region)` — reads project_id/region from env vars with defaults
 - Retrieve top 5 chunks from ChromaDB for each query
 - Inline citations in answer text: numbered references [1][2] with a source list at the bottom showing email subject/date or doc title (Perplexity-style)
-- Stream responses token-by-token in both CLI and web UI using Claude streaming API
+- Stream responses token-by-token in both CLI and web UI using Claude streaming API (same `.messages.stream()` API as direct Anthropic, just different client)
 - When no relevant information found: "I don't have information about that. Try syncing recent emails or asking about [related topics I do know about]." — honest with suggestions
 
 ### CLI query UX
@@ -80,7 +84,7 @@ No external specs — requirements are fully captured in decisions above and in 
 - New query engine module: retrieval (VectorStore) + Claude API reasoning + response formatting
 - CLI `chat` subcommand: imports query engine, runs REPL loop
 - Streamlit app: imports same query engine, renders in chat UI
-- `pyproject.toml`: add `anthropic`, `rich`, `streamlit` dependencies
+- `pyproject.toml`: add `anthropic[vertex]`, `rich`, `streamlit` dependencies
 
 </code_context>
 
