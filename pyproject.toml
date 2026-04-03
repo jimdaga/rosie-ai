@@ -1,0 +1,37 @@
+[project]
+name = "local-agent"
+version = "0.1.0"
+description = "Local agent for Gmail message ingestion and RAG-based Q&A"
+readme = "README.md"
+authors = [
+    { name = "Jim DAgostino", email = "jdagosti@redhat.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "google-api-python-client",
+    "google-auth-oauthlib",
+    "tenacity",
+    "structlog",
+    "python-dotenv",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-mock",
+    "pytest-cov",
+]
+
+[project.scripts]
+local-agent = "local_agent:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/local_agent"]
+
+[tool.pytest.ini_options]
+addopts = ["--import-mode=importlib"]
+testpaths = ["tests"]
