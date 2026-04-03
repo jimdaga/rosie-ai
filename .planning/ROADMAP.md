@@ -49,7 +49,12 @@ Plans:
 4. System can retrieve relevant content chunks for a given natural language query using hybrid search
 5. Retrieval only processes new/changed content (incremental indexing based on content hashing)
 
-**Plans:** TBD
+**Plans:** 3 plans
+
+Plans:
+- [ ] 02-01-PLAN.md — Gemini meeting note detection from Gmail and Google Docs content fetching
+- [ ] 02-02-PLAN.md — Text chunking, sentence-transformers embeddings, and ChromaDB vector store
+- [ ] 02-03-PLAN.md — Incremental indexing orchestrator and CLI 'index' command
 
 ---
 
@@ -95,7 +100,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation & Data Access | 2/2 | Complete | 2026-04-03 |
-| 2. Knowledge Base & RAG | 0/TBD | Not started | - |
+| 2. Knowledge Base & RAG | 0/3 | Planned | - |
 | 3. Query Interfaces | 0/TBD | Not started | - |
 | 4. Production Ready | 0/TBD | Not started | - |
 
