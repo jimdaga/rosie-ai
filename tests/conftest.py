@@ -52,3 +52,39 @@ def tmp_secrets_path(tmp_path):
         }
     }))
     return secrets
+
+
+@pytest.fixture
+def mock_gmail_service():
+    """Mock Gmail API service."""
+    service = MagicMock()
+    # Mock messages.list() - single page
+    service.users().messages().list().execute.return_value = {
+        'messages': [
+            {'id': 'msg1', 'threadId': 'thread1'},
+            {'id': 'msg2', 'threadId': 'thread1'}
+        ],
+    }
+    # Reset call tracking for chained mocks
+    service.users.reset_mock()
+    return service
+
+
+@pytest.fixture
+def sample_message_payload():
+    """Sample Gmail API message response in full format."""
+    return {
+        'id': 'msg1',
+        'threadId': 'thread1',
+        'historyId': '12345',
+        'payload': {
+            'headers': [
+                {'name': 'From', 'value': 'alice@example.com'},
+                {'name': 'To', 'value': 'bob@example.com'},
+                {'name': 'Cc', 'value': 'charlie@example.com'},
+                {'name': 'Subject', 'value': 'Test Email'},
+                {'name': 'Date', 'value': 'Mon, 1 Jan 2024 12:00:00 +0000'}
+            ],
+            'body': {'data': 'SGVsbG8gV29ybGQ='}  # "Hello World" base64url
+        }
+    }
