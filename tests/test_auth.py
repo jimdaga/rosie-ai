@@ -31,6 +31,10 @@ def test_get_credentials_refreshes_expired_token(tmp_token_path, tmp_secrets_pat
     expired_creds.valid = False
     expired_creds.expired = True
     expired_creds.refresh_token = "mock_refresh_token"
+    expired_creds.to_json.return_value = json.dumps({
+        "token": "refreshed_access_token",
+        "refresh_token": "mock_refresh_token"
+    })
 
     tmp_token_path.write_text(json.dumps({"refresh_token": "mock_refresh_token"}))
 
