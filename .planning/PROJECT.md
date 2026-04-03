@@ -14,12 +14,12 @@ Ask a natural language question about your team's work — like "What is Bob wor
 
 - [x] Local agent code with all data stored locally — Validated in Phase 1: Foundation & Data Access
 - [x] Ingest Gmail messages continuously (near real-time) — Validated in Phase 1: Foundation & Data Access
+- [x] Ingest Google Meet auto-generated meeting summaries (emailed) — Validated in Phase 2: Knowledge Base & RAG
+- [x] Ingest linked Google Docs from meeting notes — Validated in Phase 2: Knowledge Base & RAG
+- [x] Build and maintain a knowledge base of team members and their work — Validated in Phase 2: Knowledge Base & RAG
 
 ### Active
 
-- [ ] Ingest Google Meet auto-generated meeting summaries (emailed)
-- [ ] Ingest linked Google Docs from meeting notes
-- [ ] Build and maintain a knowledge base of team members and their work
 - [ ] Answer natural language questions about team members' activities
 - [ ] CLI interface for querying the agent
 - [ ] Browser-based chat UI for querying the agent
@@ -58,11 +58,11 @@ Ask a natural language question about your team's work — like "What is Bob wor
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
 | Claude API only | Only paid resource available; no OpenAI budget | — Pending |
-| Local embeddings (sentence-transformers) | Free; avoids paid embedding API costs | — Pending |
-| ChromaDB + SQLite | Free, open-source, runs locally | — Pending |
+| Local embeddings (sentence-transformers) | Free; avoids paid embedding API costs | all-MiniLM-L6-v2, 384-dim — Validated Phase 2 |
+| ChromaDB + SQLite | Free, open-source, runs locally | ChromaDB persistent + SQLite — Validated Phase 2 |
 | Python | Best ecosystem for AI/agent tooling | — Pending |
 | Both CLI and chat UI | User wants flexibility in interaction mode | — Pending |
 | Near real-time sync | User wants current answers, not stale data | — Pending |
 
 ---
-*Last updated: 2026-04-03 after Phase 1 completion*
+*Last updated: 2026-04-03 after Phase 2 completion*
