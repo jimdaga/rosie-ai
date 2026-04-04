@@ -4,16 +4,19 @@ import structlog
 from pathlib import Path
 from dotenv import load_dotenv
 import os
+import time
 
 from rich.console import Console
 from local_agent.auth.oauth import get_credentials
 from local_agent.gmail.client import build_gmail_service
 from local_agent.gmail.sync import sync_messages
 from local_agent.storage.database import get_db_connection, init_schema
+from local_agent.storage.models import update_sync_state
 from local_agent.gdocs.client import build_docs_service
 from local_agent.indexing.orchestrator import run_indexing
 from local_agent.embeddings.vectorstore import VectorStore
 from local_agent.query import QueryEngine
+from local_agent.sync.daemon import SyncDaemon
 
 logger = structlog.get_logger()
 
@@ -115,6 +118,68 @@ def cmd_chat(args, input_fn=input):
             console.print()
 
 
+def cmd_run(args, input_fn=input):
+    """Start background sync and interactive chat."""
+    data_dir, secrets_path = get_config()
+    data_dir.mkdir(parents=True, exist_ok=True)
+    token_path = data_dir / 'token.json'
+    db_path = data_dir / 'emails.db'
+    chroma_path = str(data_dir / 'chroma_db')
+
+    # Build services for sync
+    creds = get_credentials(secrets_path, token_path)
+    gmail_service = build_gmail_service(creds)
+    docs_service = build_docs_service(creds)
+    conn = get_db_connection(db_path)
+    init_schema(conn)
+    vector_store = VectorStore(persist_path=chroma_path)
+
+    def do_sync():
+        """Full sync pipeline: Gmail sync + indexing."""
+        sync_messages(gmail_service, conn)
+        run_indexing(conn, gmail_service, docs_service, vector_store)
+        update_sync_state(conn, int(time.time()), "")
+        logger.info("sync_cycle_complete")
+
+    # Start background sync daemon
+    daemon = SyncDaemon(sync_fn=do_sync, sync_interval=300)
+    daemon.start()
+
+    console = Console()
+    console.print("[dim]Background sync started (every 5 minutes). Starting chat...[/dim]")
+    console.print()
+
+    try:
+        # Reuse cmd_chat logic but with existing vector_store
+        engine = QueryEngine(vector_store=vector_store)
+
+        while True:
+            try:
+                question = input_fn("rosie> ")
+                if question.strip().lower() in ('exit', 'quit'):
+                    console.print("[dim]Goodbye.[/dim]")
+                    break
+                if not question.strip():
+                    continue
+
+                console.print()
+                console.print("[bold steel_blue1]Rosie:[/bold steel_blue1]")
+                for chunk in engine.query(question):
+                    console.print(chunk, end="", highlight=False)
+                console.print()
+                console.print()
+            except KeyboardInterrupt:
+                console.print("\n[dim]Goodbye.[/dim]")
+                break
+            except Exception as e:
+                console.print(f"\n[red]{e}[/red]")
+                console.print()
+    finally:
+        daemon.stop(timeout=10)
+        conn.close()
+        console.print("[dim]Background sync stopped.[/dim]")
+
+
 def main():
     """Main CLI entry point."""
     parser = argparse.ArgumentParser(prog='local-agent', description='Local AI Personal Knowledge Agent')
@@ -136,6 +201,10 @@ def main():
     # chat command
     chat_parser = subparsers.add_parser('chat', help='Start interactive chat with Rosie')
     chat_parser.set_defaults(func=cmd_chat)
+
+    # run command
+    run_parser = subparsers.add_parser('run', help='Start background sync and interactive chat')
+    run_parser.set_defaults(func=cmd_run)
 
     args = parser.parse_args()
     if hasattr(args, 'func'):
