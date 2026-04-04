@@ -96,7 +96,11 @@ Plans:
 4. User can see data freshness indicators ("Last synced: 2 minutes ago")
 5. Knowledge base stays current without manual intervention
 
-**Plans:** TBD
+**Plans:** 2 plans
+
+Plans:
+- [ ] 04-01-PLAN.md — SyncDaemon with backoff, concurrency control, tests, and CLI 'run' command
+- [ ] 04-02-PLAN.md — Streamlit UI freshness indicators, stale banner, and daemon integration
 
 ---
 
@@ -107,7 +111,7 @@ Plans:
 | 1. Foundation & Data Access | 2/2 | Complete | 2026-04-03 |
 | 2. Knowledge Base & RAG | 3/3 | Complete | 2026-04-03 |
 | 3. Query Interfaces | 3/3 | Complete | 2026-04-03 |
-| 4. Production Ready | 0/TBD | Not started | - |
+| 4. Production Ready | 0/2 | In progress | - |
 
 ---
 
