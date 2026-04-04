@@ -16,7 +16,7 @@
 - [x] **INGE-01**: Agent ingests Gmail messages from user's inbox
 - [x] **INGE-02**: Agent parses Google Meet auto-generated meeting summaries from email
 - [x] **INGE-03**: Agent follows and ingests linked Google Docs from meeting notes
-- [ ] **INGE-04**: Agent continuously syncs new data via polling (1-5 minute intervals)
+- [x] **INGE-04**: Agent continuously syncs new data via polling (1-5 minute intervals)
 - [x] **INGE-05**: Agent stores all ingested data locally (SQLite + ChromaDB)
 - [x] **INGE-06**: Agent performs incremental sync (only processes new/changed content)
 
@@ -86,7 +86,7 @@
 | INGE-01 | Phase 1 | Complete |
 | INGE-02 | Phase 2 | Complete |
 | INGE-03 | Phase 2 | Complete |
-| INGE-04 | Phase 4 | Pending |
+| INGE-04 | Phase 4 | Complete |
 | INGE-05 | Phase 1 | Complete |
 | INGE-06 | Phase 2 | Pending |
 | QUER-01 | Phase 3 | Complete |
