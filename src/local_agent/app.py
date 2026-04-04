@@ -10,10 +10,21 @@ st.set_page_config(
 )
 
 import os
+import time
+from datetime import datetime, timedelta
 from pathlib import Path
 from dotenv import load_dotenv
+import humanize
 from local_agent.query import QueryEngine
 from local_agent.embeddings.vectorstore import VectorStore
+from local_agent.sync.daemon import SyncDaemon
+from local_agent.storage.database import get_db_connection, init_schema
+from local_agent.storage.models import get_sync_state, update_sync_state
+from local_agent.auth.oauth import get_credentials
+from local_agent.gmail.client import build_gmail_service
+from local_agent.gmail.sync import sync_messages
+from local_agent.gdocs.client import build_docs_service
+from local_agent.indexing.orchestrator import run_indexing
 
 
 @st.cache_resource
@@ -26,6 +37,36 @@ def get_engine():
     return QueryEngine(vector_store=vector_store), vector_store
 
 
+@st.cache_resource
+def get_services():
+    """Initialize DB connection, Gmail/Docs services as cached resources."""
+    load_dotenv()
+    data_dir = Path(os.getenv('LOCAL_AGENT_DATA_DIR', '~/.local-agent/data')).expanduser()
+    secrets_path = Path(os.getenv('GOOGLE_CLIENT_SECRETS_PATH', 'credentials.json'))
+    token_path = data_dir / 'token.json'
+    db_path = data_dir / 'emails.db'
+
+    creds = get_credentials(secrets_path, token_path)
+    gmail_service = build_gmail_service(creds)
+    docs_service = build_docs_service(creds)
+    conn = get_db_connection(db_path)
+    init_schema(conn)
+    return conn, gmail_service, docs_service
+
+
+@st.cache_resource
+def get_sync_daemon(_vector_store, _conn, _gmail_service, _docs_service):
+    """Initialize and start sync daemon (singleton across reruns)."""
+    def do_sync():
+        sync_messages(_gmail_service, _conn)
+        run_indexing(_conn, _gmail_service, _docs_service, _vector_store)
+        update_sync_state(_conn, int(time.time()), "")
+
+    daemon = SyncDaemon(sync_fn=do_sync, sync_interval=300)
+    daemon.start()
+    return daemon
+
+
 # Initialize session state
 if "messages" not in st.session_state:
     st.session_state.messages = []
@@ -36,40 +77,50 @@ st.title("Rosie")
 # Get engine and vector store
 engine, vector_store = get_engine()
 
+# Initialize services and start daemon
+conn, gmail_service, docs_service = get_services()
+daemon = get_sync_daemon(vector_store, conn, gmail_service, docs_service)
+
 # Sidebar
 with st.sidebar:
     st.header("Knowledge Base")
     chunk_count = vector_store.count()
     st.metric("Indexed Chunks", chunk_count)
 
+    # Freshness indicator
+    sync_state = get_sync_state(conn)
+    if sync_state['last_synced_at']:
+        last_sync = datetime.fromtimestamp(sync_state['last_synced_at'])
+        st.caption(f"Last synced: {humanize.naturaltime(last_sync)}")
+    else:
+        st.caption("Last synced: Never")
+
+    # Sync button with in-progress check
     if st.button("Sync Now"):
-        with st.spinner("Syncing..."):
-            try:
-                from local_agent.auth.oauth import get_credentials
-                from local_agent.gmail.client import build_gmail_service
-                from local_agent.gdocs.client import build_docs_service
-                from local_agent.storage.database import get_db_connection, init_schema
-                from local_agent.indexing.orchestrator import run_indexing
+        if daemon.is_sync_in_progress():
+            st.warning("Sync already in progress")
+        else:
+            with st.spinner("Syncing..."):
+                try:
+                    sync_messages(gmail_service, conn)
+                    result = run_indexing(conn, gmail_service, docs_service, vector_store)
+                    update_sync_state(conn, int(time.time()), "")
+                    st.success(f"Indexed {result['email_chunks']} email + {result['doc_chunks']} doc chunks. Last synced: a few seconds ago")
+                    st.cache_resource.clear()
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Sync failed: {e}")
 
-                load_dotenv()
-                data_dir = Path(os.getenv('LOCAL_AGENT_DATA_DIR', '~/.local-agent/data')).expanduser()
-                secrets_path = Path(os.getenv('GOOGLE_CLIENT_SECRETS_PATH', 'credentials.json'))
-                token_path = data_dir / 'token.json'
-                db_path = data_dir / 'emails.db'
-
-                creds = get_credentials(secrets_path, token_path)
-                gmail_service = build_gmail_service(creds)
-                docs_service = build_docs_service(creds)
-                conn = get_db_connection(db_path)
-                init_schema(conn)
-
-                result = run_indexing(conn, gmail_service, docs_service, vector_store)
-                conn.close()
-                st.success(f"Indexed {result['email_chunks']} email + {result['doc_chunks']} doc chunks")
-                st.cache_resource.clear()
-                st.rerun()
-            except Exception as e:
-                st.error(f"Sync failed: {e}")
+# Stale warning banner
+if sync_state['last_synced_at']:
+    last_sync = datetime.fromtimestamp(sync_state['last_synced_at'])
+    time_since_sync = datetime.now() - last_sync
+    if time_since_sync > timedelta(minutes=10):
+        st.warning(
+            f"Data may be stale. Last sync was {humanize.naturaltime(last_sync)}. "
+            "Click \"Sync Now\" in the sidebar to refresh.",
+            icon="\u26a0\ufe0f"
+        )
 
 # Empty knowledge base guard
 if chunk_count == 0:
