@@ -220,3 +220,11 @@ def mock_anthropic_vertex():
     mock_stream_ctx.get_final_message.return_value = MagicMock(content=[MagicMock(text="Hello world")])
     mock_client.messages.stream.return_value = mock_stream_ctx
     return mock_client
+
+
+@pytest.fixture
+def mock_sync_daemon():
+    """Mock SyncDaemon for testing."""
+    daemon = MagicMock()
+    daemon.is_sync_in_progress.return_value = False
+    return daemon

@@ -20,6 +20,7 @@ dependencies = [
     "anthropic[vertex]",
     "rich",
     "streamlit",
+    "humanize",
 ]
 
 [project.optional-dependencies]
