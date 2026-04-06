@@ -1,561 +1,626 @@
 # Architecture Research
 
-**Domain:** Personal AI Knowledge Agent (Local, Python-based)
+**Domain:** Streamlit + SQLite + Tool-Use Agentic UI Redesign
 **Researched:** 2026-04-03
 **Confidence:** HIGH
 
-## Standard Architecture
+## Current Architecture (v1.0)
 
 ### System Overview
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    INTERFACE LAYER                           │
-├─────────────────────────────────────────────────────────────┤
-│  ┌─────────┐              ┌──────────────────────────┐      │
-│  │   CLI   │              │   Web Chat UI (FastAPI)  │      │
-│  └────┬────┘              └────────┬─────────────────┘      │
-│       │                            │                         │
-│       └────────────┬───────────────┘                         │
-├────────────────────┴─────────────────────────────────────────┤
-│                  ORCHESTRATION LAYER                         │
-├─────────────────────────────────────────────────────────────┤
-│  ┌────────────────────────────────────────────────────┐     │
-│  │           Agent Orchestrator (LangGraph)           │     │
-│  │   (Query Planning, Tool Selection, Response Gen)   │     │
-│  └──────────┬─────────────────────────────┬───────────┘     │
-│             │                             │                  │
-│             ↓                             ↓                  │
-│  ┌──────────────────┐         ┌──────────────────────┐      │
-│  │  Cloud LLM API   │         │    Memory System     │      │
-│  │ (Claude/GPT-4)   │         │ (Context + History)  │      │
-│  └──────────────────┘         └──────────────────────┘      │
-├─────────────────────────────────────────────────────────────┤
-│                    PROCESSING LAYER                          │
-├─────────────────────────────────────────────────────────────┤
-│  ┌────────────┐  ┌────────────┐  ┌────────────────────┐    │
-│  │  Ingestion │  │ Embedding  │  │    Retrieval       │    │
-│  │  Pipeline  │  │ Generator  │  │   (RAG Query)      │    │
-│  └─────┬──────┘  └──────┬─────┘  └─────────┬──────────┘    │
-│        │                │                   │                │
-├────────┴────────────────┴───────────────────┴────────────────┤
-│                     DATA LAYER                               │
-├─────────────────────────────────────────────────────────────┤
-│  ┌──────────────┐  ┌──────────────┐  ┌─────────────────┐   │
-│  │  Raw Data    │  │   Vector     │  │    Auth Store   │   │
-│  │  (SQLite)    │  │   Store      │  │   (Encrypted    │   │
-│  │              │  │ (ChromaDB or │  │    Tokens)      │   │
-│  │              │  │  SQLite-vec) │  │                 │   │
-│  └──────────────┘  └──────────────┘  └─────────────────┘   │
-└─────────────────────────────────────────────────────────────┘
-     ↑
-     │ (OAuth2 via Google Workspace APIs)
-     │
-┌────┴─────────────────────────────────────────────────────────┐
-│              EXTERNAL DATA SOURCES                            │
-├──────────────────────────────────────────────────────────────┤
-│    Gmail API    │   Google Docs API   │   Google Meet       │
-└──────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────┐
+│                     PRESENTATION LAYER                          │
+│  ┌──────────────────────────────────────────────────────────┐   │
+│  │  Streamlit Single-Page App (app.py)                      │   │
+│  │  - Chat interface                                        │   │
+│  │  - Sidebar (metrics, todos, sync button)                 │   │
+│  │  - Session state management                              │   │
+│  └───────────────────┬──────────────────────────────────────┘   │
+├────────────────────────┼──────────────────────────────────────────┤
+│                     AGENT LAYER                                 │
+│  ┌─────────────────┴─────────────────┐                          │
+│  │   QueryEngine (AnthropicVertex)   │                          │
+│  │   - Tool use with 4 tools         │                          │
+│  │   - Conversation history (50)     │                          │
+│  │   - Streaming responses           │                          │
+│  └───────┬─────────────────┬─────────┘                          │
+├──────────┼─────────────────┼────────────────────────────────────┤
+│          │                 │        BACKGROUND SERVICES         │
+│  ┌───────▼──────┐    ┌────▼──────────────────────────┐          │
+│  │ VectorStore  │    │     SyncDaemon (thread)      │          │
+│  │  (ChromaDB)  │    │  - 10-min interval           │          │
+│  │  - RAG       │    │  - Gmail sync + indexing     │          │
+│  │  - Hashing   │    │  - Exponential backoff       │          │
+│  └──────────────┘    └──────────────────────────────┘          │
+├─────────────────────────────────────────────────────────────────┤
+│                     DATA LAYER                                  │
+│  ┌───────────┐  ┌────────────┐  ┌─────────────────┐            │
+│  │  SQLite   │  │  ChromaDB  │  │  Google APIs    │            │
+│  │  - msgs   │  │  - chunks  │  │  - Gmail        │            │
+│  │  - todos  │  │  - embeds  │  │  - Docs         │            │
+│  │  - sync   │  │  - hashes  │  │  - OAuth2       │            │
+│  └───────────┘  └────────────┘  └─────────────────┘            │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
-### Component Responsibilities
+### Current Component Responsibilities
 
-| Component | Responsibility | Typical Implementation |
+| Component | Responsibility | Current Implementation |
 |-----------|----------------|------------------------|
-| **CLI Interface** | Command-line query interface, displays results | Python argparse/click, rich for formatting |
-| **Web Chat UI** | Browser-based chat interface with streaming | FastAPI + WebSockets + React/simple HTML |
-| **Agent Orchestrator** | Query planning, tool selection, response generation | LangGraph (state machine for agent flow) |
-| **Cloud LLM** | Natural language understanding and generation | Claude/GPT-4 API via LangChain |
-| **Memory System** | Short-term conversation context + long-term facts | In-memory buffer + SQLite for persistence |
-| **Ingestion Pipeline** | Continuous sync from Google Workspace APIs | Background worker (Celery or simple scheduler) |
-| **Embedding Generator** | Convert text chunks to vector embeddings | OpenAI text-embedding-3-small or similar |
-| **Retrieval (RAG)** | Semantic search over knowledge base | Vector similarity search + reranking |
-| **Raw Data Store** | Store original emails, docs, meeting notes | SQLite with full-text search |
-| **Vector Store** | Store and query embeddings | ChromaDB (dev) or SQLite-vec (production) |
-| **Auth Store** | OAuth2 tokens, encrypted credentials | Encrypted SQLite or OS keychain |
+| **app.py** | UI entrypoint, chat display, sidebar widgets | Streamlit single-page (180 LOC), st.chat_message, st.sidebar |
+| **QueryEngine** | Agentic reasoning, tool orchestration | AnthropicVertex, 4 tools (search, add_todo, list_todos, complete_todo), 3-phase flow |
+| **VectorStore** | RAG retrieval, embedding storage | ChromaDB persistent, all-MiniLM-L6-v2 (384-dim), hash-based dedup |
+| **SyncDaemon** | Background data sync | Threading-based, 10-min interval, rate limit + auth error handling |
+| **Database** | Structured data storage | SQLite (WAL mode), 4 tables (messages, todos, sync_state, processed_docs) |
+| **Google APIs** | External data sources | Gmail API, Docs API, OAuth2 with token.json |
 
-## Recommended Project Structure
+### Current Data Flow
+
+```
+User Question
+    ↓
+QueryEngine (Phase 1: tool decision)
+    ↓ (if search_knowledge tool)
+VectorStore.query(n_results=5) → format context
+    ↓
+QueryEngine (Phase 2: tool execution)
+    ↓
+QueryEngine (Phase 3: streaming response)
+    ↓
+Streamlit chat display
+```
+
+### Background Sync Flow
+
+```
+SyncDaemon (10-min timer)
+    ↓
+sync_messages(gmail_service, conn) → SQLite messages table
+    ↓
+run_indexing(conn, gmail, docs, vector_store)
+    ├─→ index_emails(conn, vector_store) → ChromaDB
+    └─→ index_gemini_docs(gmail, docs, vector_store) → ChromaDB + extract_action_items → SQLite todos
+    ↓
+update_sync_state(conn, timestamp)
+```
+
+---
+
+## Proposed Architecture (v2.0 Agentic UI)
+
+### Multi-Page Structure with st.navigation
+
+**Pattern:** Entrypoint file as router with st.Page and st.navigation
 
 ```
 local-agent/
-├── src/
-│   ├── interfaces/              # User-facing interfaces
-│   │   ├── cli.py              # Command-line interface
-│   │   └── web/                # Web chat UI
-│   │       ├── app.py          # FastAPI application
-│   │       ├── websocket.py    # WebSocket handlers for streaming
-│   │       └── static/         # Frontend assets
-│   ├── orchestration/           # Agent orchestration logic
-│   │   ├── agent.py            # Main agent orchestrator (LangGraph)
-│   │   ├── prompts.py          # System prompts and templates
-│   │   └── tools.py            # Agent tools (search, retrieval)
-│   ├── ingestion/              # Data ingestion pipeline
-│   │   ├── scheduler.py        # Background job scheduler
-│   │   ├── gmail_sync.py       # Gmail API integration
-│   │   ├── docs_sync.py        # Google Docs API integration
-│   │   └── processors/         # Content processors
-│   │       ├── email.py        # Email parsing and extraction
-│   │       ├── document.py     # Document parsing
-│   │       └── chunker.py      # Text chunking strategies
-│   ├── retrieval/              # RAG and search
-│   │   ├── embeddings.py       # Embedding generation
-│   │   ├── vector_store.py     # Vector database interface
-│   │   └── retriever.py        # RAG retrieval logic
-│   ├── storage/                # Data persistence
-│   │   ├── database.py         # SQLite operations
-│   │   ├── auth.py             # OAuth2 credential management
-│   │   └── migrations/         # Database schema migrations
-│   ├── config/                 # Configuration management
-│   │   ├── settings.py         # Application settings
-│   │   └── auth_config.py      # OAuth2 configuration
-│   └── utils/                  # Shared utilities
-│       ├── logging.py          # Logging setup
-│       └── errors.py           # Custom exceptions
-├── tests/                      # Test suite
-│   ├── unit/                   # Unit tests
-│   └── integration/            # Integration tests
-├── data/                       # Local data storage (gitignored)
-│   ├── db/                     # SQLite databases
-│   ├── vectors/                # Vector store data
-│   └── logs/                   # Application logs
-├── .env.example                # Environment variable template
-├── requirements.txt            # Python dependencies
-└── README.md                   # Project documentation
+├── src/local_agent/
+│   ├── app.py                    # ENTRYPOINT (router + shared elements)
+│   ├── pages/
+│   │   ├── __init__.py
+│   │   ├── chat.py               # Chat interface (moved from app.py)
+│   │   ├── tasks.py              # Dedicated tasks page
+│   │   └── settings.py           # Settings/sync controls
+│   ├── components/               # NEW - Shared UI components
+│   │   ├── __init__.py
+│   │   ├── tiles.py              # Tile layout components
+│   │   └── widgets.py            # Reusable widgets
+│   ├── calendar/                 # NEW - Calendar integration
+│   │   ├── __init__.py
+│   │   ├── client.py             # Google Calendar API
+│   │   └── sync.py               # Calendar sync logic
+│   └── [existing modules unchanged]
 ```
 
-### Structure Rationale
+### v2.0 System Overview
 
-- **interfaces/:** Separates CLI and Web UI from business logic, making it easy to add new interfaces later
-- **orchestration/:** Centralizes agent logic, prompts, and tool definitions for maintainability
-- **ingestion/:** Isolates data source integrations from processing logic, enables easy addition of new sources
-- **retrieval/:** Decouples embedding generation from storage, allows swapping vector databases
-- **storage/:** Centralizes all persistence concerns, makes it easier to migrate from SQLite if needed
-- **data/ (local):** Keeps all local data in one place, excluded from git for security
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                  PRESENTATION LAYER (MULTI-PAGE)                │
+│  ┌──────────────────────────────────────────────────────────┐   │
+│  │  app.py (Entrypoint/Router)                              │   │
+│  │  - st.navigation() with tile homepage                    │   │
+│  │  - Shared session state                                  │   │
+│  │  - Common header/footer                                  │   │
+│  └────┬─────────────────┬─────────────────┬─────────────────┘   │
+│       │                 │                 │                     │
+│  ┌────▼──────┐    ┌─────▼──────┐    ┌────▼──────────┐          │
+│  │ chat.py   │    │ tasks.py   │    │ settings.py   │          │
+│  │ - Chat UI │    │ - Task mgmt│    │ - Sync/config │          │
+│  │ - History │    │ - Details  │    │ - Freshness   │          │
+│  └───────────┘    └────────────┘    └───────────────┘          │
+├─────────────────────────────────────────────────────────────────┤
+│                     AGENT LAYER (ENHANCED)                      │
+│  ┌─────────────────────────────────────────────────────────┐    │
+│  │   QueryEngine (Enhanced Tool Use)                       │    │
+│  │   - NEW: calendar tools (list_events, create_event)     │    │
+│  │   - NEW: update_todo, delete_todo tools                 │    │
+│  │   - Programmatic tool calling (optional)                │    │
+│  │   - Parallel tool execution                             │    │
+│  └───────┬─────────────────────────────────┬───────────────┘    │
+├──────────┼─────────────────────────────────┼────────────────────┤
+│          │                                 │  BACKGROUND        │
+│  ┌───────▼──────┐    ┌──────────────────┐ │  SERVICES          │
+│  │ VectorStore  │    │  Enhanced Sync   │ │                    │
+│  │  (ChromaDB)  │    │  - Gmail sync    │◄┼─ SyncDaemon       │
+│  │  - RAG       │    │  - Calendar sync │ │   (unchanged)      │
+│  │  - Hashing   │    │  - Docs indexing │ │                    │
+│  └──────────────┘    └──────────────────┘ │                    │
+├─────────────────────────────────────────────────────────────────┤
+│                     DATA LAYER (EXTENDED)                       │
+│  ┌───────────┐  ┌────────────┐  ┌──────────────────────┐       │
+│  │  SQLite   │  │  ChromaDB  │  │  Google APIs         │       │
+│  │  + events │  │  (unchanged)│  │  + Calendar API      │       │
+│  │  + notes  │  │            │  │    (OAuth2 shared)   │       │
+│  └───────────┘  └────────────┘  └──────────────────────┘       │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### Integration Points: Current → v2.0
+
+| Feature | Integration Strategy | Affected Components |
+|---------|---------------------|---------------------|
+| **Tile Homepage** | Refactor app.py as router; move chat UI to pages/chat.py; add tile layout in app.py entrypoint | app.py (refactor), pages/chat.py (new), components/tiles.py (new) |
+| **Dedicated Tasks Page** | Create pages/tasks.py; add update_todo/delete_todo tools to QueryEngine | pages/tasks.py (new), query/engine.py (modify), storage/models.py (unchanged - funcs exist) |
+| **Calendar Integration** | Add calendar/ module; new Google Calendar client; sync calendar events to SQLite; add calendar tools to QueryEngine | calendar/client.py (new), calendar/sync.py (new), storage/database.py (add events table), query/engine.py (add tools) |
+| **Visual Polish** | Create components/tiles.py and components/widgets.py for reusable UI; add custom CSS via st.markdown | components/ (new), app.py (add theming) |
+| **More Agentic Behavior** | Expand tool set (calendar, enhanced todos); optionally enable programmatic tool calling for multi-step workflows | query/engine.py (add tools, optionally add programmatic calling) |
+
+---
 
 ## Architectural Patterns
 
-### Pattern 1: Agentic RAG with LangGraph
+### Pattern 1: Multi-Page App with st.navigation (Streamlit 2026)
 
-**What:** Use LangGraph to orchestrate a state machine where the agent decides when to retrieve context, when to query the LLM, and when to refine results. Unlike naive RAG (always retrieve), agentic RAG lets the agent plan its approach.
+**What:** Entrypoint file acts as router using st.navigation(); pages defined as Python files or functions via st.Page().
 
-**When to use:** When queries vary in complexity—some need context retrieval, others can be answered from conversation history. Essential for personal knowledge agents where query types are unpredictable.
-
-**Trade-offs:** 
-- **Pros:** More accurate, context-aware, reduces unnecessary retrieval, lower token costs
-- **Cons:** More complex than naive RAG, requires careful prompt engineering, longer latency for multi-step queries
-
-**Example:**
-```python
-from langgraph.graph import StateGraph, END
-
-# Define agent state
-class AgentState(TypedDict):
-    query: str
-    context: List[str]
-    response: str
-    plan: str
-
-# Build graph
-workflow = StateGraph(AgentState)
-workflow.add_node("plan", plan_query)      # Decide: retrieve or answer directly?
-workflow.add_node("retrieve", retrieve_context)  # RAG retrieval
-workflow.add_node("generate", generate_response)  # LLM generation
-
-workflow.add_edge("plan", "retrieve", condition=needs_context)
-workflow.add_edge("plan", "generate", condition=no_context_needed)
-workflow.add_edge("retrieve", "generate")
-workflow.add_edge("generate", END)
-
-agent = workflow.compile()
-```
-
-### Pattern 2: Background Sync with Incremental Updates
-
-**What:** Run a background worker (Celery or simple scheduler) that continuously polls Gmail/Docs APIs for new content, processes only deltas, and updates the vector store incrementally. Use API push notifications (webhooks) where available.
-
-**When to use:** For "near real-time" freshness without manual refresh commands. Critical for personal agents where stale data undermines trust.
+**When to use:** Apps with multiple distinct views (chat, tasks, settings) that share common state and services.
 
 **Trade-offs:**
-- **Pros:** Data always fresh, no user intervention, incremental processing is efficient
-- **Cons:** Adds complexity (background workers), requires handling API rate limits, error recovery
+- ✅ Clean separation of concerns
+- ✅ Session state persists across pages
+- ✅ Shared resources (DB, QueryEngine) via st.cache_resource
+- ❌ Must structure as entrypoint + page files (can't use pages/ directory if using st.navigation)
+- ❌ st.navigation() must be called exactly once per run, only in entrypoint
 
 **Example:**
 ```python
-from celery import Celery
-from celery.schedules import crontab
+# app.py (entrypoint)
+import streamlit as st
 
-app = Celery('local_agent', broker='redis://localhost:6379/0')
+pg = st.navigation([
+    st.Page("pages/chat.py", title="Chat", icon="💬"),
+    st.Page("pages/tasks.py", title="Tasks", icon="✅"),
+    st.Page("pages/settings.py", title="Settings", icon="⚙️"),
+])
+pg.run()
+```
 
-@app.task
-def sync_gmail_incremental():
-    """Sync new Gmail messages since last sync"""
-    last_sync = get_last_sync_timestamp()
-    messages = gmail_api.list_messages(after=last_sync)
-    
-    for msg in messages:
-        # Process only new messages
-        content = gmail_api.get_message(msg['id'])
-        chunks = chunk_email(content)
-        embeddings = embed_chunks(chunks)
-        vector_store.add(embeddings)
-    
-    update_sync_timestamp()
+**Source:** [Streamlit Multi-page Apps Documentation](https://docs.streamlit.io/develop/concepts/multipage-apps/page-and-navigation)
 
-# Schedule every 5 minutes
-app.conf.beat_schedule = {
-    'sync-gmail': {
-        'task': 'sync_gmail_incremental',
-        'schedule': crontab(minute='*/5'),
-    },
+### Pattern 2: Tile-Based Dashboard Layout
+
+**What:** Use st.columns() + st.container(height=...) to create card/tile layouts for homepage.
+
+**When to use:** When you want a dashboard-style landing page with multiple entry points (chat tile, tasks tile, metrics tile).
+
+**Trade-offs:**
+- ✅ Visually distinct from generic Streamlit apps
+- ✅ Organizes attention, helps users compare/act faster
+- ✅ Responsive to different screen sizes
+- ❌ Streamlit recommends not nesting columns more than once (brittle layouts)
+- ❌ Limited flex layout control compared to custom HTML/CSS
+
+**Example:**
+```python
+# Homepage with tiles
+row1 = st.columns(2)
+with row1[0]:
+    with st.container(height=300, border=True):
+        st.subheader("💬 Chat")
+        st.write("Ask about your team's work")
+        if st.button("Open Chat", use_container_width=True):
+            st.switch_page("pages/chat.py")
+
+with row1[1]:
+    with st.container(height=300, border=True):
+        st.subheader("✅ Tasks")
+        st.metric("Pending", todo_counts['pending'])
+        if st.button("Manage Tasks", use_container_width=True):
+            st.switch_page("pages/tasks.py")
+```
+
+**Source:** [Streamlit Layouts and Containers](https://docs.streamlit.io/develop/api-reference/layout)
+
+### Pattern 3: Shared Session State Across Pages
+
+**What:** st.session_state persists data across pages in multi-page apps for the duration of the session.
+
+**When to use:** Sharing user-specific data (current query, selected task ID) between pages without re-initialization.
+
+**Trade-offs:**
+- ✅ Simple key-value API (dict-like or attribute syntax)
+- ✅ Works across all pages automatically
+- ✅ Supports any pickle-serializable Python object
+- ❌ Not a cache for large shared datasets (use st.cache_resource for that)
+- ❌ Cleared when session ends (browser tab close)
+
+**Example:**
+```python
+# pages/tasks.py - set selected task
+if st.button(f"View {task['title']}"):
+    st.session_state.selected_task_id = task['id']
+    st.rerun()
+
+# pages/task_detail.py - read selected task
+if 'selected_task_id' in st.session_state:
+    task_id = st.session_state.selected_task_id
+    task = get_todo_by_id(conn, task_id)
+```
+
+**Source:** [Streamlit Session State](https://docs.streamlit.io/develop/concepts/architecture/session-state)
+
+### Pattern 4: OAuth2 Scope Consolidation (Google APIs)
+
+**What:** Google Workspace APIs (Gmail, Docs, Calendar) share the same OAuth2 authentication pattern with different scopes.
+
+**When to use:** Adding new Google API (Calendar) to existing OAuth-authenticated app (Gmail, Docs).
+
+**Trade-offs:**
+- ✅ Same token.json file can store all scopes
+- ✅ User authorizes once for all scopes
+- ✅ Consistent credential refresh logic
+- ❌ Changing scopes requires re-authorization (delete token.json)
+- ❌ All scopes requested upfront (can't be granular per-feature)
+
+**Implementation:**
+```python
+# auth/oauth.py (updated)
+SCOPES = [
+    "https://www.googleapis.com/auth/gmail.readonly",
+    "https://www.googleapis.com/auth/documents.readonly",
+    "https://www.googleapis.com/auth/calendar.readonly",  # NEW
+]
+
+# calendar/client.py
+from googleapiclient.discovery import build
+
+def build_calendar_service(creds):
+    """Build Calendar API service (same pattern as Gmail/Docs)."""
+    return build('calendar', 'v3', credentials=creds)
+```
+
+**Source:** [Google Calendar API Python Quickstart](https://developers.google.com/workspace/calendar/api/quickstart/python)
+
+### Pattern 5: Tool Use with Claude (Enhanced)
+
+**What:** Define tools as JSON schemas; Claude decides when/how to use them; execute tools and return results.
+
+**When to use:** Giving Claude capabilities beyond RAG (task management, calendar access, multi-step workflows).
+
+**2026 Enhancements:**
+- **Parallel tool execution:** Claude 4 models call multiple tools simultaneously
+- **Programmatic tool calling:** Tools can be called from within code execution for multi-step workflows (reduces latency, token consumption)
+- **Tool search tool:** Access thousands of tools without consuming context
+
+**Trade-offs:**
+- ✅ Natural language interface to structured actions
+- ✅ Parallel execution speeds up multi-tool queries
+- ✅ Programmatic calling enables complex workflows (e.g., "check all calendar conflicts for next week")
+- ❌ Programmatic calling requires code execution (not eligible for ZDR)
+- ❌ More tools = more context consumed (tool search tool helps at scale)
+
+**Standard Tool Use Example:**
+```python
+TOOLS = [
+    {
+        "name": "list_calendar_events",
+        "description": "List calendar events for a date range",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "time_min": {"type": "string", "description": "ISO 8601 start time"},
+                "time_max": {"type": "string", "description": "ISO 8601 end time"}
+            },
+            "required": ["time_min", "time_max"]
+        }
+    }
+]
+```
+
+**Programmatic Tool Calling Example (Optional Advanced Pattern):**
+```python
+# For workflows like "check calendar conflicts for all todos"
+TOOLS = [
+    {"type": "code_execution_20260120", "name": "code_execution"},
+    {
+        "name": "get_calendar_events",
+        "description": "Get events for a specific day",
+        "input_schema": {...},
+        "allowed_callers": ["code_execution_20260120"]  # Can be called from code
+    }
+]
+
+# Claude can then write:
+# todos = await list_todos()
+# for todo in todos:
+#     events = await get_calendar_events(todo['due_date'])
+#     if has_conflict(events):
+#         print(f"Conflict for {todo['title']}")
+```
+
+**Sources:**
+- [Anthropic Tool Use Overview](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview)
+- [Programmatic Tool Calling](https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling)
+
+---
+
+## Data Flow Changes
+
+### Enhanced Tool Execution Flow (v2.0)
+
+```
+User Question (chat or task action)
+    ↓
+QueryEngine.query() [Phase 1: tool decision with enhanced tools]
+    ↓
+Claude decides: search_knowledge | calendar tool | todo tool | direct response
+    ↓
+[If calendar tool]
+    ├─→ list_calendar_events(time_min, time_max)
+    │       ↓
+    │   CalendarClient.list_events() → Google Calendar API
+    │       ↓
+    │   Format results → JSON
+    ↓
+[If enhanced todo tool]
+    ├─→ update_todo(id, title, priority, notes)  # NEW notes field
+    │       ↓
+    │   storage/models.py → SQLite todos table
+    ↓
+QueryEngine [Phase 3: stream response with context]
+    ↓
+Streamlit page (chat.py or tasks.py)
+```
+
+### Calendar Sync Flow (Background)
+
+```
+SyncDaemon (10-min interval)
+    ↓
+sync_messages(gmail_service, conn)  # Existing
+    ↓
+sync_calendar(calendar_service, conn)  # NEW
+    ├─→ list_events(timeMin=now, timeMax=now+30days)
+    ├─→ Insert/update events table in SQLite
+    └─→ Optional: Extract event-based todos (e.g., "Prep for X meeting")
+    ↓
+run_indexing(...)  # Existing
+```
+
+---
+
+## Database Schema Changes
+
+### New Tables (SQLite)
+
+```sql
+-- Calendar events cache
+CREATE TABLE IF NOT EXISTS calendar_events (
+    event_id TEXT PRIMARY KEY,
+    calendar_id TEXT NOT NULL,
+    summary TEXT,
+    description TEXT,
+    start_time INTEGER NOT NULL,  -- Unix timestamp
+    end_time INTEGER NOT NULL,
+    attendees TEXT,  -- JSON array
+    created_at INTEGER DEFAULT (strftime('%s', 'now')),
+    synced_at INTEGER
+);
+
+CREATE INDEX idx_events_time ON calendar_events(start_time, end_time);
+
+-- Enhanced todos table (modify existing)
+ALTER TABLE todos ADD COLUMN notes TEXT;  -- For task details/context
+```
+
+### Session State Schema (Streamlit)
+
+```python
+# Shared across pages via st.session_state
+{
+    "messages": [],  # Chat history (existing)
+    "selected_task_id": None,  # NEW - for task detail view
+    "current_page": "home",  # NEW - for tile navigation
+    "calendar_view_range": (start, end),  # NEW - for calendar filtering
 }
 ```
 
-### Pattern 3: Streaming Chat UI with FastAPI + WebSockets
+---
 
-**What:** Use FastAPI with WebSockets to stream LLM responses token-by-token to the browser, avoiding long wait times for complete responses. Essential for good UX with cloud LLMs.
+## Component Responsibilities (v2.0)
 
-**When to use:** Web chat interfaces where users expect real-time feedback (like ChatGPT). Not needed for CLI (though you can print token-by-token there too).
+| Component | Responsibility | Implementation Changes |
+|-----------|----------------|------------------------|
+| **app.py** | Router + tile homepage + shared elements | REFACTOR: Move chat UI to pages/chat.py; add st.navigation() with tiles; define shared services (QueryEngine, DB, etc.) |
+| **pages/chat.py** | Chat interface | NEW: Extract from app.py; use st.session_state.messages; call shared QueryEngine |
+| **pages/tasks.py** | Task management with detail view | NEW: List/filter todos; detail view with notes field; update/delete actions |
+| **pages/settings.py** | Sync controls, metrics, freshness | NEW: Move sidebar content here; add manual calendar sync button |
+| **components/tiles.py** | Tile layout helpers | NEW: Reusable tile() function with st.container + border + height |
+| **calendar/client.py** | Google Calendar API client | NEW: build_calendar_service(), list_events(), create_event() |
+| **calendar/sync.py** | Calendar sync logic | NEW: sync_calendar() to fetch events and update SQLite |
+| **query/engine.py** | Agentic reasoning + tool orchestration | MODIFY: Add calendar tools (list_events, create_event); add enhanced todo tools (update, delete) |
+| **storage/models.py** | Database operations | MODIFY: Add calendar_events table funcs; add notes field to update_todo() |
 
-**Trade-offs:**
-- **Pros:** Better perceived performance, users see progress immediately, can cancel long responses
-- **Cons:** More complex than request/response, requires WebSocket connection management
-
-**Example:**
-```python
-from fastapi import FastAPI, WebSocket
-from langchain.callbacks.base import BaseCallbackHandler
-
-app = FastAPI()
-
-class StreamingCallbackHandler(BaseCallbackHandler):
-    def __init__(self, websocket: WebSocket):
-        self.websocket = websocket
-    
-    async def on_llm_new_token(self, token: str, **kwargs):
-        await self.websocket.send_text(token)
-
-@app.websocket("/chat")
-async def chat(websocket: WebSocket):
-    await websocket.accept()
-    
-    while True:
-        query = await websocket.receive_text()
-        callback = StreamingCallbackHandler(websocket)
-        
-        # Agent streams response via callback
-        await agent.arun(query, callbacks=[callback])
-        await websocket.send_text("[DONE]")
-```
-
-### Pattern 4: Recursive Chunking with Overlap
-
-**What:** Split documents into 512-token chunks with 50-100 token overlap (10-20%). Preserves context across chunk boundaries, improving retrieval accuracy.
-
-**When to use:** Default for all document chunking. Benchmark-validated as best general-purpose strategy (69% accuracy in 2026 tests).
-
-**Trade-offs:**
-- **Pros:** Balances granularity with context, prevents splitting mid-concept, widely tested
-- **Cons:** Overlap increases storage (10-20% more), slightly more embeddings to generate
-
-**Example:**
-```python
-from langchain.text_splitter import RecursiveCharacterTextSplitter
-
-def chunk_document(text: str) -> List[str]:
-    """Split text into overlapping chunks"""
-    splitter = RecursiveCharacterTextSplitter(
-        chunk_size=512,           # tokens (approx 4 chars per token)
-        chunk_overlap=100,        # 20% overlap
-        separators=["\n\n", "\n", ". ", " ", ""],
-        length_function=len,
-    )
-    return splitter.split_text(text)
-```
-
-## Data Flow
-
-### Query Flow
-
-```
-User Query (CLI or Web)
-    ↓
-Agent Orchestrator (LangGraph)
-    ↓
-┌───┴─────────────────────────────────────┐
-│ Decision: Need context?                 │
-│   YES → Retrieve from Vector Store      │
-│   NO → Use conversation history only    │
-└───┬─────────────────────────────────────┘
-    ↓
-┌───┴──────────────────────────────────────┐
-│ Retrieval (if needed):                   │
-│   1. Generate query embedding            │
-│   2. Vector similarity search            │
-│   3. Rerank by relevance                 │
-│   4. Return top K chunks                 │
-└───┬──────────────────────────────────────┘
-    ↓
-Cloud LLM (Claude/GPT-4)
-    ├─ Input: System prompt + context + query
-    └─ Output: Generated response
-    ↓
-Response Formatter
-    ↓
-Interface (CLI or Web UI with streaming)
-```
-
-### Ingestion Flow
-
-```
-Background Scheduler (every 5 min)
-    ↓
-Gmail/Docs API
-    ├─ List new items since last sync
-    └─ Fetch full content for each item
-    ↓
-Content Processors
-    ├─ Parse emails → extract body, metadata
-    ├─ Parse docs → extract text, links
-    └─ Extract meeting summaries
-    ↓
-Chunking Strategy (Recursive, 512 tokens, 20% overlap)
-    ↓
-Embedding Generator (text-embedding-3-small)
-    ├─ Batch chunks (efficiency)
-    └─ Generate vector embeddings
-    ↓
-Parallel Storage:
-    ├─ Raw Data Store (SQLite) ← Original content
-    └─ Vector Store (ChromaDB/SQLite-vec) ← Embeddings
-    ↓
-Update Last Sync Timestamp
-```
-
-### Memory System Flow
-
-```
-┌─────────────────────────────────────────┐
-│         Memory System                    │
-├─────────────────────────────────────────┤
-│ Short-Term (In-Memory Buffer)           │
-│   - Current conversation (last 5 turns) │
-│   - Query context (for clarifications)  │
-├─────────────────────────────────────────┤
-│ Long-Term (SQLite Persistence)          │
-│   - Conversation history                │
-│   - User preferences/defaults           │
-│   - Entity memory (team member facts)   │
-└─────────────────────────────────────────┘
-         ↓                    ↓
-    Agent Queries         Periodic Cleanup
-    (read context)        (prune old sessions)
-```
+---
 
 ## Scaling Considerations
 
-| Scale | Architecture Adjustments | Notes |
-|-------|--------------------------|-------|
-| **1 user (you)** | SQLite for everything, ChromaDB local, simple scheduler (no Celery) | Start here. No need for Redis/Celery initially. |
-| **3-8 users (small team)** | Same architecture, but monitor SQLite lock contention | SQLite handles this fine with WAL mode enabled. |
-| **10-50 users** | Consider PostgreSQL + pgvector, add Redis for background jobs (Celery) | SQLite starts showing limits with concurrent writes. |
-| **100+ users** | Switch to managed vector DB (Pinecone), separate ingestion workers, API rate limiting | Need horizontal scaling, multi-tenant isolation. |
+| Scale | Architecture Adjustments |
+|-------|--------------------------|
+| **Current (1 user)** | Single-page Streamlit is fine; SQLite + ChromaDB local is sufficient |
+| **v2.0 (1 user, richer features)** | Multi-page structure improves UX; background sync handles Gmail + Calendar; no performance bottlenecks expected |
+| **Future (3-8 users)** | Consider multi-user auth (Streamlit auth component); shared ChromaDB + SQLite on network drive or cloud; rate limits become relevant |
+| **Scale (100+ users)** | Replace SQLite with PostgreSQL; replace ChromaDB with Pinecone/Weaviate; move to cloud hosting (GCP Cloud Run); add user workspace isolation |
 
-### Scaling Priorities
+### Scaling Priorities for v2.0
 
-1. **First bottleneck: Embedding generation costs**
-   - **What breaks:** At ~10k emails/docs, embedding costs start mattering ($0.02/M tokens = ~$5-10 for initial load)
-   - **How to fix:** Batch embeddings, cache aggressively, only embed new content (incremental sync)
+1. **First bottleneck:** Sync time if calendar has 1000+ events
+   - **Fix:** Add pagination to calendar sync; cache events in SQLite; only sync last 30 days
+2. **Second bottleneck:** Tool execution latency for multi-step workflows
+   - **Fix:** Enable programmatic tool calling to reduce round-trips
+3. **Third bottleneck:** UI responsiveness with large chat history
+   - **Fix:** Paginate st.session_state.messages; only load last 50 messages
 
-2. **Second bottleneck: Vector store query latency**
-   - **What breaks:** ChromaDB local slows down past ~100k vectors, queries take >500ms
-   - **How to fix:** Add HNSW indexing, or migrate to SQLite-vec (faster), or Pinecone (cloud-managed)
-
-3. **Third bottleneck: SQLite write locks (concurrent ingestion)**
-   - **What breaks:** Multiple background workers + user queries = lock contention
-   - **How to fix:** Enable WAL mode (write-ahead logging), use connection pooling, or migrate to PostgreSQL
+---
 
 ## Anti-Patterns
 
-### Anti-Pattern 1: Always Retrieving Context (Naive RAG)
+### Anti-Pattern 1: Mixing pages/ Directory with st.navigation
 
-**What people do:** For every query, embed it, search the vector store, pass context to LLM—even when the query doesn't need external context (e.g., "What did we just talk about?").
+**What people do:** Create a pages/ folder AND use st.navigation() in app.py.
 
-**Why it's wrong:** Wastes tokens, increases latency, adds noise (irrelevant context), higher costs. Simple queries don't need retrieval.
+**Why it's wrong:** Streamlit ignores pages/ directory when st.navigation() is used, causing confusion.
 
-**Do this instead:** Use agentic RAG with a planning step—let the agent decide if it needs to retrieve context or can answer from conversation memory. Use LangGraph to implement conditional retrieval.
+**Do this instead:** Choose one approach:
+- Use st.navigation() with explicit st.Page() definitions (recommended for v2.0)
+- OR use pages/ directory auto-discovery (not compatible with tile homepage)
 
-### Anti-Pattern 2: Hardcoding OAuth Tokens or Storing in Plain Text
+**Source:** [Streamlit Multi-page Apps Overview](https://docs.streamlit.io/develop/concepts/multipage-apps/overview)
 
-**What people do:** Save Google OAuth refresh tokens to a `.env` file or plain SQLite database, commit to git, or store unencrypted.
+### Anti-Pattern 2: Deep Column Nesting
 
-**Why it's wrong:** Massive security risk. Tokens grant full access to Gmail/Docs. If leaked, attacker can read all email.
+**What people do:** Nest st.columns() more than once (e.g., columns inside columns inside columns).
 
-**Do this instead:** Use OS keychain services (macOS Keychain, Windows Credential Locker) or encrypt tokens at rest in SQLite using a key derived from user password/machine ID. Never commit tokens. Use `.env` for API keys only, not user credentials.
+**Why it's wrong:** Creates brittle layouts that break on different screen sizes; harder to read.
 
-### Anti-Pattern 3: Embedding Entire Documents as Single Chunks
+**Do this instead:** Use one level of columns for tile rows; use st.container for vertical grouping within tiles.
 
-**What people do:** Generate one embedding per email or document, regardless of length, assuming "one document = one chunk."
+**Source:** [Streamlit Layouts Best Practices](https://docs.streamlit.io/develop/api-reference/layout)
 
-**Why it's wrong:** Long documents exceed embedding model context limits (8k tokens for text-embedding-3-small), lose semantic granularity (retrieval becomes all-or-nothing), and hurt retrieval accuracy.
+### Anti-Pattern 3: Treating Session State as Global Cache
 
-**Do this instead:** Always chunk documents before embedding. Use recursive chunking with 512-token chunks and 10-20% overlap. This is benchmark-validated as the best default strategy.
+**What people do:** Store large datasets (entire ChromaDB index, all todos) in st.session_state.
 
-### Anti-Pattern 4: Synchronous Ingestion on Startup
+**Why it's wrong:** Session state is per-user, not shared; duplicates data across sessions; slow serialization.
 
-**What people do:** On agent startup, fetch all Gmail messages, process, embed, and store before accepting queries—blocking for minutes or hours.
+**Do this instead:** Use st.cache_resource for shared resources (DB connections, QueryEngine); use st.cache_data for large query results; session state for user-specific UI state only.
 
-**Why it's wrong:** Terrible UX (agent unusable during sync), wastes time re-processing unchanged data, scales poorly (more data = longer startup).
+**Source:** [Streamlit Session State](https://docs.streamlit.io/develop/concepts/architecture/session-state)
 
-**Do this instead:** Use asynchronous background workers (Celery or simple scheduler) that continuously sync deltas. Agent is immediately available with existing data, new data arrives incrementally. Store `last_sync_timestamp` to fetch only new items.
+### Anti-Pattern 4: Adding All Calendar Events to Vector Store
 
-### Anti-Pattern 5: Using Semantic Chunking Without Benchmarking
+**What people do:** Chunk and embed every calendar event into ChromaDB.
 
-**What people do:** Assume "semantic chunking" (split on topic boundaries) is always better than fixed-size chunking, add complexity without measuring.
+**Why it's wrong:** Calendar events are structured data (time, attendees, title) best queried via filters, not semantic search; bloats vector store.
 
-**Why it's wrong:** 2026 benchmarks show semantic chunking underperforms recursive fixed-size splitting (54% vs 69% accuracy), produces inconsistent chunk sizes (avg 43 tokens—too small), and adds processing overhead.
+**Do this instead:** Store calendar events in SQLite with time-based indexes; use calendar tools to query by date range; only embed meeting notes/descriptions if they contain rich context.
 
-**Do this instead:** Start with recursive fixed-size chunking (512 tokens, 10-20% overlap). Only move to semantic/agentic chunking if you have evidence (benchmarks on your data) that fixed-size is failing. "Start simple, measure, then add complexity where proven necessary."
+### Anti-Pattern 5: Re-requesting OAuth Scopes on Every Run
 
-## Integration Points
+**What people do:** Call get_credentials() without checking if token.json exists with correct scopes.
 
-### External Services
+**Why it's wrong:** Causes unnecessary re-authorization; poor UX.
 
-| Service | Integration Pattern | Notes |
-|---------|---------------------|-------|
-| **Gmail API** | OAuth2 + REST API polling, use `list()` with `q` parameter for incremental sync | Rate limit: 250 quota units/user/second (1 list = 5 units). Use exponential backoff on 429 errors. |
-| **Google Docs API** | OAuth2 + REST API, fetch document content via `documents.get()` | Parse structured content (headings, lists). Extract linked docs from meeting notes. |
-| **Claude/GPT-4 API** | REST API via LangChain, streaming responses via SSE or async iteration | Use LangChain's ChatOpenAI or ChatAnthropic with `streaming=True`. Monitor token usage. |
-| **OpenAI Embeddings** | REST API, batch requests (up to 2048 inputs), use `text-embedding-3-small` | Cost: $0.02/M tokens. Batch aggressively to reduce API calls. Cache embeddings. |
-| **ChromaDB** | Python client library (local mode) or HTTP client (server mode) | Local mode: data in `./chroma_data/`. Server mode: run `chroma run --host localhost --port 8000`. |
+**Do this instead:** Check if token.json has required scopes; only re-authorize if scopes changed or token invalid; document scope changes in migration notes.
 
-### Internal Boundaries
+---
 
-| Boundary | Communication | Notes |
-|----------|---------------|-------|
-| **CLI ↔ Orchestrator** | Direct function calls (sync) | CLI blocks until response complete. Use rich for progress spinners. |
-| **Web UI ↔ Orchestrator** | WebSocket (async, streaming) | FastAPI WebSocket endpoint, LangChain streaming callbacks push tokens. |
-| **Orchestrator ↔ Vector Store** | Direct function calls (sync) | Retrieval must be fast (<200ms). Add caching for repeated queries. |
-| **Ingestion ↔ Storage** | Direct writes (async batch preferred) | Batch inserts to SQLite (transaction per batch, not per item). Use connection pooling. |
-| **Background Worker ↔ APIs** | REST API calls (async with retries) | Use `aiohttp` for concurrent requests. Exponential backoff on failures. |
+## Integration Strategy: Build Order
 
-## Build Order Recommendations
+Based on dependencies between new features, recommended implementation order:
 
-Based on component dependencies, build in this order to minimize rework:
+### Phase 1: Multi-Page Foundation
+1. Refactor app.py to use st.navigation()
+2. Move chat UI to pages/chat.py
+3. Create components/tiles.py for tile layout
+4. Build tile-based homepage in app.py entrypoint
+5. Verify session state + st.cache_resource work across pages
 
-### Phase 1: Foundation (Week 1)
-1. **Storage layer:** SQLite schema, migrations, basic CRUD operations
-2. **Auth:** OAuth2 flow for Google Workspace, token storage (encrypted)
-3. **Gmail sync (basic):** Fetch messages via API, store raw in SQLite
+**Why first:** Foundation for all other features; validates multi-page architecture works with existing QueryEngine/DB.
 
-**Milestone:** Can authenticate and fetch/store Gmail messages locally.
+### Phase 2: Enhanced Task Management
+1. Create pages/tasks.py with list view
+2. Add notes field to SQLite todos table
+3. Build task detail view (notes, priority, source)
+4. Add update_todo and delete_todo tools to QueryEngine
+5. Wire up tool calls in tasks.py (e.g., "Mark as done" button calls complete_todo tool)
 
-### Phase 2: RAG Pipeline (Week 2)
-4. **Chunking:** Implement recursive text splitter (512 tokens, 20% overlap)
-5. **Embeddings:** Integrate OpenAI embedding API, batch generation
-6. **Vector store:** Set up ChromaDB (local mode), add/query interface
+**Why second:** Builds on Phase 1 multi-page structure; validates enhanced tool use before adding calendar complexity.
 
-**Milestone:** Can chunk documents, generate embeddings, and perform semantic search.
+### Phase 3: Calendar Integration
+1. Add Calendar API scope to auth/oauth.py
+2. Create calendar/client.py (build_calendar_service, list_events)
+3. Add calendar_events table to SQLite
+4. Create calendar/sync.py and integrate with SyncDaemon
+5. Add calendar tools to QueryEngine (list_events, create_event)
+6. Add calendar widget to homepage tile or settings page
 
-### Phase 3: Agent & CLI (Week 3)
-7. **LLM integration:** LangChain setup with Claude/GPT-4 API
-8. **Agent orchestrator:** LangGraph workflow for query → retrieval → generation
-9. **CLI interface:** Simple command-line query tool with rich formatting
+**Why third:** Most complex integration; requires OAuth re-auth; benefits from stable multi-page + tool foundation.
 
-**Milestone:** Can query via CLI and get RAG-enhanced responses.
+### Phase 4: Visual Polish
+1. Create components/widgets.py for reusable elements (task cards, metric tiles)
+2. Add custom CSS via st.markdown for theming
+3. Add icons to navigation and tiles
+4. Refine tile layouts based on user feedback
+5. Add loading states and error handling UI
 
-### Phase 4: Background Sync (Week 4)
-10. **Scheduler:** Background worker (Celery or simple cron-like scheduler)
-11. **Incremental sync:** Track last sync timestamp, fetch only new items
-12. **Google Docs integration:** Parse and ingest linked documents
+**Why last:** Cosmetic improvements; easiest to iterate on; doesn't block functionality.
 
-**Milestone:** Agent continuously syncs new data without manual intervention.
+---
 
-### Phase 5: Web UI (Week 5+)
-13. **FastAPI backend:** WebSocket endpoint for chat
-14. **Streaming:** LangChain streaming callbacks to push tokens
-15. **Frontend:** Simple HTML/JS or React chat interface
+## Open Questions & Research Flags
 
-**Milestone:** Can interact via browser-based chat UI with streaming responses.
+### Question 1: Programmatic Tool Calling for Calendar Workflows?
 
-### Optional Enhancements (Post-MVP)
-- Memory system refinements (entity extraction, long-term preferences)
-- Query refinement (ask clarifying questions before retrieval)
-- Multi-modal support (images from emails/docs)
-- Team collaboration features (multi-user support)
+**Context:** Programmatic tool calling would enable workflows like "check my calendar for conflicts with all pending todos" without 10+ round-trips.
 
-**Rationale for ordering:**
-- **Storage first:** Everything depends on persistent data
-- **Auth early:** Can't fetch real data without it
-- **RAG before agent:** Agent needs retrieval working to be useful
-- **CLI before web UI:** Faster to build, validates core logic first
-- **Background sync after manual sync:** Prove the pipeline works manually before automating
-- **Web UI last:** Nice-to-have, doesn't block core functionality
+**Trade-off:** Adds complexity; requires code execution (not ZDR-eligible); may be overkill for v2.0.
+
+**Recommendation:** Start with standard tool use; add programmatic calling in v2.1 if multi-step calendar workflows are common.
+
+### Question 2: Calendar Event Embedding for RAG?
+
+**Context:** Should calendar event descriptions/notes be embedded in ChromaDB for semantic search?
+
+**Use case:** "What did we discuss in last week's standup?" could search calendar event notes.
+
+**Recommendation:** Phase 3.5 (optional): Embed only events with substantial descriptions (>100 chars); filter out recurring/template events; tag with event_id for linking.
+
+### Question 3: Autonomous Todo Creation from Calendar?
+
+**Context:** More agentic = automatically creating todos from calendar events (e.g., "Prep for X meeting" 1 day before).
+
+**Trade-off:** Users may not want auto-generated todos; requires guardrails.
+
+**Recommendation:** Phase 4 feature: Add opt-in setting; use action_items extraction pattern on calendar event descriptions; tag as source='ai' + source_ref=event_id.
+
+---
 
 ## Sources
 
-**AI Agent Architecture:**
-- [AI Agent Architecture 2026 Complete Guide](https://aistartupedge.com/ai-agent-architecture-2026/)
-- [The 2026 Guide to AI Agent Architecture Components](https://procreator.design/blog/guide-to-ai-agent-architecture-components/)
-- [AI Agent Architecture: Key Components and How It Works in 2026](https://kanerika.com/blogs/ai-agent-architecture/)
-- [Redis: AI Agent Architecture: Build Systems That Work in 2026](https://redis.io/blog/ai-agent-architecture/)
-- [Exabeam: Agentic AI Architecture: Types, Components, and Best Practices](https://www.exabeam.com/explainers/agentic-ai/agentic-ai-architecture-types-components-best-practices/)
+### Official Documentation (HIGH Confidence)
+- [Streamlit Multi-page Apps with st.navigation](https://docs.streamlit.io/develop/concepts/multipage-apps/page-and-navigation)
+- [Streamlit st.navigation API Reference](https://docs.streamlit.io/develop/api-reference/navigation/st.navigation)
+- [Streamlit Layouts and Containers](https://docs.streamlit.io/develop/api-reference/layout)
+- [Streamlit Session State](https://docs.streamlit.io/develop/concepts/architecture/session-state)
+- [Google Calendar API Python Quickstart](https://developers.google.com/workspace/calendar/api/quickstart/python)
+- [Google Calendar API Events List](https://developers.google.com/workspace/calendar/api/v3/reference/events/list)
+- [Anthropic Tool Use Overview](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview)
+- [Anthropic Programmatic Tool Calling](https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling)
 
-**RAG Architecture Patterns:**
-- [Calmops: RAG Architecture: Retrieval-Augmented Generation Patterns](https://calmops.com/architecture/rag-architecture-retrieval-augmented-generation/)
-- [Techment: 10 RAG Architectures in 2026: Enterprise Use Cases & Strategy](https://www.techment.com/blogs/rag-architectures-enterprise-use-cases-2026/)
-- [Atlan: What Is RAG? How Retrieval-Augmented Generation Works in 2026](https://atlan.com/know/what-is-rag/)
+### Research & Best Practices (MEDIUM Confidence)
+- [Claude Code Auto Mode Architecture](https://www.anthropic.com/engineering/claude-code-auto-mode)
+- [Anthropic Measuring Agent Autonomy](https://www.anthropic.com/research/measuring-agent-autonomy)
+- [Anthropic Advanced Tool Use](https://www.anthropic.com/engineering/advanced-tool-use)
 
-**Python Data Ingestion & Agent Pipelines:**
-- [Bauplan: Cloud-Native Data Engineers Using Python](https://www.bauplanlabs.com/post/data-engineer-agents)
-- [Snowflake: From Zero to Agents: Building End-to-End Data Pipelines](https://www.snowflake.com/en/developers/guides/from-zero-to-agents/)
-- [dbt: AI Data Pipelines: Critical Components and Best Practices](https://www.getdbt.com/blog/ai-data-pipelines)
-
-**LangChain & LangGraph Best Practices:**
-- [LangChain: Choosing the Right Multi-Agent Architecture](https://blog.langchain.com/choosing-the-right-multi-agent-architecture/)
-- [LangChain: State of Agent Engineering](https://www.langchain.com/state-of-agent-engineering)
-- [LangChain: Building LangGraph: Designing an Agent Runtime](https://blog.langchain.com/building-langgraph/)
-- [Leanware: LangChain Agents: Complete Guide in 2026](https://www.leanware.co/insights/langchain-agents-complete-guide-in-2025)
-
-**Vector Databases:**
-- [4xxi: Vector Database Comparison 2026: ChromaDB vs. Qdrant vs. pgvector vs. Pinecone](https://4xxi.com/articles/vector-database-comparison/)
-- [DataCamp: The 7 Best Vector Databases in 2026](https://www.datacamp.com/blog/the-top-5-vector-databases)
-- [Turso: Using SQLite as your LLM Vector Database](https://turso.tech/blog/using-sqlite-as-your-llm-vector-database)
-
-**Background Job Processing:**
-- [Toptal: Orchestrating a Background Job Workflow in Celery for Python](https://www.toptal.com/python/orchestrating-celery-python-background-jobs)
-- [Blog: Task Scheduling and Background Jobs in Python — The Ultimate Guide](https://blog.naveenpn.com/task-scheduling-and-background-jobs-in-python-the-ultimate-guide)
-
-**Gmail API & Google Workspace Integration:**
-- [Google Developers: Python Quickstart | Gmail API](https://developers.google.com/workspace/gmail/api/quickstart/python)
-- [OutrightCRM: Gmail API: Unlock Seamless Automation with Python in 2026](https://www.outrightcrm.com/blog/gmail-api-automation-guide/)
-- [Google ADK Python: Production Patterns: Gemini Agent + Gmail/Drive Integration](https://github.com/google/adk-python/discussions/4579)
-
-**Chat UI & Streaming:**
-- [Pydantic AI: Chat App with FastAPI](https://ai.pydantic.dev/examples/chat-app/)
-- [Medium: Easily Build a Real-Time Streaming AI Chatbot with FastAPI and AWS Bedrock (Feb 2026)](https://medium.com/@duwalamit/easily-build-a-real-time-streaming-ai-chatbot-with-fastapi-and-aws-bedrock-87cef06e3fb4)
-- [DevelopersVoice: FastAPI vs Django vs Flask in 2026](https://developersvoice.com/blog/python/fastapi_django_flask_architecture_guide/)
-
-**Orchestration Patterns:**
-- [Microsoft Azure: AI Agent Orchestration Patterns](https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/ai-agent-design-patterns)
-- [Kanerika: AI Agent Orchestration in 2026: What Enterprises Need to Know](https://kanerika.com/blogs/ai-agent-orchestration/)
-- [Hatchworks: Orchestrating AI Agents in Production: The Patterns That Actually Work](https://hatchworks.com/blog/ai-agents/orchestrating-ai-agents/)
-
-**Chunking & Embedding Strategies:**
-- [Weaviate: Chunking Strategies to Improve LLM RAG Pipeline Performance](https://weaviate.io/blog/chunking-strategies-for-rag)
-- [Prem AI: RAG Chunking Strategies: The 2026 Benchmark Guide](https://blog.premai.io/rag-chunking-strategies-the-2026-benchmark-guide/)
-- [Abhishek Gautam: RAG in Production 2026: Chunking Strategies, Embedding Costs, and What Actually Works at Scale](https://www.abhs.in/blog/rag-in-production-chunking-retrieval-cost-developers-2026)
-- [Firecrawl: Best Chunking Strategies for RAG (and LLMs) in 2026](https://www.firecrawl.dev/blog/best-chunking-strategies-rag)
-
-**Security & OAuth2:**
-- [WorkOS: Building Authentication in Python Web Applications: The Complete Guide for 2026](https://workos.com/blog/python-authentication-guide-2026)
-- [Google Developers: OAuth2 Best Practices](https://developers.google.com/identity/protocols/oauth2/resources/best-practices)
-- [Dev.to: API Authentication in 2026: JWT vs OAuth2 vs API Keys (With Python Examples)](https://dev.to/0012303/api-authentication-in-2026-jwt-vs-oauth2-vs-api-keys-with-python-examples-1iof)
-
-**SQLite vs PostgreSQL for Vectors:**
-- [LangChain: SQLiteVec Integration](https://docs.langchain.com/oss/python/integrations/vectorstores/sqlitevec)
-- [Dev.to: Embedded Intelligence: How SQLite-vec Delivers Fast, Local Vector Search for AI](https://dev.to/aairom/embedded-intelligence-how-sqlite-vec-delivers-fast-local-vector-search-for-ai-3dpb)
+### Community Patterns (LOW-MEDIUM Confidence)
+- [Streamlit Multi-page Session State Discussion](https://discuss.streamlit.io/t/help-with-session-state-multi-page-app/43471)
+- [Streamlit Dashboard Layout Examples](https://dev.to/jamesbmour/streamlit-part-6-mastering-layouts-4hci)
 
 ---
-*Architecture research for: Personal AI Knowledge Agent (Local Python Agent)*
+
+*Architecture research for: Local Agent v2.0 Agentic UI Redesign*
 *Researched: 2026-04-03*
-*Overall confidence: HIGH (verified via Context7 equivalents, official documentation, and multiple 2026 sources)*
+*Confidence: HIGH (official docs for Streamlit/Google APIs/Anthropic tool use)*

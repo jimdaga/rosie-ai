@@ -1,202 +1,463 @@
-# Stack Research
+# Stack Research — v2.0 Additions
 
-**Domain:** Local AI Personal Knowledge Agent (Python)
+**Domain:** Agentic UI Enhancement (Tile Layout, Multi-page, Calendar Integration)
 **Researched:** 2026-04-03
 **Confidence:** HIGH
 
-## Recommended Stack
+**Context:** This research supplements the validated Phase 1-3 stack (Python 3.13, Streamlit, SQLite, ChromaDB, AnthropicVertex, Gmail/Docs APIs). Focus is ONLY on stack changes/additions needed for v2.0 features:
+- Tile-based homepage redesign
+- Dedicated tasks page with multi-page navigation
+- Visual polish
+- Google Calendar integration
+- More agentic behavior (richer tool use)
 
-### Core Technologies
+## Recommended Stack Additions for v2.0
+
+### Core Technologies (NEW or UPGRADE)
 
 | Technology | Version | Purpose | Why Recommended |
 |------------|---------|---------|-----------------|
-| **LangChain** | 1.2.14+ | AI agent orchestration framework | Industry standard for RAG pipelines and agent workflows. Modular design allows chaining LLMs with tools, memory, and APIs. 1.0+ provides stability guarantees. Better for dynamic workflows than LlamaIndex. |
-| **ChromaDB** | 1.5.5+ | Local vector database for embeddings | Fastest path from prototype to working agent. 2025 Rust rewrite delivers 4x performance gains. Zero network latency (runs embedded). Built-in metadata filtering. Ideal for <10M vectors (perfect for small team data). |
-| **Anthropic SDK** | 0.88.0+ | Claude API client | Official Python SDK for Claude integration. Supports async operations, streaming, structured outputs. MIT licensed. Actively maintained with skills-2025-10-02 beta for extended capabilities. |
-| **Instructor** | 0.5.2+ | Structured data extraction from LLMs | Extracts validated Pydantic models from LLM responses. Automatic retries, streaming support. Works with Claude, GPT, Gemini. Lighter and faster than LangChain's built-in extraction. Critical for extracting team member activities from emails. |
-| **google-auth** + **google-api-python-client** | Latest | Google Workspace API access | Official Google libraries for Gmail/Docs APIs. google-auth replaced deprecated oauth2client. Handles OAuth2 flow, token refresh, and API calls. Standard for Workspace integrations. |
-| **APScheduler** | 3.x+ | Background task scheduling | Lightweight in-process scheduler for continuous email sync. Supports interval/cron triggers, persistent job storage. Simpler than Celery for single-machine deployments. No external dependencies (Redis/RabbitMQ). |
-| **Chainlit** | Latest | Browser-based chat UI | Purpose-built for conversational AI. Native async/await support, conversation history, streaming. More focused than Streamlit for chat. LangChain integration out-of-box. Best UX for chatbot interfaces. |
+| Streamlit | **1.56.0** (upgrade from existing) | Multi-page navigation + tile layouts | Official `st.Page` + `st.navigation` API (added 1.50+) eliminates need for third-party routing; native `st.container(height=...)` provides tile behavior without custom components; dynamic containers (1.55+) for interactive tiles |
+| google-api-python-client | **latest (~2.x)** | Google Calendar API integration | Official Google library; weekly releases track API changes; reuses existing OAuth stack (google-auth-oauthlib, google-auth-httplib2) — zero new auth complexity |
 
-### Supporting Libraries
+### Supporting Libraries (OPTIONAL for v2.0)
 
 | Library | Version | Purpose | When to Use |
 |---------|---------|---------|-------------|
-| **sentence-transformers** | 5.3.0+ | Local embeddings generation | For generating embeddings locally without API costs. Use `all-MiniLM-L6-v2` model (384-dim) for speed or `all-mpnet-base-v2` (768-dim) for quality. 15K+ pre-trained models available. |
-| **langchain-community** | Latest | LangChain document loaders | Contains PyPDFLoader, UnstructuredPDFLoader for Google Docs parsing. Standard loaders for Gmail message processing. Use when ingesting documents. |
-| **pydantic** | 2.x | Data validation and schemas | Define structured schemas for extracted data (team members, tasks, projects). Works with Instructor for LLM extraction. Type-safe validation prevents bad data. |
-| **tiktoken** | Latest | Token counting for LLMs | Count tokens before sending to Claude/GPT. Prevents exceeding context limits. Essential for chunking strategy (512-token chunks recommended). |
-| **python-dotenv** | Latest | Environment variable management | Manage API keys (Claude, Google OAuth credentials). Keep secrets out of code. Standard for Python config management. |
-| **rich** | Latest | CLI output formatting | Beautiful terminal output for CLI query interface. Progress bars for ingestion, formatted tables for results. Better UX than print statements. |
+| streamlit-extras | 1.2.0 | UI component enhancements | ONLY if native containers insufficient for design goals — provides card components, badges, sticky headers; March 2026 release adds Image Card, Badge Card |
+| claude-agent-sdk | 0.1.56 | Autonomous agentic tool execution | **DO NOT USE for v2.0** — AnthropicVertex already supports tool definitions; SDK adds autonomous multi-step execution without approval (overkill for "suggest actions, await approval" pattern) |
 
-### Development Tools
+### Existing Stack — NO CHANGES REQUIRED
 
-| Tool | Purpose | Notes |
-|------|---------|-------|
-| **uv** or **poetry** | Dependency management | uv is faster, poetry more mature. Both better than pip for reproducible environments. Lock file prevents version drift. |
-| **pytest** | Testing framework | Standard Python testing. Write tests for document parsing, LLM extraction validation, query accuracy. |
-| **black** + **ruff** | Code formatting + linting | black for consistent style, ruff for fast linting (replaces flake8, isort). Catches bugs early. |
-| **mypy** | Type checking | Catch type errors before runtime. Pydantic models work well with mypy. Optional but recommended for learning project. |
+| Technology | Status | Notes |
+|------------|--------|-------|
+| Python 3.13 | ✓ Validated | Compatible with all new packages |
+| uv | ✓ Validated | Package manager |
+| SQLite (WAL mode) | ✓ Validated | Local storage for tasks |
+| ChromaDB | ✓ Validated | Vector embeddings |
+| sentence-transformers (all-MiniLM-L6-v2) | ✓ Validated | Local embeddings |
+| AnthropicVertex (Haiku) | ✓ Validated | Claude API access — supports tool definitions natively |
+| google-auth-oauthlib, google-auth-httplib2 | ✓ Validated | OAuth 2.0 flow — reused for Calendar API |
+| structlog, tenacity, humanize | ✓ Validated | Logging, retry, formatting |
 
-## Installation
+## Installation (NEW packages only)
 
 ```bash
-# Core agent framework
-pip install langchain==1.2.14 langchain-community chromadb==1.5.5
+# Upgrade Streamlit for multi-page + dynamic containers
+uv pip install --upgrade streamlit
 
-# LLM clients
-pip install anthropic==0.88.0 instructor==0.5.2
+# Google Calendar API (reuses existing google-auth-* packages)
+uv pip install google-api-python-client
 
-# Google Workspace APIs
-pip install google-auth google-auth-oauthlib google-auth-httplib2 google-api-python-client
-
-# Embeddings & document processing
-pip install sentence-transformers==5.3.0 tiktoken
-
-# Background scheduling
-pip install apscheduler
-
-# Chat UI
-pip install chainlit
-
-# Supporting libraries
-pip install pydantic==2.x python-dotenv rich
-
-# Dev dependencies
-pip install pytest black ruff mypy
+# OPTIONAL: UI polish (evaluate after testing native containers)
+uv pip install streamlit-extras
 ```
+
+**IMPORTANT:** Do NOT install `claude-agent-sdk` unless moving to fully autonomous agents (not planned for v2.0).
 
 ## Alternatives Considered
 
 | Recommended | Alternative | When to Use Alternative |
 |-------------|-------------|-------------------------|
-| **ChromaDB** | FAISS | FAISS if you need GPU acceleration or extreme speed (sub-millisecond queries). No persistence layer, requires external storage. Research/benchmarking only. |
-| **ChromaDB** | Qdrant | Qdrant for production scale (>10M vectors), real-time updates, complex metadata filtering. More infrastructure overhead. Migrate when outgrowing ChromaDB. |
-| **LangChain** | LlamaIndex | LlamaIndex if building purely document-heavy RAG with minimal agent logic. LangChain better for dynamic workflows, tool use, multi-step reasoning. |
-| **APScheduler** | Celery + Redis | Celery if you need distributed workers, multiple machines, or >100 concurrent jobs. Overkill for single-laptop agent. |
-| **Chainlit** | Streamlit | Streamlit for dashboard-heavy apps with data viz. Chainlit for pure chat. Streamlit works but less optimized for conversation UX. |
-| **Chainlit** | Gradio | Gradio for fastest demo (5 minutes). Chainlit for production chat with conversation history, streaming, better async support. |
-| **Anthropic SDK** | OpenAI SDK | OpenAI if using GPT-4o instead of Claude. Both work with Instructor. Claude often better for nuanced reasoning. |
-| **sentence-transformers** | OpenAI embeddings API | OpenAI embeddings (text-embedding-3-small) for better quality at API cost. sentence-transformers for free local embeddings. Cost adds up with continuous ingestion. |
+| Streamlit 1.56+ native (`st.Page`, `st.navigation`) | `st-pages` (third-party routing library) | **Never** — official API supersedes community workaround; `st-pages` deprecated by Streamlit 1.50+ |
+| Streamlit native containers (`st.container`, `st.columns`) | Custom components (`streamlit-tiles`, `st-card`, `st_yled`) | Only if design requires complex interactions (hover animations, clickable cards with routing) — native containers sufficient for tile layouts |
+| AnthropicVertex with tool definitions | `claude-agent-sdk` | Only if: (1) building autonomous multi-step tool chains OR (2) need hooks for tool execution logging — v2.0 needs human-in-loop approval, not autonomy |
+| `google-api-python-client` | `gcsa` (Google Calendar Simple API wrapper) | Never — adds abstraction without benefit; official library is Pythonic and well-documented |
 
 ## What NOT to Use
 
 | Avoid | Why | Use Instead |
 |-------|-----|-------------|
-| **oauth2client** | Deprecated since 2017 | **google-auth** + **google-auth-oauthlib** (official replacements) |
-| **LangChain < 1.0** | Breaking changes pre-1.0, unstable APIs | **LangChain 1.2.14+** (stable release guarantees) |
-| **Fixed-size chunking only** | 80% of RAG failures trace to poor chunking. Fixed-size misses semantic boundaries | **Recursive chunking** (RecursiveCharacterTextSplitter) as baseline, experiment with semantic chunking |
-| **Pinecone/Weaviate** | Cloud-hosted vector DBs, unnecessary network latency + cost for local agent | **ChromaDB** (local, embedded, zero latency) |
-| **Celery for this project** | Requires Redis/RabbitMQ, worker processes, complex setup. Single laptop doesn't need distributed task queue | **APScheduler** (in-process, simpler) |
-| **CrewAI/AutoGen** | Multi-agent frameworks. This project needs single agent with tools, not agent collaboration | **LangChain** (simpler, proven) |
+| `st-pages` package | Deprecated by Streamlit 1.50+ official multi-page API | `st.Page` + `st.navigation` |
+| Custom CSS injection via `st.markdown(unsafe_allow_html=True)` | Fragile across Streamlit versions; Streamlit 1.55+ supports CSS custom properties natively (`--st-*` variables) | `st.set_page_config` theming + native CSS variables |
+| `claude-code-sdk` | Renamed/deprecated (old name for Agent SDK) | `claude-agent-sdk` (if needed at all) |
+| OAuth scope `https://www.googleapis.com/auth/calendar` (full access) | Violates least-privilege; requires Google security assessment for production (>100 users) | `https://www.googleapis.com/auth/calendar.events` (event CRUD only) |
+| `langchain` for tool orchestration | Adds dependency weight; AnthropicVertex supports tool definitions directly via Messages API | AnthropicVertex native tool use (see patterns below) |
 
-## Stack Patterns by Variant
+## Stack Patterns for v2.0 Features
 
-**If prioritizing cost reduction:**
-- Use sentence-transformers (`all-MiniLM-L6-v2`) for embeddings instead of OpenAI API
-- Use local models via Ollama instead of Claude (quality tradeoff)
-- Because API costs accumulate with continuous ingestion + querying
+### 1. Multi-page Navigation (Tile Homepage + Dedicated Tasks Page)
 
-**If team grows beyond 8 people:**
-- Migrate ChromaDB → Qdrant (better scale >10M vectors)
-- Add Celery + Redis for distributed background sync
-- Because larger teams = more data volume = need production infrastructure
+**Pattern:** Use `st.Page` + `st.navigation` in entrypoint file
 
-**If adding Slack/Jira integrations later:**
-- Keep LangChain (has pre-built loaders for Slack, Jira)
-- Consider LangGraph for complex multi-step workflows
-- Because tool integrations benefit from LangChain's ecosystem
+```python
+# streamlit_app.py (entrypoint)
+import streamlit as st
 
-**If queries need exact keyword matching:**
-- Add BM25 hybrid retrieval (combine with vector search)
-- Use `langchain.retrievers.BM25Retriever`
-- Because pure vector search misses exact-match queries ("show emails about Q3 budget")
+# Define pages
+home = st.Page("pages/home.py", title="Home", icon="🏠", default=True)
+tasks = st.Page("pages/tasks.py", title="Tasks", icon="✓")
+chat = st.Page("pages/chat.py", title="Chat", icon="💬")
+
+# Navigation with sections
+pg = st.navigation({
+    "Main": [home],
+    "Tools": [tasks, chat]
+})
+
+# Global config (applies to all pages)
+st.set_page_config(page_title="Rosie", page_icon="🤖", layout="wide")
+pg.run()
+```
+
+**Why:**
+- Pages defined as Python files OR callable functions
+- Navigation menu auto-generated in sidebar
+- URL routing automatic (`/Tasks` → tasks.py)
+- `default=True` sets landing page
+- `st.set_page_config` in entrypoint provides consistent branding across pages
+
+**File structure:**
+```
+local-agent/
+├── streamlit_app.py           # Entrypoint with st.navigation
+├── pages/
+│   ├── home.py                # Tile-based homepage
+│   ├── tasks.py               # Dedicated tasks page
+│   └── chat.py                # Existing chat interface
+└── ...
+```
+
+### 2. Tile-based Layout (Homepage)
+
+**Pattern:** Use `st.columns` + `st.container(height=...)` for grid
+
+```python
+# pages/home.py
+import streamlit as st
+
+st.title("🤖 Rosie Dashboard")
+
+# 2-column tile grid
+row1 = st.columns(2)
+
+# Chat tile (left)
+with row1[0]:
+    chat_tile = st.container(height=400, border=True)
+    with chat_tile:
+        st.subheader("💬 Chat")
+        st.write("Recent conversation...")
+        if st.button("Open Chat", key="chat_btn"):
+            st.switch_page("pages/chat.py")
+
+# Tasks tile (right)
+with row1[1]:
+    tasks_tile = st.container(height=400, border=True)
+    with tasks_tile:
+        st.subheader("✓ Tasks")
+        # Query SQLite for pending tasks
+        tasks = get_pending_tasks()  # Your function
+        for task in tasks[:5]:
+            st.write(f"- {task['title']}")
+        if st.button("View All Tasks", key="tasks_btn"):
+            st.switch_page("pages/tasks.py")
+
+# Additional tiles (calendar, recent activity, etc.)
+row2 = st.columns(2)
+# ...
+```
+
+**Why:**
+- `st.container(height=400)` creates fixed-height tiles (added Streamlit 1.50+)
+- `border=True` adds visual separation
+- `st.columns(2)` creates responsive grid
+- `st.switch_page()` enables tile click navigation
+- No custom CSS required
+
+**Upgrade path if needed:**
+- Use `streamlit-extras` card components for hover states, badges, images
+- Example: `from streamlit_extras.card import card_component`
+
+### 3. Visual Polish (Theming)
+
+**Pattern:** Use `st.set_page_config` + CSS custom properties
+
+```python
+# streamlit_app.py
+import streamlit as st
+
+st.set_page_config(
+    page_title="Rosie",
+    page_icon="🤖",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+# Custom theme via .streamlit/config.toml
+```
+
+**`.streamlit/config.toml`:**
+```toml
+[theme]
+primaryColor = "#4A90E2"        # Distinctive blue for buttons/links
+backgroundColor = "#0E1117"      # Dark mode background
+secondaryBackgroundColor = "#262730"  # Container background
+textColor = "#FAFAFA"
+font = "sans serif"
+```
+
+**Why:**
+- `config.toml` theming persists across sessions
+- CSS custom properties (`--st-*`) available in Streamlit 1.55+ for advanced styling
+- Avoids fragile `st.markdown(unsafe_allow_html=True)` CSS injection
+- Theme switches (light/dark) automatic
+
+**For distinctive design:**
+- Use Streamlit 1.55+ `st.container` with custom keys → target with CSS classes (`.st-key-<keyname>`)
+- Use `streamlit-extras` for badges, sticky headers, enhanced cards
+
+### 4. Google Calendar Integration
+
+**Pattern:** Reuse existing Google OAuth flow, add Calendar scope
+
+```python
+# src/calendar_client.py
+from google.oauth2.credentials import Credentials
+from google_auth_oauthlib.flow import InstalledAppFlow
+from googleapiclient.discovery import build
+from datetime import datetime, timedelta
+
+# Extend existing Gmail/Docs scopes
+SCOPES = [
+    'https://www.googleapis.com/auth/gmail.readonly',
+    'https://www.googleapis.com/auth/documents.readonly',
+    'https://www.googleapis.com/auth/calendar.events'  # NEW: event read/write
+]
+
+def get_calendar_service():
+    """Reuse existing OAuth flow from gmail_client.py"""
+    creds = None
+    if os.path.exists('token.json'):
+        creds = Credentials.from_authorized_user_file('token.json', SCOPES)
+    
+    if not creds or not creds.valid:
+        if creds and creds.expired and creds.refresh_token:
+            creds.refresh(Request())
+        else:
+            flow = InstalledAppFlow.from_client_secrets_file(
+                'credentials.json', SCOPES)
+            creds = flow.run_local_server(port=0)
+        
+        # Save credentials
+        with open('token.json', 'w') as token:
+            token.write(creds.to_json())
+    
+    return build('calendar', 'v3', credentials=creds)
+
+def get_upcoming_events(days_ahead=7):
+    """Fetch calendar events for agent awareness"""
+    service = get_calendar_service()
+    
+    now = datetime.utcnow().isoformat() + 'Z'
+    end = (datetime.utcnow() + timedelta(days=days_ahead)).isoformat() + 'Z'
+    
+    events_result = service.events().list(
+        calendarId='primary',
+        timeMin=now,
+        timeMax=end,
+        maxResults=20,
+        singleEvents=True,
+        orderBy='startTime'
+    ).execute()
+    
+    return events_result.get('items', [])
+```
+
+**CRITICAL:**
+- If changing scopes, delete `token.json` to force re-authentication
+- Google OAuth will prompt for consent to new `calendar.events` scope
+- Scope is **restricted** — requires Google security assessment for >100 users (OK for personal/small team use in "Testing" mode)
+
+**Scope decision:**
+- `calendar.readonly` — Read events only (for agent awareness of schedule)
+- `calendar.events` — Create/modify events (recommended for agentic behavior: "create task from meeting", "block calendar time")
+- `calendar` — Full calendar management (avoid — requires security assessment)
+
+### 5. Agentic Tool Use (Richer Tool Definitions)
+
+**Pattern:** Define tools in AnthropicVertex Messages API, implement tool loop
+
+```python
+# src/agent.py
+from anthropic import AnthropicVertex
+import json
+
+client = AnthropicVertex(region="us-east5", project_id="your-project")
+
+# Define tools Claude can call
+tools = [
+    {
+        "name": "get_calendar_events",
+        "description": "Fetch upcoming calendar events for the user. Use to answer questions about schedule or find meeting context.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "days_ahead": {
+                    "type": "integer",
+                    "description": "Number of days to look ahead (default: 7)"
+                }
+            },
+            "required": []
+        }
+    },
+    {
+        "name": "create_task",
+        "description": "Create a new task in the local task database. Use when user asks to track something or create a todo.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "description": "Task title"},
+                "notes": {"type": "string", "description": "Additional notes or context"}
+            },
+            "required": ["title"]
+        }
+    },
+    {
+        "name": "search_knowledge_base",
+        "description": "Search email and meeting notes for information about team members, projects, or discussions.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Natural language search query"}
+            },
+            "required": ["query"]
+        }
+    }
+]
+
+def chat_with_tools(user_message, conversation_history=[]):
+    """Agentic chat loop with tool use"""
+    
+    messages = conversation_history + [{"role": "user", "content": user_message}]
+    
+    # Initial Claude response
+    response = client.messages.create(
+        model="claude-haiku-4-6",
+        max_tokens=2048,
+        tools=tools,
+        messages=messages
+    )
+    
+    # Tool use loop
+    while response.stop_reason == "tool_use":
+        # Extract tool calls
+        tool_uses = [block for block in response.content if block.type == "tool_use"]
+        
+        # Execute tools
+        tool_results = []
+        for tool_use in tool_uses:
+            result = execute_tool(tool_use.name, tool_use.input)
+            tool_results.append({
+                "type": "tool_result",
+                "tool_use_id": tool_use.id,
+                "content": json.dumps(result)
+            })
+        
+        # Send results back to Claude
+        messages.append({"role": "assistant", "content": response.content})
+        messages.append({"role": "user", "content": tool_results})
+        
+        response = client.messages.create(
+            model="claude-haiku-4-6",
+            max_tokens=2048,
+            tools=tools,
+            messages=messages
+        )
+    
+    # Return final text response
+    return response.content[0].text
+
+def execute_tool(tool_name, tool_input):
+    """Execute tool and return result"""
+    if tool_name == "get_calendar_events":
+        from calendar_client import get_upcoming_events
+        events = get_upcoming_events(tool_input.get("days_ahead", 7))
+        return {"events": [{"title": e["summary"], "start": e["start"].get("dateTime")} for e in events]}
+    
+    elif tool_name == "create_task":
+        from task_store import create_task  # Your SQLite function
+        task_id = create_task(tool_input["title"], tool_input.get("notes", ""))
+        return {"task_id": task_id, "status": "created"}
+    
+    elif tool_name == "search_knowledge_base":
+        from knowledge_base import semantic_search  # Your ChromaDB function
+        results = semantic_search(tool_input["query"], top_k=5)
+        return {"results": results}
+    
+    else:
+        return {"error": f"Unknown tool: {tool_name}"}
+```
+
+**Why NOT use `claude-agent-sdk`:**
+- AnthropicVertex Messages API supports tool definitions natively (same API as direct Anthropic)
+- v2.0 needs human-in-loop approval ("suggest creating task" → user confirms)
+- SDK provides autonomous execution (Claude chains tools without approval) — overkill
+- SDK adds complexity (hooks, permissions, sessions) not needed for basic tool use
+
+**Use `claude-agent-sdk` ONLY if:**
+1. Need autonomous multi-step workflows (e.g., "find Bob's calendar, create task, send email" in one go without prompts)
+2. Need hooks for tool execution auditing/logging
+3. Want subagent spawning (specialized agents for subtasks)
+
+For v2.0 "agentic behavior" (richer tool use, better suggestions), AnthropicVertex tool loop is sufficient.
 
 ## Version Compatibility
 
 | Package | Compatible With | Notes |
 |---------|-----------------|-------|
-| langchain 1.2.14 | langchain-community latest, langchain-core 1.2.24 | LangChain 1.x guarantees no breaking changes until 2.0 |
-| anthropic 0.88.0 | instructor 0.5.2+ | Instructor wraps Anthropic SDK, ensure instructor supports current SDK version |
-| chromadb 1.5.5 | sentence-transformers 5.3.0 | ChromaDB works with any embedding dimension, verify model output dims match DB config |
-| pydantic 2.x | instructor 0.5.2+, langchain 1.2.14 | Pydantic 2.x is required for instructor, LangChain 1.x supports both v1/v2 |
-| Python 3.9+ | All packages | Anthropic SDK requires 3.9+, sentence-transformers best on 3.10+ |
+| Streamlit 1.56.0 | Python 3.9-3.13 | Requires Python 3.9+ (project uses 3.13 ✓) |
+| google-api-python-client 2.x | google-auth-oauthlib, google-auth-httplib2 (any recent) | Weekly releases; already in use for Gmail/Docs |
+| streamlit-extras 1.2.0 | Streamlit 1.50+, Python 3.10+ | March 2026 release (project uses Python 3.13 ✓) |
+| claude-agent-sdk 0.1.56 | Python 3.10-3.13, AnthropicVertex | **Alpha status; breaking changes likely; NOT recommended for v2.0** |
 
-## Architecture Notes
+**Migration notes:**
+- **Streamlit upgrade (<1.50 → 1.56):** Existing apps using `pages/` directory continue working (backward compatible); new apps should use `st.Page` + `st.navigation` for flexibility
+- **Google OAuth scope change:** Delete `token.json` after adding `calendar.events` scope to force re-authentication
+- **AnthropicVertex tool use:** No SDK changes required; tool definitions passed to `messages.create()` calls
 
-### Chunking Strategy (Critical for RAG Quality)
-- **Recommended**: 512 tokens per chunk, 20-30% overlap (100-150 tokens)
-- **Why**: Factoid queries ("What is Bob working on?") work well at 512 tokens. Analytical queries need 512-1024 tokens
-- **Implementation**: Use `RecursiveCharacterTextSplitter` from langchain-community as baseline. Experiment with semantic chunking if accuracy <70%
-- **Caution**: Fixed-size chunking outperformed semantic chunking in NAACL 2025 study. Start simple
+## Google Calendar OAuth Scope Considerations
 
-### Embeddings Model Selection
-- **For prototyping**: `all-MiniLM-L6-v2` (384-dim, fast, 120MB model)
-- **For production**: `all-mpnet-base-v2` (768-dim, better quality, 400MB model)
-- **Critical**: Cannot change embedding model without re-embedding entire corpus. Choose carefully before ingesting data
+Google Calendar API scopes are **restricted** and require third-party security assessment for production use with >100 users. For personal/internal use with small teams:
 
-### Structured Extraction Pattern
-- Use Instructor + Pydantic to extract: person name, current task/project, status, mentioned documents
-- Define schemas in `models/entities.py` (TeamMember, Task, Project, Document)
-- LLM extracts structured data → validate with Pydantic → store in ChromaDB metadata
-- Enables filtering: "What is Bob working on?" → filter by person_name='Bob'
+| Scope | Access Level | Production Requirements |
+|-------|--------------|-------------------------|
+| `https://www.googleapis.com/auth/calendar.readonly` | Read events only | Restricted (assessment required for >100 users) |
+| `https://www.googleapis.com/auth/calendar.events` | Create/modify events | Restricted (assessment required for >100 users) |
+| `https://www.googleapis.com/auth/calendar` | Full calendar management | Restricted (assessment required for >100 users) |
 
-### Continuous Sync Strategy
-- APScheduler interval trigger every 5-10 minutes (Gmail API allows 250 quota units/user/second)
-- Incremental sync: track last processed message ID, query `after:<message_id>`
-- Rate limiting: Gmail API has quotas, use exponential backoff on 429 errors
-- Store sync state in SQLite (message_id, processed_at timestamp)
+**Recommendation:** Use `calendar.events` (event CRUD) — sufficient for agentic behavior (create tasks from meetings, suggest calendar blocks).
+
+**Workaround for personal/small team use:**
+- OAuth consent screen in "Testing" mode allows up to 100 test users without security assessment
+- PROJECT.md specifies 3-8 person team — well within limit
+- No production deployment needed for personal assistant use case
+
+**If scaling beyond 100 users:**
+- Must publish OAuth consent screen
+- Requires third-party security assessment (~2-4 weeks)
+- Consider read-only scope (`calendar.readonly`) to avoid assessment if event creation not critical
 
 ## Sources
 
-**Agent Frameworks:**
-- [LangChain vs LlamaIndex comparison (ZenML, 2025)](https://www.zenml.io/blog/llamaindex-vs-langchain) — Framework selection rationale
-- [Top AI Agent Frameworks 2025 (GetMaxim)](https://www.getmaxim.ai/articles/top-5-ai-agent-frameworks-in-2025-a-practical-guide-for-ai-builders/) — Ecosystem landscape
-- [LangChain 1.2.14 release notes](https://github.com/langchain-ai/langchain/releases) — Version verification
+### HIGH Confidence (Official Documentation)
+- [Streamlit Multi-page Apps - st.Page and st.navigation](https://docs.streamlit.io/develop/concepts/multipage-apps/page-and-navigation) — Official docs for multi-page API
+- [Streamlit Layouts and Containers](https://docs.streamlit.io/develop/api-reference/layout) — Native container API with `height` parameter
+- [Streamlit 2026 Release Notes](https://docs.streamlit.io/develop/quick-reference/release-notes/2026) — Version 1.56.0 features (dynamic containers, widget binding)
+- [Google Calendar API Python Quickstart](https://developers.google.com/workspace/calendar/api/quickstart/python) — Official Google integration guide
+- [Google Calendar API Scopes](https://developers.google.com/workspace/calendar/api/auth) — OAuth scope requirements
+- [Claude Tool Use Documentation](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview) — Official Anthropic tool use patterns
+- [Claude Agent SDK Overview](https://platform.claude.com/docs/en/agent-sdk/overview) — Official SDK documentation
 
-**Vector Databases:**
-- [Vector Database Comparison 2025 (LiquidMetal AI)](https://liquidmetal.ai/casesAndBlogs/vector-comparison/) — ChromaDB vs alternatives
-- [ChromaDB 1.5.5 release (GitHub)](https://github.com/chroma-core/chroma/releases) — Version verification
-- [Best Vector Databases 2025 (Firecrawl)](https://www.firecrawl.dev/blog/best-vector-databases) — Production considerations
+### MEDIUM Confidence (Official Packages, Current Versions)
+- [Streamlit PyPI](https://pypi.org/project/streamlit/) — Version 1.56.0 (March 31, 2026)
+- [streamlit-extras PyPI](https://pypi.org/project/streamlit-extras/) — Version 1.2.0 (March 26, 2026)
+- [google-api-python-client PyPI](https://pypi.org/project/google-api-python-client) — Weekly releases, Python 3.7-3.14 support
+- [claude-agent-sdk PyPI](https://pypi.org/project/claude-agent-sdk/) — Version 0.1.56 (Alpha, April 4, 2026)
 
-**Google Workspace APIs:**
-- [Gmail API Python Quickstart (Google)](https://developers.google.com/workspace/gmail/api/quickstart/python) — Official implementation guide
-- [OAuth2 for Python (Google)](https://googleapis.github.io/google-api-python-client/docs/oauth.html) — Authentication patterns
-
-**Chat UI Frameworks:**
-- [Streamlit vs Gradio vs Chainlit (Markaicode, 2025)](https://markaicode.com/streamlit-vs-gradio-vs-chainlit-llm-ui-framework/) — UI framework comparison
-- [Building Chat Apps with Chainlit (Medium, 2026)](https://medium.com/@atnoforgenai/streamlit-vs-gradio-vs-chainlit-building-quick-uis-for-your-ai-applications-138e3baa5317) — Chainlit advantages
-
-**Document Processing:**
-- [LangChain Document Loaders](https://reference.langchain.com/python/langchain-community/document_loaders) — Official loader documentation
-- [PyPDF + LangChain Guide (KDnuggets)](https://www.kdnuggets.com/building-a-custom-pdf-parser-with-pypdf-and-langchain) — PDF parsing patterns
-
-**Background Processing:**
-- [APScheduler vs Celery (Calmops)](https://calmops.com/programming/python/task-scheduling-apscheduler-celery/) — Scheduler comparison
-- [Task Scheduling Guide (2025)](https://blog.naveenpn.com/task-scheduling-and-background-jobs-in-python-the-ultimate-guide) — Best practices
-
-**Embeddings:**
-- [sentence-transformers 5.3.0 (PyPI)](https://pypi.org/project/sentence-transformers/) — Version verification
-- [Top Embedding Models 2025 (Artsmart)](https://artsmart.ai/blog/top-embedding-models-in-2025/) — Model selection guide
-
-**Claude API:**
-- [Anthropic Python SDK 0.88.0 (GitHub)](https://github.com/anthropics/anthropic-sdk-python) — Official SDK
-- [Claude API Docs](https://platform.claude.com/docs/en/api/sdks/python) — Integration guide
-
-**Structured Extraction:**
-- [Instructor Library](https://python.useinstructor.com/) — Official documentation
-- [Structured Outputs with Pydantic (Agenta AI)](https://agenta.ai/blog/the-guide-to-structured-outputs-and-function-calling-with-llms) — Implementation patterns
-
-**RAG Architecture:**
-- [RAG Chunking Strategies 2026 (Prem AI)](https://blog.premai.io/rag-chunking-strategies-the-2026-benchmark-guide/) — Chunking best practices
-- [Best Chunking Strategies 2025 (Firecrawl)](https://www.firecrawl.dev/blog/best-chunking-strategies-rag) — Performance benchmarks
-- [Production RAG Guide 2026 (Prem AI)](https://blog.premai.io/building-production-rag-architecture-chunking-evaluation-monitoring-2026-guide/) — Architecture patterns
-
-**Knowledge Graphs (Optional Enhancement):**
-- [Neo4j + LangChain Knowledge Graphs](https://neo4j.com/labs/genai-ecosystem/langchain/) — If adding graph retrieval
-- [Knowledge Graph Extraction (LangChain Blog)](https://blog.langchain.com/constructing-knowledge-graphs-from-text-using-openai-functions/) — Team relationship mapping
+### LOW Confidence (Community, Unverified)
+- Community Streamlit components (st-card, streamlit-tiles, st_yled) — Evaluated but not recommended; native containers sufficient
 
 ---
-*Stack research for: Local AI Personal Knowledge Agent (Python)*
+*Stack research for: Local Agent v2.0 Agentic UI*
 *Researched: 2026-04-03*
-*Confidence: HIGH — All versions verified from official sources (PyPI, GitHub releases, official docs). Recommendations based on 2025-2026 ecosystem analysis.*
+*Confidence: HIGH — All versions verified from official sources (PyPI, official docs). Recommendations based on validated Phase 1-3 stack + 2026 Streamlit/Google Calendar ecosystem.*
