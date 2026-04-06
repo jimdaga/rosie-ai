@@ -22,17 +22,17 @@
 
 ### Query
 
-- [ ] **QUER-01**: User can ask natural language questions about ingested data
+- [x] **QUER-01**: User can ask natural language questions about ingested data
 - [x] **QUER-02**: Agent uses RAG (retrieval-augmented generation) to find relevant content
-- [ ] **QUER-03**: Agent uses Claude API for reasoning over retrieved content
+- [x] **QUER-03**: Agent uses Claude API for reasoning over retrieved content
 - [x] **QUER-04**: Agent uses local embeddings (sentence-transformers) for vector search
-- [ ] **QUER-05**: User can ask team-oriented questions like "What is Bob working on?"
+- [x] **QUER-05**: User can ask team-oriented questions like "What is Bob working on?"
 
 ### Interface
 
 - [x] **INTF-01**: User can query the agent via CLI in the terminal
 - [x] **INTF-02**: User can query the agent via browser-based chat UI
-- [ ] **INTF-03**: Both interfaces share the same backend/knowledge base
+- [x] **INTF-03**: Both interfaces share the same backend/knowledge base
 
 ## v2 Requirements
 
@@ -88,7 +88,7 @@
 | INGE-03 | Phase 2 | Complete |
 | INGE-04 | Phase 4 | Complete |
 | INGE-05 | Phase 1 | Complete |
-| INGE-06 | Phase 2 | Pending |
+| INGE-06 | Phase 2 | Complete |
 | QUER-01 | Phase 3 | Complete |
 | QUER-02 | Phase 2 | Complete |
 | QUER-03 | Phase 3 | Complete |
@@ -111,4 +111,4 @@
 
 ---
 *Requirements defined: 2026-04-03*
-*Last updated: 2026-04-03 after roadmap creation*
+*Last updated: 2026-04-06 — All v1 requirements complete (17/17)*
