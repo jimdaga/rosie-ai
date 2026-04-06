@@ -3,7 +3,7 @@
 **Defined:** 2026-04-03
 **Core Value:** Ask a natural language question about your team's work and get an accurate, current answer drawn from emails and meeting notes.
 
-## v1 Requirements
+## v1 Requirements (Complete)
 
 ### Authentication
 
@@ -30,85 +30,89 @@
 
 ### Interface
 
-- [x] **INTF-01**: User can query the agent via CLI in the terminal
-- [x] **INTF-02**: User can query the agent via browser-based chat UI
-- [x] **INTF-03**: Both interfaces share the same backend/knowledge base
+- [x] **INTF-01**: User can interact via CLI REPL
+- [x] **INTF-02**: User can interact via browser-based Streamlit chat UI
+- [x] **INTF-03**: Chat responses include inline citations to source emails/docs
 
 ## v2 Requirements
 
-### Conversations
+### UI Redesign
 
-- **CONV-01**: Agent retains context across multi-turn conversations
-- **CONV-02**: Agent supports follow-up questions without re-stating context
+- [ ] **UIDN-01**: Homepage uses tile-based layout with chat and tasks as primary tiles
+- [ ] **UIDN-02**: Tile layout adapts responsively to window size
+- [ ] **UIDN-03**: App uses multi-page navigation (homepage, tasks page)
+- [ ] **UIDN-04**: App has distinctive visual design with custom CSS (not default Streamlit theme)
 
-### Team Intelligence
+### Task Management
 
-- **TEAM-01**: Agent extracts team member entities from ingested data
-- **TEAM-02**: Agent builds knowledge graph of people, projects, and relationships
-- **TEAM-03**: Agent resolves entity aliases ("Bob" = "Robert" = "bob@company.com")
+- [ ] **TASK-01**: User can view a dedicated tasks page with full task list
+- [ ] **TASK-02**: User can view task detail with title, priority, source, and creation date
+- [ ] **TASK-03**: User can add notes to tasks in the detail view
+- [ ] **TASK-04**: Tasks show source provenance (user-created vs AI-extracted, with source doc/email link)
+
+### Calendar Integration
+
+- [ ] **CALC-01**: Agent syncs Google Calendar events into local storage
+- [ ] **CALC-02**: Homepage displays upcoming events in a calendar tile (next 3-5 events)
+- [ ] **CALC-03**: Tasks can be linked to calendar events showing meeting context (attendees, notes)
+- [ ] **CALC-04**: Calendar events are searchable via RAG queries ("what meetings do I have this week?")
+
+### Agentic Behavior
+
+- [ ] **AGNT-01**: Agent proactively suggests tasks based on emails and meeting notes (with confidence threshold)
+- [ ] **AGNT-02**: Chat supports calendar tools (query events, meeting prep, daily summary)
+- [ ] **AGNT-03**: Agent links emails, calendar events, and tasks with provenance tracking
+
+## Future Requirements
 
 ### Integrations
 
-- **INTG-01**: Agent ingests calendar events
-- **INTG-02**: Agent ingests Jira ticket activity
-- **INTG-03**: Agent ingests Slack messages (if corporate access permits)
+- **INTG-01**: Todoist sync for cross-device task access
+- **INTG-02**: Jira integration for work ticket awareness
+- **INTG-03**: Slack integration for team communication context
 
-### Advanced Sync
+### Advanced
 
-- **SYNC-01**: Agent supports webhook-based near real-time sync
-- **SYNC-02**: Agent provides historical trend analysis ("What changed this month?")
-
-### Proactive
-
-- **PROA-01**: Agent generates proactive weekly summaries of team activity
-- **PROA-02**: Agent detects significant changes in team focus areas
+- **ADVN-01**: Mobile-responsive design for phone/tablet use
+- **ADVN-02**: Task deadlines auto-suggested from calendar event dates
+- **ADVN-03**: Autonomous calendar awareness ("meeting in 15 minutes")
 
 ## Out of Scope
 
 | Feature | Reason |
 |---------|--------|
-| OpenAI API / paid embedding APIs | Cost constraint — Claude API only, local embeddings |
-| Paid SaaS databases (Pinecone, etc.) | Cost constraint — local-only storage (SQLite, ChromaDB) |
-| Screen capture / Rewind-style recording | Noisy data with low signal-to-noise ratio |
-| Autonomous actions (auto-reply, auto-create tickets) | Premature automation without testing |
-| Mobile app | Desktop only for v1; validate value first |
-| Sentiment analysis on teammates | Privacy concern even in small teams |
-| Custom LLM fine-tuning | Overkill for 3-8 person team; RAG sufficient |
-| Multi-user permissions / access control | Premature for single-user personal assistant |
+| Calendar event creation/editing | Users have Google Calendar for CRUD; Rosie reads, not writes |
+| Complex task hierarchies (subtasks, deps) | Keep tasks flat; link to source instead of parent/child |
+| Drag-and-drop reordering | Priority + sort sufficient; adds complexity without clear value |
+| Real-time collaborative editing | Single-user app; no conflict resolution needed |
+| Full mobile app | Desktop-first; responsive grid preps for mobile later |
+| Notification system | Proactive suggestions shown in-app, not push notifications |
 
 ## Traceability
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| AUTH-01 | Phase 1 | Complete |
-| AUTH-02 | Phase 1 | Complete |
-| AUTH-03 | Phase 1 | Complete |
-| INGE-01 | Phase 1 | Complete |
-| INGE-02 | Phase 2 | Complete |
-| INGE-03 | Phase 2 | Complete |
-| INGE-04 | Phase 4 | Complete |
-| INGE-05 | Phase 1 | Complete |
-| INGE-06 | Phase 2 | Complete |
-| QUER-01 | Phase 3 | Complete |
-| QUER-02 | Phase 2 | Complete |
-| QUER-03 | Phase 3 | Complete |
-| QUER-04 | Phase 2 | Complete |
-| QUER-05 | Phase 3 | Complete |
-| INTF-01 | Phase 3 | Complete |
-| INTF-02 | Phase 3 | Complete |
-| INTF-03 | Phase 3 | Complete |
+| UIDN-01 | Pending | Pending |
+| UIDN-02 | Pending | Pending |
+| UIDN-03 | Pending | Pending |
+| UIDN-04 | Pending | Pending |
+| TASK-01 | Pending | Pending |
+| TASK-02 | Pending | Pending |
+| TASK-03 | Pending | Pending |
+| TASK-04 | Pending | Pending |
+| CALC-01 | Pending | Pending |
+| CALC-02 | Pending | Pending |
+| CALC-03 | Pending | Pending |
+| CALC-04 | Pending | Pending |
+| AGNT-01 | Pending | Pending |
+| AGNT-02 | Pending | Pending |
+| AGNT-03 | Pending | Pending |
 
 **Coverage:**
-- v1 requirements: 17 total
-- Mapped to phases: 17 (100%)
-- Unmapped: 0
-
-**By Phase:**
-- Phase 1 (Foundation & Data Access): 5 requirements
-- Phase 2 (Knowledge Base & RAG): 5 requirements
-- Phase 3 (Query Interfaces): 6 requirements
-- Phase 4 (Production Ready): 1 requirement
+- v2 requirements: 15 total
+- Mapped to phases: 0
+- Unmapped: 15 (pending roadmap)
 
 ---
 *Requirements defined: 2026-04-03*
-*Last updated: 2026-04-06 — All v1 requirements complete (17/17)*
+*Last updated: 2026-04-06 after v2.0 milestone start*
