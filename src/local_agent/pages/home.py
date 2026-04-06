@@ -13,8 +13,10 @@ from local_agent.storage.models import (
 def home_page():
     st.title("Rosie")
 
-    # Import shared resources from app entrypoint
-    from local_agent.app import conn, vector_store
+    # Import shared resources (cached, no circular import)
+    from local_agent.resources import get_vector_store, get_services
+    vector_store = get_vector_store()
+    conn = get_services()[0]
 
     # --- Two-tile layout ---
     col1, col2 = st.columns(2, gap="medium")
@@ -30,7 +32,7 @@ def home_page():
             else:
                 st.write("No conversations yet")
             if st.button("Start chatting", key="nav_chat", use_container_width=True):
-                st.switch_page("src/local_agent/pages/chat.py")
+                st.switch_page(st.session_state["_page_chat"])
 
     with col2:
         # Tasks tile
@@ -44,7 +46,7 @@ def home_page():
             else:
                 st.write("No pending tasks")
             if st.button("View all tasks", key="nav_tasks", use_container_width=True):
-                st.switch_page("src/local_agent/pages/tasks.py")
+                st.switch_page(st.session_state["_page_tasks"])
 
     # --- Quick actions row ---
     st.divider()

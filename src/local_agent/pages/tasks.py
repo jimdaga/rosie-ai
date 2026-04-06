@@ -10,7 +10,8 @@ def tasks_page():
     """Render tasks page with add/complete/delete functionality."""
     st.title("Tasks")
 
-    from local_agent.app import conn
+    from local_agent.resources import get_services
+    conn = get_services()[0]
 
     todo_counts = get_todo_counts(conn)
     st.subheader(f"{todo_counts['pending']} pending")

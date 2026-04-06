@@ -10,7 +10,10 @@ def settings_page():
     """Render settings page with Sync Now and future config options."""
     st.title("Settings")
 
-    from local_agent.app import conn, gmail_service, docs_service, vector_store, daemon
+    from local_agent.resources import get_vector_store, get_services, get_sync_daemon
+    vector_store = get_vector_store()
+    conn, gmail_service, docs_service = get_services()
+    daemon = get_sync_daemon(vector_store, conn, gmail_service, docs_service)
 
     # Sync Now button (moved from sidebar per user decision)
     st.subheader("Data Sync")

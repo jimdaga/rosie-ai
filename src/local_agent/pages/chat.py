@@ -10,8 +10,11 @@ def chat_page():
     """Render chat page with assistant interface and stale data warning."""
     st.title("Chat")
 
-    # Import shared resources from app module
-    from local_agent.app import vector_store, conn, daemon
+    # Import shared resources (cached, no circular import)
+    from local_agent.resources import get_vector_store, get_services, get_sync_daemon
+    vector_store = get_vector_store()
+    conn, gmail_service, docs_service = get_services()
+    daemon = get_sync_daemon(vector_store, conn, gmail_service, docs_service)
 
     engine = QueryEngine(vector_store=vector_store, conn=conn)
 

@@ -109,6 +109,8 @@ def get_sync_state(conn: sqlite3.Connection) -> dict:
     """
     cursor = conn.execute("SELECT * FROM sync_state WHERE id = 1")
     row = cursor.fetchone()
+    if row is None:
+        return {'last_synced_at': None, 'last_history_id': None}
     return dict(row)
 
 
