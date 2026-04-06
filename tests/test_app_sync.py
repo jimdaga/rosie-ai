@@ -62,8 +62,8 @@ class TestGetSyncDaemon:
                 call_kwargs = MockDaemon.call_args
                 # Check sync_interval argument (either kwargs or positional arg 2)
                 if 'sync_interval' in call_kwargs.kwargs:
-                    assert call_kwargs.kwargs['sync_interval'] == 300
+                    assert call_kwargs.kwargs['sync_interval'] == 600
                 elif len(call_kwargs.args) > 1:
-                    assert call_kwargs.args[1] == 300
+                    assert call_kwargs.args[1] == 600
                 mock_instance.start.assert_called_once()
                 assert result == mock_instance

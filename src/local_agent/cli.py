@@ -136,17 +136,17 @@ def cmd_run(args, input_fn=input):
 
     def do_sync():
         """Full sync pipeline: Gmail sync + indexing."""
-        sync_messages(gmail_service, conn)
-        run_indexing(conn, gmail_service, docs_service, vector_store)
-        update_sync_state(conn, int(time.time()), "")
-        logger.info("sync_cycle_complete")
+        count = sync_messages(gmail_service, conn)
+        if count > 0:
+            run_indexing(conn, gmail_service, docs_service, vector_store)
+        logger.info("sync_cycle_complete", new_messages=count)
 
     # Start background sync daemon
-    daemon = SyncDaemon(sync_fn=do_sync, sync_interval=300)
+    daemon = SyncDaemon(sync_fn=do_sync, sync_interval=600)
     daemon.start()
 
     console = Console()
-    console.print("[dim]Background sync started (every 5 minutes). Starting chat...[/dim]")
+    console.print("[dim]Background sync started (every 10 minutes). Starting chat...[/dim]")
     console.print()
 
     try:

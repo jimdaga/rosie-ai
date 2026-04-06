@@ -37,6 +37,15 @@ def insert_message(
     conn.commit()
 
 
+def message_exists(conn: sqlite3.Connection, message_id: str) -> bool:
+    """Check if a message already exists in the database."""
+    cursor = conn.execute(
+        "SELECT 1 FROM messages WHERE message_id = ? LIMIT 1",
+        (message_id,)
+    )
+    return cursor.fetchone() is not None
+
+
 def get_message_by_id(conn: sqlite3.Connection, message_id: str) -> dict | None:
     """Get a message by its message_id.
 

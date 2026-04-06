@@ -3,6 +3,7 @@ import threading
 import time
 import structlog
 from google.auth.exceptions import RefreshError
+from local_agent.gmail.sync import RateLimitError
 
 logger = structlog.get_logger()
 
@@ -73,6 +74,9 @@ class SyncDaemon:
                 logger.error("sync_auth_failed_stopping", error=str(e))
                 self._stop_event.set()
                 break
+            except RateLimitError as e:
+                sleep_time = e.retry_after_seconds
+                logger.warning("sync_rate_limited", retry_after_seconds=sleep_time)
             except Exception as e:
                 sleep_time = self._backoff.record_failure()
                 logger.warning("sync_cycle_failed", error=str(e), next_retry_seconds=sleep_time, failure_count=self._backoff.failure_count)

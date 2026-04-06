@@ -75,11 +75,11 @@ def get_services():
 def get_sync_daemon(_vector_store, _conn, _gmail_service, _docs_service):
     """Initialize and start sync daemon (singleton across reruns)."""
     def do_sync():
-        sync_messages(_gmail_service, _conn)
-        run_indexing(_conn, _gmail_service, _docs_service, _vector_store)
-        update_sync_state(_conn, int(time.time()), "")
+        count = sync_messages(_gmail_service, _conn)
+        if count > 0:
+            run_indexing(_conn, _gmail_service, _docs_service, _vector_store)
 
-    daemon = SyncDaemon(sync_fn=do_sync, sync_interval=300)
+    daemon = SyncDaemon(sync_fn=do_sync, sync_interval=600)
     daemon.start()
     return daemon
 

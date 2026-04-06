@@ -5,13 +5,34 @@ from datetime import datetime, timedelta
 from googleapiclient.errors import HttpError
 
 from local_agent.gmail.client import fetch_message, parse_message_payload
-from local_agent.storage.models import insert_message, update_sync_state, get_sync_state
+from local_agent.storage.models import insert_message, message_exists, update_sync_state, get_sync_state
 
 logger = structlog.get_logger()
 
 
+class RateLimitError(Exception):
+    """Raised when Gmail API returns 429 with a Retry-After time."""
+    def __init__(self, retry_after_seconds: int):
+        self.retry_after_seconds = retry_after_seconds
+        super().__init__(f"Rate limited, retry after {retry_after_seconds}s")
+
+
+def _check_rate_limit(error: HttpError):
+    """Raise RateLimitError if this is a 429 with retry info."""
+    if error.resp.status == 429:
+        # Parse retry-after from error details if available
+        import re
+        match = re.search(r'Retry after (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})', str(error))
+        if match:
+            retry_time = datetime.fromisoformat(match.group(1))
+            wait_seconds = max(int((retry_time - datetime.now()).total_seconds()), 60)
+            raise RateLimitError(wait_seconds)
+        raise RateLimitError(3600)  # Default 1 hour if can't parse
+
+
 def full_sync(service, conn, days_back=30) -> int:
     """Perform full sync of Gmail messages from last N days.
+    Skips messages already in the database to minimize API calls.
 
     Args:
         service: Gmail API service
@@ -19,9 +40,8 @@ def full_sync(service, conn, days_back=30) -> int:
         days_back: Number of days to sync (default: 30)
 
     Returns:
-        Count of messages synced
+        Count of NEW messages synced (not already in DB)
     """
-    # Build query for messages after N days ago
     after_date = datetime.now() - timedelta(days=days_back)
     query = f"after:{after_date.strftime('%Y/%m/%d')}"
 
@@ -32,12 +52,16 @@ def full_sync(service, conn, days_back=30) -> int:
     page_token = None
 
     while True:
-        results = service.users().messages().list(
-            userId='me',
-            q=query,
-            maxResults=500,
-            pageToken=page_token
-        ).execute()
+        try:
+            results = service.users().messages().list(
+                userId='me',
+                q=query,
+                maxResults=500,
+                pageToken=page_token
+            ).execute()
+        except HttpError as e:
+            _check_rate_limit(e)
+            raise
 
         batch_messages = results.get('messages', [])
         message_ids.extend([msg['id'] for msg in batch_messages])
@@ -48,10 +72,18 @@ def full_sync(service, conn, days_back=30) -> int:
 
     logger.info("message_ids_fetched", count=len(message_ids))
 
-    # Fetch and store each message
+    # Filter out messages we already have
+    new_ids = [mid for mid in message_ids if not message_exists(conn, mid)]
+    logger.info("new_messages_to_fetch", total=len(message_ids), new=len(new_ids), skipped=len(message_ids) - len(new_ids))
+
+    # Fetch and store only new messages
     history_id = None
-    for i, message_id in enumerate(message_ids):
-        message = fetch_message(service, message_id)
+    for i, message_id in enumerate(new_ids):
+        try:
+            message = fetch_message(service, message_id)
+        except HttpError as e:
+            _check_rate_limit(e)
+            raise
 
         # Track historyId from first (most recent) message
         if i == 0:
@@ -70,16 +102,23 @@ def full_sync(service, conn, days_back=30) -> int:
             body_text=parsed['body_text']
         )
 
-        # Log progress every 50 messages
         if (i + 1) % 50 == 0:
-            logger.info("sync_progress", synced=i + 1, total=len(message_ids))
+            logger.info("sync_progress", synced=i + 1, total=len(new_ids))
 
-    # Update sync state
+    # If no new messages, still grab historyId from the list for future incremental syncs
+    if not history_id and message_ids:
+        try:
+            first_msg = fetch_message(service, message_ids[0])
+            history_id = first_msg.get('historyId')
+        except HttpError as e:
+            _check_rate_limit(e)
+            raise
+
     if history_id:
         update_sync_state(conn, last_synced_at=int(time.time()), last_history_id=history_id)
 
-    logger.info("full_sync_completed", count=len(message_ids))
-    return len(message_ids)
+    logger.info("full_sync_completed", new_count=len(new_ids), total_listed=len(message_ids))
+    return len(new_ids)
 
 
 def incremental_sync(service, conn, start_history_id: str) -> int:
@@ -102,6 +141,7 @@ def incremental_sync(service, conn, start_history_id: str) -> int:
             historyTypes=['messageAdded']
         ).execute()
     except HttpError as error:
+        _check_rate_limit(error)
         if error.resp.status == 404:
             logger.warning("history_id_expired", start_history_id=start_history_id)
             return -1  # Signal caller to do full_sync
@@ -119,7 +159,11 @@ def incremental_sync(service, conn, start_history_id: str) -> int:
     # Fetch and store new messages
     latest_history_id = results.get('historyId', start_history_id)
     for message_id in new_message_ids:
-        message = fetch_message(service, message_id)
+        try:
+            message = fetch_message(service, message_id)
+        except HttpError as e:
+            _check_rate_limit(e)
+            raise
         parsed = parse_message_payload(message)
         insert_message(
             conn,
