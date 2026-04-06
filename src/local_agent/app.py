@@ -45,13 +45,12 @@ from local_agent.indexing.orchestrator import run_indexing
 
 
 @st.cache_resource
-def get_engine():
-    """Initialize QueryEngine and VectorStore as cached resources."""
+def get_vector_store():
+    """Initialize VectorStore as cached resource."""
     load_dotenv()
     data_dir = Path(os.getenv('LOCAL_AGENT_DATA_DIR', '~/.local-agent/data')).expanduser()
     chroma_path = str(data_dir / 'chroma_db')
-    vector_store = VectorStore(persist_path=chroma_path)
-    return QueryEngine(vector_store=vector_store), vector_store
+    return VectorStore(persist_path=chroma_path)
 
 
 @st.cache_resource
@@ -91,11 +90,12 @@ if "messages" not in st.session_state:
 # Main heading
 st.title("Rosie")
 
-# Get engine and vector store
-engine, vector_store = get_engine()
+# Get vector store
+vector_store = get_vector_store()
 
 # Initialize services and start daemon
 conn, gmail_service, docs_service = get_services()
+engine = QueryEngine(vector_store=vector_store, conn=conn)
 daemon = get_sync_daemon(vector_store, conn, gmail_service, docs_service)
 
 # Sidebar
@@ -170,9 +170,3 @@ else:
             except Exception as e:
                 logger.error("chat_query_failed", error=str(e), error_type=type(e).__name__)
                 st.error(f"Something went wrong: {e}")
-
-    # Sync conversation history to engine
-    engine.conversation_history = [
-        (st.session_state.messages[i]["content"], st.session_state.messages[i+1]["content"])
-        for i in range(0, len(st.session_state.messages) - 1, 2)
-    ]
