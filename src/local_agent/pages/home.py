@@ -111,6 +111,7 @@ def home_page():
                 st.markdown("**Recent Tasks**")
             with _rt_r:
                 if st.button("View all →", key="nav_tasks", type="tertiary"):
+                    st.session_state.selected_task_id = None
                     st.switch_page(st.session_state["_page_tasks"])
 
             pending_todos = db_list_todos(conn, status="pending")[:5]

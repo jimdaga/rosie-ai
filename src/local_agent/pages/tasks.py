@@ -53,7 +53,7 @@ def tasks_page():
 
     st.markdown(_TASK_LIST_CSS, unsafe_allow_html=True)
 
-    # Initialize session state
+    # Initialize session state — default to no selection
     if "selected_task_id" not in st.session_state:
         st.session_state.selected_task_id = None
 
@@ -79,16 +79,18 @@ def tasks_page():
             all_todos = db_list_todos(conn)
             _render_task_list(all_todos, conn, "all")
 
-        # Quick add at bottom — enter to submit, no button needed
+        # Quick add at bottom — form prevents rerun spam, Enter submits
         st.divider()
-        new_task = st.text_input(
-            "New task", label_visibility="collapsed",
-            placeholder="Add a task... (press Enter)",
-            key="add_task_input",
-        )
-        if new_task:
-            db_create_todo(conn, title=new_task, source="user")
-            st.rerun()
+        with st.form("add_task_form", clear_on_submit=True, border=False):
+            new_task = st.text_input(
+                "New task", label_visibility="collapsed",
+                placeholder="Add a task... (press Enter)",
+            )
+            # Submit button must exist for form to work, but hide it visually
+            submitted = st.form_submit_button("Add")
+            if submitted and new_task:
+                db_create_todo(conn, title=new_task, source="user")
+                st.rerun()
 
     # RIGHT COLUMN: Detail panel
     with detail_col:
@@ -182,10 +184,13 @@ def _render_detail_panel(conn, task: dict):
                 update_todo_status(conn, task['id'], "pending")
                 st.rerun()
     with col_action2:
-        if st.button(":material/delete: Delete Task", key="delete_btn", use_container_width=True, type="tertiary"):
-            delete_todo(conn, task['id'])
-            st.session_state.selected_task_id = None
-            st.rerun()
+        # Delete with confirmation via popover
+        with st.popover(":material/delete: Delete Task", use_container_width=True):
+            st.warning(f"Delete **{task['title']}**? This cannot be undone.")
+            if st.button("Yes, delete", key="confirm_delete_btn", type="primary", use_container_width=True):
+                delete_todo(conn, task['id'])
+                st.session_state.selected_task_id = None
+                st.rerun()
 
     # Notes section
     st.divider()
@@ -204,9 +209,10 @@ def _render_detail_panel(conn, task: dict):
     else:
         st.info("No notes yet. Add one below.")
 
-    # Add note form
+    # Add note — form with Enter submit, no visible button needed
     with st.form("add_note_form", clear_on_submit=True):
         note_content = st.text_area("Add a note", label_visibility="collapsed", placeholder="Type your note...")
-        if st.form_submit_button("Add Note", use_container_width=True) and note_content:
+        submitted = st.form_submit_button("Add Note", type="primary")
+        if submitted and note_content:
             add_note(conn, task['id'], note_content, author="user")
             st.rerun()
