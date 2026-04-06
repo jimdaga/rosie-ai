@@ -40,7 +40,7 @@ class SyncDaemon:
             logger.warning("sync_daemon_already_running")
             return
         self._stop_event.clear()
-        self._thread = threading.Thread(target=self._run, daemon=False, name="sync-daemon")
+        self._thread = threading.Thread(target=self._run, daemon=True, name="sync-daemon")
         self._thread.start()
         logger.info("sync_daemon_started", interval_seconds=self._sync_interval)
 
@@ -81,7 +81,4 @@ class SyncDaemon:
                 sleep_time = self._backoff.record_failure()
                 logger.warning("sync_cycle_failed", error=str(e), next_retry_seconds=sleep_time, failure_count=self._backoff.failure_count)
 
-            for _ in range(int(sleep_time)):
-                if self._stop_event.is_set():
-                    break
-                time.sleep(1)
+            self._stop_event.wait(timeout=sleep_time)
