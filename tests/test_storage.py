@@ -232,12 +232,14 @@ def test_get_sync_state(db_conn):
 
 # Schema migration tests (6 tests)
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_schema_migration_sets_user_version(db_conn):
     """Test that schema migration sets user_version to 2."""
     user_version = db_conn.execute("PRAGMA user_version").fetchone()[0]
     assert user_version == 2
 
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_schema_migration_creates_task_notes_table(db_conn):
     """Test that schema migration creates task_notes table with correct columns."""
     cursor = db_conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='task_notes'")
@@ -254,6 +256,7 @@ def test_schema_migration_creates_task_notes_table(db_conn):
     assert 'created_at' in columns
 
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_schema_migration_creates_task_notes_index(db_conn):
     """Test that schema migration creates idx_task_notes_todo index."""
     cursor = db_conn.execute("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_task_notes_todo'")
@@ -261,6 +264,7 @@ def test_schema_migration_creates_task_notes_index(db_conn):
     assert result is not None, "idx_task_notes_todo index does not exist"
 
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_schema_migration_idempotent(db_conn):
     """Test that schema migration can be run multiple times without error."""
     # Schema already initialized by db_conn fixture
@@ -272,6 +276,7 @@ def test_schema_migration_idempotent(db_conn):
         pytest.fail(f"init_schema raised exception on second call: {e}")
 
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_schema_migration_foreign_key_cascade(db_conn):
     """Test that deleting a todo cascades to delete its notes."""
     from local_agent.storage.models import create_todo
@@ -303,6 +308,7 @@ def test_schema_migration_foreign_key_cascade(db_conn):
 
 # Note CRUD tests (4 tests)
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_add_note(db_conn):
     """Test that add_note creates a note and returns an int > 0."""
     from local_agent.storage.models import create_todo, add_note
@@ -314,6 +320,7 @@ def test_add_note(db_conn):
     assert note_id > 0
 
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_add_note_ai_author(db_conn):
     """Test that add_note correctly stores AI author."""
     from local_agent.storage.models import create_todo, add_note
@@ -328,6 +335,7 @@ def test_add_note_ai_author(db_conn):
     assert result[0] == "ai"
 
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_list_notes_newest_first(db_conn):
     """Test that list_notes returns notes ordered by created_at DESC."""
     from local_agent.storage.models import create_todo, list_notes
@@ -352,6 +360,7 @@ def test_list_notes_newest_first(db_conn):
     assert notes[1]['content'] == "older note"
 
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_list_notes_empty(db_conn):
     """Test that list_notes returns empty list for todo with no notes."""
     from local_agent.storage.models import create_todo, list_notes
@@ -364,6 +373,7 @@ def test_list_notes_empty(db_conn):
 
 # update_todo tests (4 tests)
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_update_todo_title(db_conn):
     """Test that update_todo can update title only."""
     from local_agent.storage.models import create_todo, update_todo
@@ -381,6 +391,7 @@ def test_update_todo_title(db_conn):
     assert row[1] == original_priority, "Priority should not have changed"
 
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_update_todo_priority(db_conn):
     """Test that update_todo can update priority only."""
     from local_agent.storage.models import create_todo, update_todo
@@ -398,6 +409,7 @@ def test_update_todo_priority(db_conn):
     assert row[1] == "high"
 
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_update_todo_both(db_conn):
     """Test that update_todo can update both title and priority."""
     from local_agent.storage.models import create_todo, update_todo
@@ -413,6 +425,7 @@ def test_update_todo_both(db_conn):
     assert row[1] == "low"
 
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_update_todo_not_found(db_conn):
     """Test that update_todo returns False for non-existent todo."""
     from local_agent.storage.models import update_todo
@@ -423,6 +436,7 @@ def test_update_todo_not_found(db_conn):
 
 # get_todo_by_id tests (2 tests)
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_get_todo_by_id(db_conn):
     """Test that get_todo_by_id returns dict with all required keys."""
     from local_agent.storage.models import create_todo, get_todo_by_id
@@ -440,6 +454,7 @@ def test_get_todo_by_id(db_conn):
     assert todo['title'] == "Test task"
 
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_get_todo_by_id_not_found(db_conn):
     """Test that get_todo_by_id returns None for non-existent todo."""
     from local_agent.storage.models import get_todo_by_id
@@ -450,6 +465,7 @@ def test_get_todo_by_id_not_found(db_conn):
 
 # get_source_url tests (4 tests)
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_get_source_url_gmail():
     """Test that get_source_url returns Gmail URL for email tasks."""
     from local_agent.storage.models import get_source_url
@@ -463,6 +479,7 @@ def test_get_source_url_gmail():
     assert url == "https://mail.google.com/mail/u/0/#inbox/abc"
 
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_get_source_url_gdoc():
     """Test that get_source_url returns Google Docs URL for doc tasks."""
     from local_agent.storage.models import get_source_url
@@ -476,6 +493,7 @@ def test_get_source_url_gdoc():
     assert url == "https://docs.google.com/document/d/abc/edit"
 
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_get_source_url_user_task():
     """Test that get_source_url returns None for user-created tasks."""
     from local_agent.storage.models import get_source_url
@@ -489,6 +507,7 @@ def test_get_source_url_user_task():
     assert url is None
 
 
+@pytest.mark.xfail(reason="Wave 0 stub - awaiting Plan 01 implementation")
 def test_get_source_url_missing_doc_id():
     """Test that get_source_url returns None when source_doc_id is missing."""
     from local_agent.storage.models import get_source_url
