@@ -7,7 +7,10 @@ import structlog
 
 from local_agent.embeddings.vectorstore import VectorStore
 from local_agent.query.prompts import SYSTEM_PROMPT, NO_INFO_RESPONSE
-from local_agent.storage.models import create_todo, list_todos, update_todo_status, get_todo_counts
+from local_agent.storage.models import (
+    create_todo, list_todos, update_todo_status, delete_todo,
+    get_todo_counts, update_todo, add_note, list_notes, get_todo_by_id, get_source_url
+)
 
 logger = structlog.get_logger()
 
@@ -70,6 +73,75 @@ TOOLS = [
                 "id": {
                     "type": "integer",
                     "description": "The ID of the todo to complete"
+                }
+            },
+            "required": ["id"]
+        }
+    },
+    {
+        "name": "update_todo",
+        "description": "Update a task's title and/or priority. Use this when the user asks to change, edit, rename, or reprioritize a task.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "description": "The ID of the todo to update"
+                },
+                "title": {
+                    "type": "string",
+                    "description": "New title for the task"
+                },
+                "priority": {
+                    "type": "string",
+                    "enum": ["high", "medium", "low"],
+                    "description": "New priority level"
+                }
+            },
+            "required": ["id"]
+        }
+    },
+    {
+        "name": "delete_todo",
+        "description": "Delete a task permanently. IMPORTANT: You MUST confirm with the user before executing this action. Ask 'Are you sure you want to delete task [title]?' and wait for explicit confirmation before calling this tool.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "description": "The ID of the todo to delete"
+                }
+            },
+            "required": ["id"]
+        }
+    },
+    {
+        "name": "add_note",
+        "description": "Add a timestamped note to a task. Use this when the user asks to add a comment, note, or annotation to a task.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "todo_id": {
+                    "type": "integer",
+                    "description": "The ID of the todo to add a note to"
+                },
+                "content": {
+                    "type": "string",
+                    "description": "The note content"
+                }
+            },
+            "required": ["todo_id", "content"]
+        }
+    },
+    {
+        "name": "get_todo_detail",
+        "description": "Get full details for a specific task including notes, source provenance, and dates. Use this when the user asks for details about a specific task or wants more information about a task.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "description": "The ID of the todo to retrieve"
                 }
             },
             "required": ["id"]
@@ -246,6 +318,37 @@ class QueryEngine:
                 return json.dumps({"success": True, "id": todo_id})
             else:
                 return json.dumps({"success": False, "error": f"Todo {todo_id} not found"})
+
+        elif tool_name == "update_todo":
+            todo_id = tool_input["id"]
+            title = tool_input.get("title")
+            priority = tool_input.get("priority")
+            success = update_todo(self.conn, todo_id, title=title, priority=priority)
+            return json.dumps({"success": success, "id": todo_id})
+
+        elif tool_name == "delete_todo":
+            todo_id = tool_input["id"]
+            success = delete_todo(self.conn, todo_id)
+            return json.dumps({"success": success, "id": todo_id})
+
+        elif tool_name == "add_note":
+            todo_id = tool_input["todo_id"]
+            content = tool_input["content"]
+            note_id = add_note(self.conn, todo_id, content, author="ai")
+            return json.dumps({"success": True, "note_id": note_id})
+
+        elif tool_name == "get_todo_detail":
+            todo_id = tool_input["id"]
+            todo = get_todo_by_id(self.conn, todo_id)
+            if todo is None:
+                return json.dumps({"error": "Task not found"})
+            notes = list_notes(self.conn, todo_id)
+            source_url = get_source_url(todo)
+            return json.dumps({
+                "todo": dict(todo),
+                "notes": [dict(n) for n in notes],
+                "source_url": source_url
+            })
 
         else:
             logger.error("unknown_tool", tool_name=tool_name)
