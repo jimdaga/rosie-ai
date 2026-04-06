@@ -1,6 +1,9 @@
 """End-to-end indexing pipeline connecting all modules."""
+import os
 import structlog
-from local_agent.storage.models import get_all_messages
+from anthropic import AnthropicVertex
+from local_agent.indexing.action_items import extract_action_items
+from local_agent.storage.models import get_all_messages, doc_already_processed, mark_doc_processed
 from local_agent.gmail.labels import fetch_gemini_notes
 from local_agent.gmail.client import fetch_message
 from local_agent.gmail.parser import extract_html_body, extract_gdocs_links
@@ -45,13 +48,14 @@ def index_emails(conn, vector_store: VectorStore) -> int:
     return len(new_chunks)
 
 
-def index_gemini_docs(gmail_service, docs_service, vector_store: VectorStore) -> int:
+def index_gemini_docs(gmail_service, docs_service, vector_store: VectorStore, conn=None) -> int:
     """Index Gemini meeting notes from Gmail/Docs APIs into vector store.
 
     Args:
         gmail_service: Gmail API service
         docs_service: Google Docs API service
         vector_store: VectorStore instance
+        conn: SQLite connection (optional, for action item extraction)
 
     Returns:
         Count of new chunks added
@@ -104,6 +108,18 @@ def index_gemini_docs(gmail_service, docs_service, vector_store: VectorStore) ->
             chunks = chunk_gdoc_content(summary, transcript, doc_metadata)
             all_doc_chunks.extend(chunks)
 
+            # Extract action items from new docs
+            if conn is not None and not doc_already_processed(conn, doc_id):
+                try:
+                    ai_client = AnthropicVertex(
+                        project_id=os.getenv("ANTHROPIC_VERTEX_PROJECT_ID", "itpc-gcp-hcm-pe-eng-claude"),
+                        region=os.getenv("CLOUD_ML_REGION", "us-east5"),
+                    )
+                    extract_action_items(full_text, document.get('title', ''), doc_id, conn, ai_client)
+                except Exception as e:
+                    logger.warning("action_item_extraction_error", doc_id=doc_id, error=str(e))
+                mark_doc_processed(conn, doc_id)
+
     # Filter and add new chunks
     new_chunks = filter_new_chunks(all_doc_chunks, existing_hashes)
     vector_store.add_chunks(new_chunks)
@@ -125,7 +141,7 @@ def run_indexing(conn, gmail_service, docs_service, vector_store: VectorStore) -
         Dict with email_chunks, doc_chunks, and total_vectors counts
     """
     email_count = index_emails(conn, vector_store)
-    doc_count = index_gemini_docs(gmail_service, docs_service, vector_store)
+    doc_count = index_gemini_docs(gmail_service, docs_service, vector_store, conn=conn)
 
     total = vector_store.count()
     logger.info("indexing_complete", email_chunks=email_count, doc_chunks=doc_count, total_vectors=total)
