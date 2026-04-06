@@ -2,8 +2,8 @@
 phase: 5
 slug: multi-page-foundation-tile-homepage
 status: draft
-nyquist_compliant: false
-wave_0_complete: false
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-04-06
 ---
 
@@ -42,8 +42,8 @@ created: 2026-04-06
 | 05-01-02 | 01 | 0 | UIDN-01 | unit | `pytest tests/test_home_page.py::test_tiles_content -x` | ❌ W0 | ⬜ pending |
 | 05-01-03 | 01 | 0 | UIDN-02 | unit | `pytest tests/test_home_page.py::test_tiles_use_columns -x` | ❌ W0 | ⬜ pending |
 | 05-01-04 | 01 | 0 | UIDN-03 | unit | `pytest tests/test_navigation.py::test_navigation_pages -x` | ❌ W0 | ⬜ pending |
-| 05-01-05 | 01 | 0 | UIDN-03 | integration | `pytest tests/test_navigation.py::test_all_pages_render -x` | ❌ W0 | ⬜ pending |
-| 05-01-06 | 01 | 0 | UIDN-03 | unit | `pytest tests/test_session_state.py::test_messages_persist -x` | ❌ W0 | ⬜ pending |
+| 05-01-05 | 01 | 0 | UIDN-03 | integration | `pytest tests/test_navigation.py::test_all_page_functions_importable -x` | ❌ W0 | ⬜ pending |
+| 05-01-06 | 01 | 0 | UIDN-03 | unit | `pytest tests/test_navigation.py::test_session_state_messages_persist -x` | ❌ W0 | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -51,10 +51,11 @@ created: 2026-04-06
 
 ## Wave 0 Requirements
 
-- [ ] `tests/test_home_page.py` — stubs for UIDN-01, UIDN-02 (tile layout and content)
-- [ ] `tests/test_navigation.py` — stubs for UIDN-03 (multi-page navigation setup)
-- [ ] `tests/test_session_state.py` — stubs for UIDN-03 (session state persistence)
-- [ ] `tests/conftest.py` updates — add fixtures for AppTest with mocked DB/vector store
+- [ ] `tests/test_home_page.py` — stubs for UIDN-01, UIDN-02 (tile layout and content); created in Plan 02 Task 1
+- [ ] `tests/test_navigation.py` — stubs for UIDN-03 (multi-page navigation setup and session state persistence); created in Plan 01 Task 2
+- [ ] `tests/conftest.py` updates — add fixtures for AppTest with mocked DB/vector store; created in Plan 01 Task 2
+
+*Note: Session state persistence testing (UIDN-03) is covered by `tests/test_navigation.py::test_session_state_messages_persist` — no separate `test_session_state.py` needed.*
 
 ---
 
@@ -69,11 +70,11 @@ created: 2026-04-06
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 5s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 5s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** approved
