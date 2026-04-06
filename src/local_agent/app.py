@@ -1,20 +1,37 @@
 """Streamlit web chat UI for Rosie."""
+import os
+import warnings
+import logging
+from pathlib import Path
+
+# Suppress torchvision import warnings from transformers library (used by sentence-transformers)
+os.environ.setdefault("TRANSFORMERS_VERBOSITY", "error")
+os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+warnings.filterwarnings("ignore", message=".*torchvision.*")
+logging.getLogger("transformers").setLevel(logging.ERROR)
+# Suppress Streamlit's file watcher tracebacks for modules with missing optional deps
+logging.getLogger("streamlit.watcher.local_sources_watcher").setLevel(logging.ERROR)
+
 import streamlit as st
+
+_ASSETS_DIR = Path(__file__).parent / "assets"
 
 # Page config must be first Streamlit command
 st.set_page_config(
     page_title="Rosie",
-    page_icon=None,
+    page_icon=str(_ASSETS_DIR / "rosie.webp"),
     layout="centered",
     initial_sidebar_state="expanded"
 )
 
-import os
 import time
 from datetime import datetime, timedelta
-from pathlib import Path
 from dotenv import load_dotenv
 import humanize
+import structlog
+
+logger = structlog.get_logger()
 from local_agent.query import QueryEngine
 from local_agent.embeddings.vectorstore import VectorStore
 from local_agent.sync.daemon import SyncDaemon
@@ -111,6 +128,15 @@ with st.sidebar:
                 except Exception as e:
                     st.error(f"Sync failed: {e}")
 
+    # Rosie pinned to bottom-right of sidebar
+    _rosie_b64 = __import__('base64').b64encode((_ASSETS_DIR / 'rosie.webp').read_bytes()).decode()
+    st.markdown(
+        f'<div style="position:fixed; bottom:0.5rem; right:0.5rem; z-index:1; pointer-events:none;">'
+        f'<img src="data:image/webp;base64,{_rosie_b64}" width="70">'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+
 # Stale warning banner
 if sync_state['last_synced_at']:
     last_sync = datetime.fromtimestamp(sync_state['last_synced_at'])
@@ -142,7 +168,8 @@ else:
                 response_text = st.write_stream(engine.query(prompt))
                 st.session_state.messages.append({"role": "assistant", "content": response_text})
             except Exception as e:
-                st.error(f"Something went wrong while generating a response. Try again.")
+                logger.error("chat_query_failed", error=str(e), error_type=type(e).__name__)
+                st.error(f"Something went wrong: {e}")
 
     # Sync conversation history to engine
     engine.conversation_history = [

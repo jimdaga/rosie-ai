@@ -38,7 +38,7 @@ class QueryEngine:
         self.client = AnthropicVertex(project_id=project_id, region=region)
         self.vector_store = vector_store
         self.conversation_history: list[tuple[str, str]] = []
-        self.model = "claude-sonnet-4-6-20250514"
+        self.model = os.getenv("CLAUDE_MODEL", "claude-3-5-haiku@20241022")
 
         logger.info("query_engine_initialized", project_id=project_id, region=region, model=self.model)
 

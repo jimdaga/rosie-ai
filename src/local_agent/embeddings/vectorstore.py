@@ -51,9 +51,14 @@ class VectorStore:
         if not chunks:
             return 0
 
-        texts = [c[0] for c in chunks]
-        metadatas = [c[1] for c in chunks]
-        # Use content_hash as document ID for deduplication
+        # Deduplicate by content_hash within the batch (last wins)
+        seen = {}
+        for text, meta in chunks:
+            seen[meta['content_hash']] = (text, meta)
+        deduped = list(seen.values())
+
+        texts = [c[0] for c in deduped]
+        metadatas = [c[1] for c in deduped]
         ids = [m['content_hash'] for m in metadatas]
 
         self.collection.upsert(

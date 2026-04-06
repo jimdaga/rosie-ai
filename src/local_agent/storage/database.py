@@ -12,7 +12,7 @@ def get_db_connection(db_path: Path) -> sqlite3.Connection:
     Returns:
         Configured SQLite connection
     """
-    conn = sqlite3.connect(db_path)
+    conn = sqlite3.connect(db_path, check_same_thread=False)
 
     # Enable WAL mode (persists in DB file header)
     conn.execute("PRAGMA journal_mode=WAL;")
