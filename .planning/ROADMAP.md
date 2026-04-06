@@ -92,7 +92,7 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 05-01-PLAN.md — Multi-page foundation: refactor app.py into entrypoint + page modules (Home, Chat, Tasks, Settings)
+- [x] 05-01-PLAN.md — Multi-page foundation: refactor app.py into entrypoint + page modules (Home, Chat, Tasks, Settings)
 - [ ] 05-02-PLAN.md — Tile-based homepage with Chat/Tasks tiles and quick actions row
 
 ### Phase 6: Enhanced Task Management
@@ -108,9 +108,9 @@ Plans:
 **Plans**: 4 plans
 
 Plans:
-- [ ] 06-00-PLAN.md — Wave 0: Test stubs for storage functions (19 tests) and tasks UI (6 tests)
-- [ ] 06-01-PLAN.md — Schema migration (task_notes table) and new model functions (notes CRUD, update_todo, get_todo_by_id, get_source_url)
-- [ ] 06-02-PLAN.md — Agent tools (update_todo, delete_todo, add_note, get_todo_detail) and updated system prompt
+- [x] 06-00-PLAN.md — Wave 0: Test stubs for storage functions (19 tests) and tasks UI (6 tests)
+- [x] 06-01-PLAN.md — Schema migration (task_notes table) and new model functions (notes CRUD, update_todo, get_todo_by_id, get_source_url)
+- [x] 06-02-PLAN.md — Agent tools (update_todo, delete_todo, add_note, get_todo_detail) and updated system prompt
 - [ ] 06-03-PLAN.md — Enhanced tasks page UI with side-panel layout, filter tabs, detail view, notes timeline, and source provenance
 
 ### Phase 7: Calendar Integration
@@ -170,8 +170,8 @@ Phases execute in numeric order: 5 → 6 → 7 → 8 → 9
 | 2. Knowledge Base & RAG | v1.0 | 3/3 | Complete | 2026-04-06 |
 | 3. Query Interfaces | v1.0 | 3/3 | Complete | 2026-04-06 |
 | 4. Production Ready | v1.0 | 2/2 | Complete | 2026-04-06 |
-| 5. Multi-Page Foundation + Tile Homepage | v2.0 | 0/2 | Planning complete | - |
-| 6. Enhanced Task Management | 2/4 | In Progress|  | - |
+| 5. Multi-Page Foundation + Tile Homepage | v2.0 | 1/2 | In Progress | - |
+| 6. Enhanced Task Management | v2.0 | 3/4 | In Progress | - |
 | 7. Calendar Integration | v2.0 | 0/? | Not started | - |
 | 8. Agentic Behavior | v2.0 | 0/? | Not started | - |
 | 9. Visual Polish | v2.0 | 0/? | Not started | - |
