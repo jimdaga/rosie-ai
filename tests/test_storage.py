@@ -222,3 +222,281 @@ def test_get_sync_state(db_conn):
     # Initially should be None
     assert sync_state['last_synced_at'] is None
     assert sync_state['last_history_id'] is None
+
+
+# ============================================================================
+# Phase 6 Wave 0 test stubs - await Plan 01 implementation
+# ============================================================================
+# NOTE: Imports deferred to test functions to avoid ImportError during collection
+# All tests marked xfail until Plan 01 implements the required functions
+
+# Schema migration tests (6 tests)
+
+def test_schema_migration_sets_user_version(db_conn):
+    """Test that schema migration sets user_version to 2."""
+    user_version = db_conn.execute("PRAGMA user_version").fetchone()[0]
+    assert user_version == 2
+
+
+def test_schema_migration_creates_task_notes_table(db_conn):
+    """Test that schema migration creates task_notes table with correct columns."""
+    cursor = db_conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='task_notes'")
+    result = cursor.fetchone()
+    assert result is not None, "task_notes table does not exist"
+
+    # Verify columns
+    cursor = db_conn.execute("PRAGMA table_info(task_notes)")
+    columns = {row[1] for row in cursor.fetchall()}
+    assert 'id' in columns
+    assert 'todo_id' in columns
+    assert 'content' in columns
+    assert 'author' in columns
+    assert 'created_at' in columns
+
+
+def test_schema_migration_creates_task_notes_index(db_conn):
+    """Test that schema migration creates idx_task_notes_todo index."""
+    cursor = db_conn.execute("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_task_notes_todo'")
+    result = cursor.fetchone()
+    assert result is not None, "idx_task_notes_todo index does not exist"
+
+
+def test_schema_migration_idempotent(db_conn):
+    """Test that schema migration can be run multiple times without error."""
+    # Schema already initialized by db_conn fixture
+    # Call init_schema again
+    from local_agent.storage.database import init_schema
+    try:
+        init_schema(db_conn)
+    except Exception as e:
+        pytest.fail(f"init_schema raised exception on second call: {e}")
+
+
+def test_schema_migration_foreign_key_cascade(db_conn):
+    """Test that deleting a todo cascades to delete its notes."""
+    from local_agent.storage.models import create_todo
+
+    # Create a todo
+    todo_id = create_todo(db_conn, title="Test task", source="user")
+
+    # Insert a note via raw SQL
+    db_conn.execute(
+        "INSERT INTO task_notes (todo_id, content, author, created_at) VALUES (?, ?, ?, datetime('now'))",
+        (todo_id, "Test note", "user")
+    )
+    db_conn.commit()
+
+    # Verify note exists
+    cursor = db_conn.execute("SELECT COUNT(*) FROM task_notes WHERE todo_id = ?", (todo_id,))
+    count_before = cursor.fetchone()[0]
+    assert count_before == 1, "Note was not created"
+
+    # Delete the todo
+    from local_agent.storage.models import delete_todo
+    delete_todo(db_conn, todo_id)
+
+    # Verify note is also deleted (cascade)
+    cursor = db_conn.execute("SELECT COUNT(*) FROM task_notes WHERE todo_id = ?", (todo_id,))
+    count_after = cursor.fetchone()[0]
+    assert count_after == 0, "Note was not cascaded on delete"
+
+
+# Note CRUD tests (4 tests)
+
+def test_add_note(db_conn):
+    """Test that add_note creates a note and returns an int > 0."""
+    from local_agent.storage.models import create_todo, add_note
+
+    todo_id = create_todo(db_conn, title="Test task", source="user")
+    note_id = add_note(db_conn, todo_id, "test note", "user")
+
+    assert isinstance(note_id, int)
+    assert note_id > 0
+
+
+def test_add_note_ai_author(db_conn):
+    """Test that add_note correctly stores AI author."""
+    from local_agent.storage.models import create_todo, add_note
+
+    todo_id = create_todo(db_conn, title="Test task", source="user")
+    note_id = add_note(db_conn, todo_id, "ai note", "ai")
+
+    # Verify author via raw SQL
+    cursor = db_conn.execute("SELECT author FROM task_notes WHERE id = ?", (note_id,))
+    result = cursor.fetchone()
+    assert result is not None
+    assert result[0] == "ai"
+
+
+def test_list_notes_newest_first(db_conn):
+    """Test that list_notes returns notes ordered by created_at DESC."""
+    from local_agent.storage.models import create_todo, list_notes
+
+    todo_id = create_todo(db_conn, title="Test task", source="user")
+
+    # Insert 2 notes with explicit timestamps for deterministic ordering
+    db_conn.execute(
+        "INSERT INTO task_notes (todo_id, content, author, created_at) VALUES (?, ?, ?, ?)",
+        (todo_id, "older note", "user", "2026-04-01 10:00:00")
+    )
+    db_conn.execute(
+        "INSERT INTO task_notes (todo_id, content, author, created_at) VALUES (?, ?, ?, ?)",
+        (todo_id, "newer note", "user", "2026-04-01 11:00:00")
+    )
+    db_conn.commit()
+
+    notes = list_notes(db_conn, todo_id)
+    assert len(notes) >= 2
+    # First note should have later timestamp
+    assert notes[0]['content'] == "newer note"
+    assert notes[1]['content'] == "older note"
+
+
+def test_list_notes_empty(db_conn):
+    """Test that list_notes returns empty list for todo with no notes."""
+    from local_agent.storage.models import create_todo, list_notes
+
+    todo_id = create_todo(db_conn, title="Test task", source="user")
+    notes = list_notes(db_conn, todo_id)
+
+    assert notes == []
+
+
+# update_todo tests (4 tests)
+
+def test_update_todo_title(db_conn):
+    """Test that update_todo can update title only."""
+    from local_agent.storage.models import create_todo, update_todo
+
+    todo_id = create_todo(db_conn, title="Original title", source="user")
+    original_priority = db_conn.execute("SELECT priority FROM todos WHERE id = ?", (todo_id,)).fetchone()[0]
+
+    result = update_todo(db_conn, todo_id, title="New title")
+    assert result is True
+
+    # Verify via raw SQL
+    cursor = db_conn.execute("SELECT title, priority FROM todos WHERE id = ?", (todo_id,))
+    row = cursor.fetchone()
+    assert row[0] == "New title"
+    assert row[1] == original_priority, "Priority should not have changed"
+
+
+def test_update_todo_priority(db_conn):
+    """Test that update_todo can update priority only."""
+    from local_agent.storage.models import create_todo, update_todo
+
+    todo_id = create_todo(db_conn, title="Test task", source="user")
+    original_title = db_conn.execute("SELECT title FROM todos WHERE id = ?", (todo_id,)).fetchone()[0]
+
+    result = update_todo(db_conn, todo_id, priority="high")
+    assert result is True
+
+    # Verify via raw SQL
+    cursor = db_conn.execute("SELECT title, priority FROM todos WHERE id = ?", (todo_id,))
+    row = cursor.fetchone()
+    assert row[0] == original_title, "Title should not have changed"
+    assert row[1] == "high"
+
+
+def test_update_todo_both(db_conn):
+    """Test that update_todo can update both title and priority."""
+    from local_agent.storage.models import create_todo, update_todo
+
+    todo_id = create_todo(db_conn, title="Original", source="user")
+    result = update_todo(db_conn, todo_id, title="Updated", priority="low")
+    assert result is True
+
+    # Verify via raw SQL
+    cursor = db_conn.execute("SELECT title, priority FROM todos WHERE id = ?", (todo_id,))
+    row = cursor.fetchone()
+    assert row[0] == "Updated"
+    assert row[1] == "low"
+
+
+def test_update_todo_not_found(db_conn):
+    """Test that update_todo returns False for non-existent todo."""
+    from local_agent.storage.models import update_todo
+
+    result = update_todo(db_conn, 9999)
+    assert result is False
+
+
+# get_todo_by_id tests (2 tests)
+
+def test_get_todo_by_id(db_conn):
+    """Test that get_todo_by_id returns dict with all required keys."""
+    from local_agent.storage.models import create_todo, get_todo_by_id
+
+    todo_id = create_todo(db_conn, title="Test task", source="user")
+    todo = get_todo_by_id(db_conn, todo_id)
+
+    assert todo is not None
+    assert isinstance(todo, dict)
+    assert 'id' in todo
+    assert 'title' in todo
+    assert 'status' in todo
+    assert 'priority' in todo
+    assert todo['id'] == todo_id
+    assert todo['title'] == "Test task"
+
+
+def test_get_todo_by_id_not_found(db_conn):
+    """Test that get_todo_by_id returns None for non-existent todo."""
+    from local_agent.storage.models import get_todo_by_id
+
+    todo = get_todo_by_id(db_conn, 9999)
+    assert todo is None
+
+
+# get_source_url tests (4 tests)
+
+def test_get_source_url_gmail():
+    """Test that get_source_url returns Gmail URL for email tasks."""
+    from local_agent.storage.models import get_source_url
+
+    task = {
+        "source": "ai",
+        "source_ref": "msg:123",
+        "source_doc_id": "abc"
+    }
+    url = get_source_url(task)
+    assert url == "https://mail.google.com/mail/u/0/#inbox/abc"
+
+
+def test_get_source_url_gdoc():
+    """Test that get_source_url returns Google Docs URL for doc tasks."""
+    from local_agent.storage.models import get_source_url
+
+    task = {
+        "source": "ai",
+        "source_ref": "doc:123",
+        "source_doc_id": "abc"
+    }
+    url = get_source_url(task)
+    assert url == "https://docs.google.com/document/d/abc/edit"
+
+
+def test_get_source_url_user_task():
+    """Test that get_source_url returns None for user-created tasks."""
+    from local_agent.storage.models import get_source_url
+
+    task = {
+        "source": "user",
+        "source_ref": None,
+        "source_doc_id": None
+    }
+    url = get_source_url(task)
+    assert url is None
+
+
+def test_get_source_url_missing_doc_id():
+    """Test that get_source_url returns None when source_doc_id is missing."""
+    from local_agent.storage.models import get_source_url
+
+    task = {
+        "source": "ai",
+        "source_doc_id": None,
+        "source_ref": "msg:123"
+    }
+    url = get_source_url(task)
+    assert url is None

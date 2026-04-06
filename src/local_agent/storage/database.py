@@ -21,6 +21,9 @@ def get_db_connection(db_path: Path) -> sqlite3.Connection:
     conn.execute("PRAGMA synchronous=NORMAL;")  # Balance durability/speed
     conn.execute("PRAGMA busy_timeout=5000;")   # Wait 5s for write locks
 
+    # Enable foreign keys
+    conn.execute("PRAGMA foreign_keys=ON;")
+
     # Return dict-like rows instead of tuples
     conn.row_factory = sqlite3.Row
 
@@ -28,56 +31,79 @@ def get_db_connection(db_path: Path) -> sqlite3.Connection:
 
 
 def init_schema(conn: sqlite3.Connection) -> None:
-    """Create database tables and indexes.
+    """Create database tables and indexes using version-based migrations.
 
     Args:
         conn: SQLite connection
     """
-    conn.executescript("""
-        CREATE TABLE IF NOT EXISTS messages (
-            message_id TEXT PRIMARY KEY,
-            thread_id TEXT NOT NULL,
-            from_addr TEXT NOT NULL,
-            to_addr TEXT,
-            cc_addr TEXT,
-            subject TEXT,
-            date INTEGER NOT NULL,
-            body_text TEXT,
-            received_at INTEGER DEFAULT (strftime('%s', 'now'))
-        );
+    # Get current schema version
+    current_version = conn.execute("PRAGMA user_version").fetchone()[0]
 
-        CREATE INDEX IF NOT EXISTS idx_messages_date
-            ON messages(date DESC);
+    # Version 0 -> 1: Initial schema
+    if current_version < 1:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS messages (
+                message_id TEXT PRIMARY KEY,
+                thread_id TEXT NOT NULL,
+                from_addr TEXT NOT NULL,
+                to_addr TEXT,
+                cc_addr TEXT,
+                subject TEXT,
+                date INTEGER NOT NULL,
+                body_text TEXT,
+                received_at INTEGER DEFAULT (strftime('%s', 'now'))
+            );
 
-        CREATE INDEX IF NOT EXISTS idx_messages_thread
-            ON messages(thread_id, date DESC);
+            CREATE INDEX IF NOT EXISTS idx_messages_date
+                ON messages(date DESC);
 
-        CREATE TABLE IF NOT EXISTS sync_state (
-            id INTEGER PRIMARY KEY CHECK (id = 1),
-            last_synced_at INTEGER,
-            last_history_id TEXT
-        );
+            CREATE INDEX IF NOT EXISTS idx_messages_thread
+                ON messages(thread_id, date DESC);
 
-        INSERT OR IGNORE INTO sync_state (id, last_synced_at, last_history_id)
-            VALUES (1, NULL, NULL);
+            CREATE TABLE IF NOT EXISTS sync_state (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                last_synced_at INTEGER,
+                last_history_id TEXT
+            );
 
-        CREATE TABLE IF NOT EXISTS todos (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            title TEXT NOT NULL,
-            status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done')),
-            priority TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('high', 'medium', 'low')),
-            source TEXT NOT NULL CHECK (source IN ('user', 'ai')),
-            source_ref TEXT,
-            source_doc_id TEXT,
-            created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
-            completed_at INTEGER
-        );
+            INSERT OR IGNORE INTO sync_state (id, last_synced_at, last_history_id)
+                VALUES (1, NULL, NULL);
 
-        CREATE INDEX IF NOT EXISTS idx_todos_status ON todos(status, priority);
+            CREATE TABLE IF NOT EXISTS todos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done')),
+                priority TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('high', 'medium', 'low')),
+                source TEXT NOT NULL CHECK (source IN ('user', 'ai')),
+                source_ref TEXT,
+                source_doc_id TEXT,
+                created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
+                completed_at INTEGER
+            );
 
-        CREATE TABLE IF NOT EXISTS processed_docs (
-            doc_id TEXT PRIMARY KEY,
-            processed_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
-        );
-    """)
-    conn.commit()
+            CREATE INDEX IF NOT EXISTS idx_todos_status ON todos(status, priority);
+
+            CREATE TABLE IF NOT EXISTS processed_docs (
+                doc_id TEXT PRIMARY KEY,
+                processed_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
+            );
+        """)
+        conn.execute("PRAGMA user_version = 1")
+        conn.commit()
+
+    # Version 1 -> 2: Add task_notes table
+    if current_version < 2:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS task_notes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                todo_id INTEGER NOT NULL,
+                content TEXT NOT NULL,
+                author TEXT NOT NULL CHECK (author IN ('user', 'ai')),
+                created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
+                FOREIGN KEY (todo_id) REFERENCES todos(id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_task_notes_todo ON task_notes(todo_id, created_at DESC);
+        """)
+        conn.execute("PRAGMA user_version = 2")
+        conn.commit()

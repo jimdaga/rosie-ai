@@ -309,3 +309,131 @@ def mark_doc_processed(conn: sqlite3.Connection, doc_id: str) -> None:
         (doc_id,)
     )
     conn.commit()
+
+
+def add_note(conn: sqlite3.Connection, todo_id: int, content: str, author: str) -> int:
+    """Add a note to a task.
+
+    Args:
+        conn: SQLite connection
+        todo_id: ID of the task to add note to
+        content: Note content
+        author: Note author ('user' or 'ai')
+
+    Returns:
+        ID of the newly created note
+    """
+    cursor = conn.execute(
+        "INSERT INTO task_notes (todo_id, content, author) VALUES (?, ?, ?)",
+        (todo_id, content, author)
+    )
+    conn.commit()
+    return cursor.lastrowid
+
+
+def list_notes(conn: sqlite3.Connection, todo_id: int) -> list[dict]:
+    """List all notes for a task, ordered newest first.
+
+    Args:
+        conn: SQLite connection
+        todo_id: ID of the task
+
+    Returns:
+        List of note dicts, ordered by created_at DESC
+    """
+    cursor = conn.execute(
+        "SELECT * FROM task_notes WHERE todo_id = ? ORDER BY created_at DESC",
+        (todo_id,)
+    )
+    return [dict(row) for row in cursor.fetchall()]
+
+
+def update_todo(
+    conn: sqlite3.Connection,
+    todo_id: int,
+    title: str | None = None,
+    priority: str | None = None
+) -> bool:
+    """Update a todo's title and/or priority.
+
+    Args:
+        conn: SQLite connection
+        todo_id: ID of the todo to update
+        title: New title (optional)
+        priority: New priority (optional)
+
+    Returns:
+        True if todo was updated, False if todo_id does not exist
+    """
+    # Build SET clause dynamically from non-None params
+    updates = []
+    params = []
+
+    if title is not None:
+        updates.append("title = ?")
+        params.append(title)
+
+    if priority is not None:
+        updates.append("priority = ?")
+        params.append(priority)
+
+    # If no updates specified, return False
+    if not updates:
+        return False
+
+    # Add todo_id to params
+    params.append(todo_id)
+
+    query = f"UPDATE todos SET {', '.join(updates)} WHERE id = ?"
+    cursor = conn.execute(query, params)
+    conn.commit()
+
+    return cursor.rowcount > 0
+
+
+def get_todo_by_id(conn: sqlite3.Connection, todo_id: int) -> dict | None:
+    """Get a single todo by ID.
+
+    Args:
+        conn: SQLite connection
+        todo_id: ID of the todo
+
+    Returns:
+        Todo dict if found, None otherwise
+    """
+    cursor = conn.execute("SELECT * FROM todos WHERE id = ?", (todo_id,))
+    row = cursor.fetchone()
+    if row is None:
+        return None
+    return dict(row)
+
+
+def get_source_url(task: dict) -> str | None:
+    """Construct source URL from task metadata.
+
+    Args:
+        task: Task dict with source, source_ref, and source_doc_id
+
+    Returns:
+        URL to source document, or None if not applicable
+    """
+    # Only AI tasks have source URLs
+    if task.get('source') != 'ai':
+        return None
+
+    # Need source_doc_id
+    source_doc_id = task.get('source_doc_id')
+    if not source_doc_id:
+        return None
+
+    source_ref = task.get('source_ref', '')
+
+    # Gmail message
+    if source_ref.startswith('msg:'):
+        return f"https://mail.google.com/mail/u/0/#inbox/{source_doc_id}"
+
+    # Google Doc
+    if source_ref.startswith('doc:'):
+        return f"https://docs.google.com/document/d/{source_doc_id}/edit"
+
+    return None
