@@ -18,6 +18,22 @@ class RateLimitError(Exception):
         super().__init__(f"Gmail rate limited. Try again after {retry_at.strftime('%I:%M %p')}")
 
 
+def _check_api_disabled(error: HttpError):
+    """Log a clear error if the API is disabled on the GCP project."""
+    if error.resp.status == 403:
+        error_body = error.content.decode() if error.content else ""
+        if "SERVICE_DISABLED" in error_body or "has not been used in project" in error_body:
+            logger.error(
+                "gmail_api_disabled",
+                message="Gmail API is not enabled. Enable it at: "
+                "https://console.cloud.google.com/apis/api/gmail.googleapis.com"
+            )
+            raise RuntimeError(
+                "Gmail API is not enabled on your GCP project. "
+                "Enable it at: https://console.cloud.google.com/apis/api/gmail.googleapis.com"
+            )
+
+
 def _check_rate_limit(error: HttpError):
     """Raise RateLimitError if this is a 429 with retry info."""
     if error.resp.status == 429:
@@ -61,6 +77,7 @@ def full_sync(service, conn, days_back=30) -> int:
                 pageToken=page_token
             ).execute()
         except HttpError as e:
+            _check_api_disabled(e)
             _check_rate_limit(e)
             raise
 
@@ -83,6 +100,7 @@ def full_sync(service, conn, days_back=30) -> int:
         try:
             message = fetch_message(service, message_id)
         except HttpError as e:
+            _check_api_disabled(e)
             _check_rate_limit(e)
             raise
 
@@ -112,6 +130,7 @@ def full_sync(service, conn, days_back=30) -> int:
             first_msg = fetch_message(service, message_ids[0])
             history_id = first_msg.get('historyId')
         except HttpError as e:
+            _check_api_disabled(e)
             _check_rate_limit(e)
             raise
 
@@ -142,6 +161,7 @@ def incremental_sync(service, conn, start_history_id: str) -> int:
             historyTypes=['messageAdded']
         ).execute()
     except HttpError as error:
+        _check_api_disabled(error)
         _check_rate_limit(error)
         if error.resp.status == 404:
             logger.warning("history_id_expired", start_history_id=start_history_id)
@@ -163,6 +183,7 @@ def incremental_sync(service, conn, start_history_id: str) -> int:
         try:
             message = fetch_message(service, message_id)
         except HttpError as e:
+            _check_api_disabled(e)
             _check_rate_limit(e)
             raise
         parsed = parse_message_payload(message)

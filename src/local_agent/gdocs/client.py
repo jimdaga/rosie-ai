@@ -61,11 +61,18 @@ def fetch_document(service, doc_id: str) -> dict | None:
         return service.documents().get(documentId=doc_id).execute()
     except HttpError as e:
         if e.resp.status == 403:
-            logger.warning("gdocs_permission_denied", doc_id=doc_id)
+            error_body = e.content.decode() if e.content else ""
+            if "SERVICE_DISABLED" in error_body or "has not been used in project" in error_body:
+                logger.error(
+                    "gdocs_api_disabled",
+                    message="Google Docs API is not enabled. Enable it at: "
+                    "https://console.cloud.google.com/apis/api/docs.googleapis.com"
+                )
+            else:
+                logger.warning("gdocs_permission_denied", doc_id=doc_id)
             return None
         elif e.resp.status == 404:
             logger.warning("gdocs_not_found", doc_id=doc_id)
             return None
         else:
-            # Re-raise for other HTTP errors
             raise
