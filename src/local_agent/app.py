@@ -210,8 +210,11 @@ else:
 
         with st.chat_message("assistant"):
             try:
+                old_counts = get_todo_counts(conn)
                 response_text = st.write_stream(engine.query(prompt))
                 st.session_state.messages.append({"role": "assistant", "content": response_text})
+                if get_todo_counts(conn) != old_counts:
+                    st.rerun()
             except Exception as e:
                 logger.error("chat_query_failed", error=str(e), error_type=type(e).__name__)
                 st.error(f"Something went wrong: {e}")
