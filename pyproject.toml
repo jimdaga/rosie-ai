@@ -21,6 +21,7 @@ dependencies = [
     "rich",
     "streamlit",
     "humanize",
+    "watchdog>=6.0.0",
 ]
 
 [project.optional-dependencies]
