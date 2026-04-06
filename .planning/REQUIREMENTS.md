@@ -40,7 +40,7 @@
 
 - [ ] **UIDN-01**: Homepage uses tile-based layout with chat and tasks as primary tiles
 - [ ] **UIDN-02**: Tile layout adapts responsively to window size
-- [ ] **UIDN-03**: App uses multi-page navigation (homepage, tasks page)
+- [x] **UIDN-03**: App uses multi-page navigation (homepage, tasks page)
 - [ ] **UIDN-04**: App has distinctive visual design with custom CSS (not default Streamlit theme)
 
 ### Task Management
@@ -94,7 +94,7 @@
 |-------------|-------|--------|
 | UIDN-01 | Phase 5 | Pending |
 | UIDN-02 | Phase 5 | Pending |
-| UIDN-03 | Phase 5 | Pending |
+| UIDN-03 | Phase 5 | Complete |
 | UIDN-04 | Phase 9 | Pending |
 | TASK-01 | Phase 6 | Pending |
 | TASK-02 | Phase 6 | Pending |
