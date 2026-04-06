@@ -105,12 +105,13 @@ Plans:
   3. User can add and edit notes in task detail view
   4. Tasks show clear provenance (user-created vs AI-extracted with source link)
   5. Agent provides expanded todo tools (update, delete with notes support)
-**Plans**: 3 plans
+**Plans**: 4 plans
 
 Plans:
-- [ ] 06-01-PLAN.md -- Schema migration (task_notes table) and new model functions (notes CRUD, update_todo, get_todo_by_id, get_source_url)
-- [ ] 06-02-PLAN.md -- Agent tools (update_todo, delete_todo, add_note, get_todo_detail) and updated system prompt
-- [ ] 06-03-PLAN.md -- Enhanced tasks page UI with side-panel layout, filter tabs, detail view, notes timeline, and source provenance
+- [ ] 06-00-PLAN.md — Wave 0: Test stubs for storage functions (19 tests) and tasks UI (6 tests)
+- [ ] 06-01-PLAN.md — Schema migration (task_notes table) and new model functions (notes CRUD, update_todo, get_todo_by_id, get_source_url)
+- [ ] 06-02-PLAN.md — Agent tools (update_todo, delete_todo, add_note, get_todo_detail) and updated system prompt
+- [ ] 06-03-PLAN.md — Enhanced tasks page UI with side-panel layout, filter tabs, detail view, notes timeline, and source provenance
 
 ### Phase 7: Calendar Integration
 **Goal**: Sync Google Calendar events and display in homepage tile with RAG search
@@ -150,7 +151,7 @@ Plans:
 **Requirements**: UIDN-04
 **Success Criteria** (what must be TRUE):
   1. App uses custom CSS theme with distinctive color palette
-  2. Visual design avoids AI design clichés (purple gradients, Inter font, nested cards)
+  2. Visual design avoids AI design cliches (purple gradients, Inter font, nested cards)
   3. Navigation and tiles have icons and clear visual hierarchy
   4. Loading states and errors have polished UI (spinners, progress bars, clear messages)
 **Plans**: TBD
@@ -170,7 +171,7 @@ Phases execute in numeric order: 5 → 6 → 7 → 8 → 9
 | 3. Query Interfaces | v1.0 | 3/3 | Complete | 2026-04-06 |
 | 4. Production Ready | v1.0 | 2/2 | Complete | 2026-04-06 |
 | 5. Multi-Page Foundation + Tile Homepage | v2.0 | 0/2 | Planning complete | - |
-| 6. Enhanced Task Management | v2.0 | 0/? | Not started | - |
+| 6. Enhanced Task Management | v2.0 | 0/4 | Planning complete | - |
 | 7. Calendar Integration | v2.0 | 0/? | Not started | - |
 | 8. Agentic Behavior | v2.0 | 0/? | Not started | - |
 | 9. Visual Polish | v2.0 | 0/? | Not started | - |
