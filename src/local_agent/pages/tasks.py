@@ -90,7 +90,7 @@ def _render_task_list(todos: list[dict], conn, filter_name: str):
         is_selected = st.session_state.selected_task_id == todo['id']
         button_type = "primary" if is_selected else "secondary"
 
-        if st.button(label, key=f"task_{todo['id']}", use_container_width=True, type=button_type):
+        if st.button(label, key=f"task_{filter_name}_{todo['id']}", use_container_width=True, type=button_type):
             st.session_state.selected_task_id = todo['id']
             st.rerun()
 
