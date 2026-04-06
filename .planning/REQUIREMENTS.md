@@ -92,26 +92,26 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| UIDN-01 | Pending | Pending |
-| UIDN-02 | Pending | Pending |
-| UIDN-03 | Pending | Pending |
-| UIDN-04 | Pending | Pending |
-| TASK-01 | Pending | Pending |
-| TASK-02 | Pending | Pending |
-| TASK-03 | Pending | Pending |
-| TASK-04 | Pending | Pending |
-| CALC-01 | Pending | Pending |
-| CALC-02 | Pending | Pending |
-| CALC-03 | Pending | Pending |
-| CALC-04 | Pending | Pending |
-| AGNT-01 | Pending | Pending |
-| AGNT-02 | Pending | Pending |
-| AGNT-03 | Pending | Pending |
+| UIDN-01 | Phase 5 | Pending |
+| UIDN-02 | Phase 5 | Pending |
+| UIDN-03 | Phase 5 | Pending |
+| UIDN-04 | Phase 9 | Pending |
+| TASK-01 | Phase 6 | Pending |
+| TASK-02 | Phase 6 | Pending |
+| TASK-03 | Phase 6 | Pending |
+| TASK-04 | Phase 6 | Pending |
+| CALC-01 | Phase 7 | Pending |
+| CALC-02 | Phase 7 | Pending |
+| CALC-03 | Phase 7 | Pending |
+| CALC-04 | Phase 7 | Pending |
+| AGNT-01 | Phase 8 | Pending |
+| AGNT-02 | Phase 8 | Pending |
+| AGNT-03 | Phase 8 | Pending |
 
 **Coverage:**
 - v2 requirements: 15 total
-- Mapped to phases: 0
-- Unmapped: 15 (pending roadmap)
+- Mapped to phases: 15
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-04-03*

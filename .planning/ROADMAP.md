@@ -1,175 +1,226 @@
 # Roadmap: Local Agent
 
-**Project:** Local AI Personal Knowledge Agent
-**Core Value:** Ask a natural language question about your team's work and get an accurate, current answer drawn from emails and meeting notes.
-**Granularity:** Coarse (4 phases)
-**Created:** 2026-04-03
+## Milestones
+
+- ✅ **v1.0 MVP** - Phases 1-4 (shipped 2026-04-06)
+- 🚧 **v2.0 Agentic UI** - Phases 5-9 (in progress)
 
 ## Phases
 
-- [x] **Phase 1: Foundation & Data Access** - Establish authentication, storage, and basic data ingestion
-- [x] **Phase 2: Knowledge Base & RAG** - Build retrieval-augmented generation pipeline with embeddings and vector search
-- [x] **Phase 3: Query Interfaces** - Deploy CLI and web chat UI with agent orchestration
-- [ ] **Phase 4: Production Ready** - Enable continuous sync and finalize system reliability
+<details>
+<summary>✅ v1.0 MVP (Phases 1-4) - SHIPPED 2026-04-06</summary>
+
+### Phase 1: Foundation & Data Access
+**Goal**: Authenticate with Google Workspace and continuously ingest Gmail messages
+**Requirements**: AUTH-01, AUTH-02, AUTH-03, INGE-01, INGE-05
+**Success Criteria** (what must be TRUE):
+  1. User can authenticate with Google Workspace via OAuth2 and tokens persist across restarts
+  2. Agent can fetch Gmail messages and store them in local SQLite database
+  3. OAuth tokens refresh automatically when expired
+  4. All ingested email data is stored locally and accessible for downstream processing
+**Plans**: 2/2 plans executed
+
+Plans:
+- [x] 01-01: Scaffold Python project with uv and implement SQLite storage layer
+- [x] 01-02: OAuth2 authentication, Gmail sync pipeline, and CLI entry point
+
+### Phase 2: Knowledge Base & RAG
+**Goal**: Convert stored emails and documents into searchable knowledge base with semantic retrieval
+**Requirements**: INGE-02, INGE-03, INGE-06, QUER-02, QUER-04
+**Success Criteria** (what must be TRUE):
+  1. Agent parses Google Meet summaries from emails and extracts meeting content
+  2. Agent follows links in emails to fetch and store Google Docs content
+  3. All ingested content is chunked, embedded, and stored in ChromaDB vector store
+  4. System can retrieve relevant content chunks for a given natural language query
+  5. Retrieval only processes new/changed content (incremental indexing)
+**Plans**: 3/3 plans executed
+
+Plans:
+- [x] 02-01: Gemini meeting note detection and Google Docs content fetching
+- [x] 02-02: Text chunking, sentence-transformers embeddings, and ChromaDB vector store
+- [x] 02-03: Incremental indexing orchestrator and CLI 'index' command
+
+### Phase 3: Query Interfaces
+**Goal**: Users can ask natural language questions and receive accurate answers via CLI or web
+**Requirements**: QUER-01, QUER-03, QUER-05, INTF-01, INTF-02, INTF-03
+**Success Criteria** (what must be TRUE):
+  1. User can ask questions via CLI and receive answers with source attribution
+  2. User can ask questions via browser chat UI and see streaming responses
+  3. Agent uses Claude API to reason over retrieved content accurately
+  4. User can ask team-oriented questions like "What is Bob working on?"
+  5. Both CLI and web UI query the same backend knowledge base
+  6. Multi-turn conversations maintain context within a session
+**Plans**: 3/3 plans executed
+
+Plans:
+- [x] 03-01: Shared query engine with Claude API streaming, RAG retrieval, and citations
+- [x] 03-02: CLI chat REPL with Rich formatted streaming output
+- [x] 03-03: Streamlit web chat UI with sidebar stats and sync button
+
+### Phase 4: Production Ready
+**Goal**: System runs continuously with near real-time data freshness and robust error handling
+**Requirements**: INGE-04
+**Success Criteria** (what must be TRUE):
+  1. Agent continuously syncs new Gmail messages and Google Docs in background
+  2. Background sync never blocks query operations (async execution)
+  3. System gracefully handles API rate limits and network errors with exponential backoff
+  4. User can see data freshness indicators ("Last synced: 2 minutes ago")
+  5. Knowledge base stays current without manual intervention
+**Plans**: 2/2 plans executed
+
+Plans:
+- [x] 04-01: SyncDaemon with backoff, concurrency control, tests, and CLI 'run' command
+- [x] 04-02: Streamlit UI freshness indicators, stale banner, and daemon integration
+
+</details>
+
+### 🚧 v2.0 Agentic UI (In Progress)
+
+**Milestone Goal:** Transform Rosie from a RAG chatbot into an agentic assistant with a polished tile-based UI, dedicated task management, and calendar awareness.
 
 ## Phase Details
 
-### Phase 1: Foundation & Data Access
-**Goal:** Users can authenticate with Google Workspace and the system can fetch and store emails and documents locally.
-
-**Depends on:** Nothing (first phase)
-
-**Requirements:** AUTH-01, AUTH-02, AUTH-03, INGE-01, INGE-05
-
+### Phase 5: Multi-Page Foundation + Tile Homepage
+**Goal**: Refactor from single-page to multi-page app with tile-based dashboard
+**Depends on**: Phase 4
+**Requirements**: UIDN-01, UIDN-02, UIDN-03
 **Success Criteria** (what must be TRUE):
-1. User can authenticate with Google Workspace via OAuth2 and tokens persist across agent restarts
-2. Agent can fetch Gmail messages from user's inbox and store them in local SQLite database
-3. OAuth tokens refresh automatically when expired without requiring user re-authentication
-4. All ingested email data is stored locally and accessible for downstream processing
-
-**Plans:** 2/2 plans executed
+  1. User sees tile-based homepage with chat and tasks as primary tiles
+  2. User can navigate between homepage, tasks page, and settings via multi-page navigation
+  3. Tile layout adapts responsively to different window sizes (desktop, tablet, mobile)
+  4. Session state persists across page navigation (selected tasks, chat history)
+**Plans**: TBD
 
 Plans:
-- [x] 01-01-PLAN.md — Scaffold Python project with uv and implement SQLite storage layer
-- [x] 01-02-PLAN.md — OAuth2 authentication, Gmail sync pipeline, and CLI entry point
+- [ ] 05-01: TBD
+- [ ] 05-02: TBD
 
----
-
-### Phase 2: Knowledge Base & RAG
-**Goal:** System can convert stored emails and documents into searchable knowledge base with semantic retrieval.
-
-**Depends on:** Phase 1 (requires stored email/doc data)
-
-**Requirements:** INGE-02, INGE-03, INGE-06, QUER-02, QUER-04
-
+### Phase 6: Enhanced Task Management
+**Goal**: Dedicated tasks page with detail view, notes field, and source provenance
+**Depends on**: Phase 5
+**Requirements**: TASK-01, TASK-02, TASK-03, TASK-04
 **Success Criteria** (what must be TRUE):
-1. Agent parses Google Meet summaries from emails and extracts meeting content
-2. Agent follows links in emails to fetch and store Google Docs content
-3. All ingested content is chunked, embedded, and stored in ChromaDB vector store
-4. System can retrieve relevant content chunks for a given natural language query using hybrid search
-5. Retrieval only processes new/changed content (incremental indexing based on content hashing)
-
-**Plans:** 3/3 plans executed
+  1. User can view full task list on dedicated tasks page
+  2. User can click task to see detail view with title, priority, source, and creation date
+  3. User can add and edit notes in task detail view
+  4. Tasks show clear provenance (user-created vs AI-extracted with source link)
+  5. Agent provides expanded todo tools (update, delete with notes support)
+**Plans**: TBD
 
 Plans:
-- [x] 02-01-PLAN.md — Gemini meeting note detection from Gmail and Google Docs content fetching
-- [x] 02-02-PLAN.md — Text chunking, sentence-transformers embeddings, and ChromaDB vector store
-- [x] 02-03-PLAN.md — Incremental indexing orchestrator and CLI 'index' command
+- [ ] 06-01: TBD
+- [ ] 06-02: TBD
 
----
-
-### Phase 3: Query Interfaces
-**Goal:** Users can ask natural language questions and receive accurate answers through CLI or web interface.
-
-**Depends on:** Phase 2 (requires RAG retrieval working)
-
-**Requirements:** QUER-01, QUER-03, QUER-05, INTF-01, INTF-02, INTF-03
-
+### Phase 7: Calendar Integration
+**Goal**: Sync Google Calendar events and display in homepage tile with RAG search
+**Depends on**: Phase 6
+**Requirements**: CALC-01, CALC-02, CALC-03, CALC-04
 **Success Criteria** (what must be TRUE):
-1. User can ask questions via CLI and receive answers with source attribution (links to emails/docs)
-2. User can ask questions via browser chat UI and see streaming responses in real-time
-3. Agent uses Claude API to reason over retrieved content and answer questions accurately
-4. User can ask team-oriented questions like "What is Bob working on?" and get relevant answers
-5. Both CLI and web UI query the same backend knowledge base (no data divergence)
-6. Multi-turn conversations maintain context within a session
-
-**Plans:** 3 plans
+  1. Agent syncs Google Calendar events continuously into local storage
+  2. User sees next 3-5 upcoming events in calendar tile on homepage
+  3. User can link tasks to calendar events showing meeting context (attendees, notes)
+  4. User can ask calendar questions via chat ("what meetings this week?")
+  5. Calendar sync handles token invalidation gracefully with automatic full re-sync
+**Plans**: TBD
 
 Plans:
-- [x] 03-01-PLAN.md — Shared query engine with Claude API streaming, RAG retrieval, and citation formatting (DONE: 03-01-SUMMARY.md)
-- [x] 03-02-PLAN.md — CLI chat REPL with Rich formatted streaming output (DONE: 03-02-SUMMARY.md)
-- [x] 03-03-PLAN.md — Streamlit web chat UI with sidebar stats and sync button (DONE: 03-03-SUMMARY.md)
+- [ ] 07-01: TBD
+- [ ] 07-02: TBD
 
----
-
-### Phase 4: Production Ready
-**Goal:** System runs continuously with near real-time data freshness and robust error handling.
-
-**Depends on:** Phase 3 (requires query interfaces validated)
-
-**Requirements:** INGE-04
-
+### Phase 8: Agentic Behavior
+**Goal**: Proactive task suggestions and enhanced tool use with calendar awareness
+**Depends on**: Phase 7
+**Requirements**: AGNT-01, AGNT-02, AGNT-03
 **Success Criteria** (what must be TRUE):
-1. Agent continuously syncs new Gmail messages and Google Docs in background (1-5 minute intervals)
-2. Background sync never blocks query operations (async execution)
-3. System gracefully handles API rate limits and network errors with exponential backoff
-4. User can see data freshness indicators ("Last synced: 2 minutes ago")
-5. Knowledge base stays current without manual intervention
-
-**Plans:** 2 plans
+  1. Agent proactively suggests tasks from emails and meetings with confidence indicators
+  2. User can approve or reject suggested tasks before creation
+  3. Agent supports calendar tools in chat (query events, meeting prep, daily summary)
+  4. Agent links emails, calendar events, and tasks with clear provenance trails
+  5. Hard limits prevent runaway loops (max turns, token caps, timeouts)
+**Plans**: TBD
 
 Plans:
-- [x] 04-01-PLAN.md — SyncDaemon with backoff, concurrency control, tests, and CLI 'run' command
-- [x] 04-02-PLAN.md — Streamlit UI freshness indicators, stale banner, and daemon integration
+- [ ] 08-01: TBD
+- [ ] 08-02: TBD
 
----
+### Phase 9: Visual Polish
+**Goal**: Distinctive visual design that differentiates from generic Streamlit apps
+**Depends on**: Phase 8
+**Requirements**: UIDN-04
+**Success Criteria** (what must be TRUE):
+  1. App uses custom CSS theme with distinctive color palette
+  2. Visual design avoids AI design clichés (purple gradients, Inter font, nested cards)
+  3. Navigation and tiles have icons and clear visual hierarchy
+  4. Loading states and errors have polished UI (spinners, progress bars, clear messages)
+**Plans**: TBD
+
+Plans:
+- [ ] 09-01: TBD
 
 ## Progress
 
-| Phase | Plans Complete | Status | Completed |
-|-------|----------------|--------|-----------|
-| 1. Foundation & Data Access | 2/2 | Complete | 2026-04-03 |
-| 2. Knowledge Base & RAG | 3/3 | Complete | 2026-04-03 |
-| 3. Query Interfaces | 3/3 | Complete | 2026-04-03 |
-| 4. Production Ready | 2/2 | Complete | 2026-04-06 |
+**Execution Order:**
+Phases execute in numeric order: 5 → 6 → 7 → 8 → 9
+
+| Phase | Milestone | Plans Complete | Status | Completed |
+|-------|-----------|----------------|--------|-----------|
+| 1. Foundation & Data Access | v1.0 | 2/2 | Complete | 2026-04-06 |
+| 2. Knowledge Base & RAG | v1.0 | 3/3 | Complete | 2026-04-06 |
+| 3. Query Interfaces | v1.0 | 3/3 | Complete | 2026-04-06 |
+| 4. Production Ready | v1.0 | 2/2 | Complete | 2026-04-06 |
+| 5. Multi-Page Foundation + Tile Homepage | v2.0 | 0/? | Not started | - |
+| 6. Enhanced Task Management | v2.0 | 0/? | Not started | - |
+| 7. Calendar Integration | v2.0 | 0/? | Not started | - |
+| 8. Agentic Behavior | v2.0 | 0/? | Not started | - |
+| 9. Visual Polish | v2.0 | 0/? | Not started | - |
 
 ---
 
 ## Coverage Summary
 
-**Total v1 Requirements:** 17
-**Mapped to Phases:** 17 (100%)
-**Unmapped:** 0
+**v1.0 Requirements:** 17 mapped (100%)
+**v2.0 Requirements:** 15 mapped (100%)
 
-### Requirement Mapping
+### v2.0 Requirement Mapping
 
 | Requirement | Phase | Category |
 |-------------|-------|----------|
-| AUTH-01 | 1 | Authentication |
-| AUTH-02 | 1 | Authentication |
-| AUTH-03 | 1 | Authentication |
-| INGE-01 | 1 | Ingestion |
-| INGE-02 | 2 | Ingestion |
-| INGE-03 | 2 | Ingestion |
-| INGE-04 | 4 | Ingestion |
-| INGE-05 | 1 | Ingestion |
-| INGE-06 | 2 | Ingestion |
-| QUER-01 | 3 | Query |
-| QUER-02 | 2 | Query |
-| QUER-03 | 3 | Query |
-| QUER-04 | 2 | Query |
-| QUER-05 | 3 | Query |
-| INTF-01 | 3 | Interface |
-| INTF-02 | 3 | Interface |
-| INTF-03 | 3 | Interface |
+| UIDN-01 | 5 | UI Redesign |
+| UIDN-02 | 5 | UI Redesign |
+| UIDN-03 | 5 | UI Redesign |
+| UIDN-04 | 9 | UI Redesign |
+| TASK-01 | 6 | Task Management |
+| TASK-02 | 6 | Task Management |
+| TASK-03 | 6 | Task Management |
+| TASK-04 | 6 | Task Management |
+| CALC-01 | 7 | Calendar Integration |
+| CALC-02 | 7 | Calendar Integration |
+| CALC-03 | 7 | Calendar Integration |
+| CALC-04 | 7 | Calendar Integration |
+| AGNT-01 | 8 | Agentic Behavior |
+| AGNT-02 | 8 | Agentic Behavior |
+| AGNT-03 | 8 | Agentic Behavior |
 
 ---
 
 ## Notes
 
-**Granularity Calibration:** Coarse granularity applied by combining research's 5-phase suggestion into 4 phases:
-- Research Phase 1 (Foundation) + Phase 2 partial (basic ingestion) -> Roadmap Phase 1
-- Research Phase 2 (RAG Pipeline) -> Roadmap Phase 2
-- Research Phase 3 (CLI) + Phase 5 (Web UI) -> Roadmap Phase 3
-- Research Phase 4 (Continuous Sync) -> Roadmap Phase 4
+**Granularity Calibration:** Coarse granularity (3-5 phases) applied to v2.0 milestone:
+- 15 requirements organized into 5 phases
+- Averages 3 requirements per phase
+- Natural clustering by feature category and dependencies
 
 **Dependency Rationale:**
-- Phase 1 establishes data access (auth + storage) that all other phases require
-- Phase 2 builds knowledge base that enables queries
-- Phase 3 delivers user-facing query capabilities once retrieval works
-- Phase 4 adds continuous sync polish after core functionality validated
+- Phase 5 establishes multi-page foundation that all other phases require
+- Phase 6 validates enhanced tool use patterns before calendar complexity
+- Phase 7 adds calendar integration after UI patterns stabilized
+- Phase 8 adds agentic behavior only after all tooling in place (calendar + tasks)
+- Phase 9 visual polish comes last (cosmetic, doesn't block functionality)
 
 **Research Flags from SUMMARY.md:**
-- Phase 4 may need `/gsd:research-phase` for Gmail push notifications if polling proves insufficient
-- All other phases use standard patterns with comprehensive documentation
+- Phase 7 (Calendar Integration) may need `/gsd:research-phase` for Google Calendar incremental sync patterns
+- Phase 8 (Agentic Behavior) may need `/gsd:research-phase` for Claude API cost control and loop prevention
+- Phases 5, 6, 9 use standard patterns with comprehensive documentation
 
 ---
 *Last updated: 2026-04-06*
-
-## Project Status: v1.0 MILESTONE REACHED
-
-All 4 phases complete. All 17 v1 requirements satisfied. System is production-ready with:
-- Google Workspace authentication and data ingestion (Phase 1)
-- Knowledge base with RAG retrieval (Phase 2)
-- CLI and web chat interfaces (Phase 3)
-- Continuous background sync with freshness indicators (Phase 4)
