@@ -1,83 +1,68 @@
-"""Tests for homepage tile layout (UIDN-01, UIDN-02)."""
-import pytest
-from pathlib import Path
+"""Tests for dashboard tile layout (UIDN-01, UIDN-02)."""
 import inspect
 
 
-def test_homepage_tiles_rendered():
-    """Home page defines two-column tile layout with Chat and Tasks."""
+def test_dashboard_title():
+    """Dashboard page uses 'Dashboard' title."""
     from local_agent.pages.home import home_page
     source = inspect.getsource(home_page)
-
-    # Two-column layout for tiles
-    assert "st.columns(2" in source, "Homepage must use st.columns(2) for tile layout"
-
-    # Both tiles present
-    assert "Chat" in source, "Homepage must have Chat tile"
-    assert "Tasks" in source, "Homepage must have Tasks tile"
+    assert "Dashboard" in source, "Page must use Dashboard title"
 
 
-def test_tiles_content():
-    """Tiles show correct content elements."""
+def test_stat_cards_row():
+    """Dashboard has stat cards for key metrics."""
     from local_agent.pages.home import home_page
     source = inspect.getsource(home_page)
-
-    # Chat tile content
-    assert "conversations today" in source or "No conversations yet" in source, \
-        "Chat tile must show conversation status"
-    assert "Start chatting" in source, "Chat tile must have Start chatting button"
-
-    # Tasks tile content
-    assert "list_todos" in source, "Tasks tile must show pending tasks from database"
-    assert "View all tasks" in source, "Tasks tile must have View all tasks button"
+    assert "INDEXED CHUNKS" in source, "Must show indexed chunks stat"
+    assert "LAST SYNCED" in source, "Must show last synced stat"
+    assert "PENDING TASKS" in source, "Must show pending tasks stat"
+    assert "COMPLETED" in source, "Must show completed tasks stat"
+    assert "st.columns(4" in source, "Stats must use 4-column layout"
 
 
-def test_tiles_use_columns():
-    """Tiles use st.columns for responsive layout (UIDN-02)."""
+def test_recent_tasks_card():
+    """Dashboard has Recent Tasks card with View all button."""
     from local_agent.pages.home import home_page
     source = inspect.getsource(home_page)
-
-    # Must use st.columns(2) for responsive two-column layout
-    assert 'st.columns(2' in source, "Must use st.columns(2) for responsive tile layout"
-    # Must use container with border for tile cards
-    assert 'st.container(' in source, "Must use st.container for tile cards"
-    assert 'border=True' in source, "Tile containers must have border=True"
+    assert "Recent Tasks" in source, "Must have Recent Tasks card"
+    assert "View all" in source, "Must have View all button"
+    assert "list_todos" in source, "Must show tasks from database"
 
 
-def test_quick_actions_row():
-    """Quick actions row has Add Task, sync status, and KB stats."""
+def test_quick_ask_card():
+    """Dashboard has Quick Ask card with text input and chat navigation."""
     from local_agent.pages.home import home_page
     source = inspect.getsource(home_page)
-
-    assert "Add Task" in source, "Quick actions must have Add Task button"
-    assert "Last synced" in source, "Quick actions must show last synced time"
-    assert "Indexed Chunks" in source or "chunk_count" in source, \
-        "Quick actions must show indexed chunks metric"
+    assert "Quick Ask" in source, "Must have Quick Ask card"
+    assert "text_input" in source, "Must have text input for quick questions"
+    assert "nav_chat" in source, "Must have Full chat navigation"
 
 
-def test_tile_navigation_buttons():
-    """Tile buttons trigger page navigation."""
+def test_new_task_button():
+    """Dashboard has primary New Task button."""
     from local_agent.pages.home import home_page
     source = inspect.getsource(home_page)
+    assert "New Task" in source, "Must have New Task button"
+    assert 'type="primary"' in source, "New Task button must be primary (blue)"
 
-    assert "st.switch_page" in source, "Tiles must navigate using st.switch_page"
-    assert 'key="nav_chat"' in source, "Chat navigation button must have key nav_chat"
-    assert 'key="nav_tasks"' in source, "Tasks navigation button must have key nav_tasks"
+
+def test_tile_navigation():
+    """Dashboard tiles navigate using st.switch_page."""
+    from local_agent.pages.home import home_page
+    source = inspect.getsource(home_page)
+    assert "st.switch_page" in source, "Must use st.switch_page for navigation"
 
 
 def test_priority_indicators():
-    """Tasks in tile show priority emoji indicators."""
+    """Tasks show priority indicators."""
     from local_agent.pages.home import home_page
     source = inspect.getsource(home_page)
-
-    # Priority mapping must exist
     assert "high" in source and "medium" in source and "low" in source, \
         "Priority indicators must cover high, medium, low"
 
 
-def test_no_sync_button_on_homepage():
-    """Homepage does NOT have Sync Now button (moved to Settings per user decision)."""
+def test_no_sync_button_on_dashboard():
+    """Dashboard does NOT have Sync Now button."""
     from local_agent.pages.home import home_page
     source = inspect.getsource(home_page)
-
-    assert "Sync Now" not in source, "Homepage must NOT have Sync Now button (it's on Settings page)"
+    assert "Sync Now" not in source, "Dashboard must NOT have Sync Now button"

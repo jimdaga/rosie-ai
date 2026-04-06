@@ -44,6 +44,23 @@ def chat_page():
             with st.chat_message(message["role"]):
                 st.markdown(message["content"])
 
+        # Process pending query from Quick Ask on dashboard
+        pending = st.session_state.pop("_pending_query", None)
+        if pending:
+            # Message already appended by dashboard, just generate response
+            with st.chat_message("assistant"):
+                try:
+                    import structlog
+                    logger = structlog.get_logger()
+                    old_counts = get_todo_counts(conn)
+                    response_text = st.write_stream(engine.query(pending))
+                    st.session_state.messages.append({"role": "assistant", "content": response_text})
+                    if get_todo_counts(conn) != old_counts:
+                        st.rerun()
+                except Exception as e:
+                    logger.error("chat_query_failed", error=str(e), error_type=type(e).__name__)
+                    st.error(f"Something went wrong: {e}")
+
         # Chat input and response
         if prompt := st.chat_input("Ask about your team's work..."):
             st.session_state.messages.append({"role": "user", "content": prompt})

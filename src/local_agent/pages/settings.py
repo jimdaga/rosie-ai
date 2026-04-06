@@ -35,7 +35,31 @@ def settings_page():
                 except Exception as e:
                     st.error(f"Sync failed: {e}")
 
-    # Placeholder sections for future settings
+    # Theme toggle
     st.divider()
-    st.subheader("Configuration")
-    st.caption("Settings coming soon")
+    st.subheader("Appearance")
+    from pathlib import Path
+    _config_path = Path(__file__).parents[3] / ".streamlit" / "config.toml"
+
+    # Read current theme
+    _current = "light"
+    if _config_path.exists():
+        _config_text = _config_path.read_text()
+        if 'base = "dark"' in _config_text:
+            _current = "dark"
+
+    theme = st.toggle("Dark mode", value=(_current == "dark"), key="theme_toggle")
+    if theme and _current != "dark":
+        # Switch to dark
+        import toml
+        config = toml.loads(_config_path.read_text()) if _config_path.exists() else {}
+        config.setdefault("theme", {})["base"] = "dark"
+        _config_path.write_text(toml.dumps(config))
+        st.info("Switched to dark mode. Refresh the page to apply.")
+    elif not theme and _current == "dark":
+        # Switch to light
+        import toml
+        config = toml.loads(_config_path.read_text()) if _config_path.exists() else {}
+        config.get("theme", {}).pop("base", None)
+        _config_path.write_text(toml.dumps(config))
+        st.info("Switched to light mode. Refresh the page to apply.")

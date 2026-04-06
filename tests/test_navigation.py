@@ -14,7 +14,7 @@ def test_navigation_pages():
     assert "st.navigation(" in source, "app.py must call st.navigation()"
 
     # Verify all 4 pages are defined
-    assert 'title="Home"' in source
+    assert 'title="Dashboard"' in source
     assert 'title="Chat"' in source
     assert 'title="Tasks"' in source
     assert 'title="Settings"' in source
@@ -36,14 +36,14 @@ def test_all_page_functions_importable():
     assert callable(settings_page)
 
 
-def test_sidebar_is_nav_only():
-    """app.py does not render sidebar content (nav-only per user decision)."""
+def test_sidebar_has_branding():
+    """app.py sidebar has Rosie branding via st.logo."""
     from pathlib import Path
 
     source = Path("src/local_agent/app.py").read_text()
 
-    # st.sidebar should not appear in app.py - navigation is handled by st.navigation
-    assert "st.sidebar" not in source, "Sidebar must contain only navigation links (managed by st.navigation)"
+    assert "st.logo" in source, "Sidebar must use st.logo for branding"
+    assert "Rosie" in source, "Sidebar must show Rosie name"
 
 
 def test_session_state_messages_persist():
