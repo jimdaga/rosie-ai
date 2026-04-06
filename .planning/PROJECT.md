@@ -24,13 +24,17 @@ Ask a natural language question about your team's work — like "What is Bob wor
 
 ### Active
 
-- [ ] Near real-time data freshness (continuous sync)
+- [ ] Tile-based homepage redesign (chat + tasks as primary tiles)
+- [ ] Dedicated tasks page with notes field and detail view
+- [ ] Visual polish — distinctive, non-generic design
+- [ ] More agentic behavior — autonomous actions, richer tool use
+- [ ] Google Calendar integration
 
 ### Out of Scope
 
-- Calendar integration — deferred to future milestone
 - Jira integration — deferred to future milestone
 - Slack integration — deferred to future milestone (may have corporate access limitations)
+- Todoist sync — deferred, local todos sufficient for now
 - Fully local LLM — cloud AI is acceptable
 - Mobile app — desktop only for now
 
@@ -65,4 +69,16 @@ Ask a natural language question about your team's work — like "What is Bob wor
 | Near real-time sync | User wants current answers, not stale data | — Pending |
 
 ---
-*Last updated: 2026-04-03 after Phase 3 completion*
+## Current Milestone: v2.0 Agentic UI
+
+**Goal:** Transform Rosie from a RAG chatbot into an agentic assistant with a polished tile-based UI, dedicated task management, and calendar awareness.
+
+**Target features:**
+- Tile-based homepage (chat + tasks as primary tiles)
+- Dedicated tasks page with notes and detail view
+- Visual design overhaul
+- More agentic behavior (autonomous actions, richer tool use)
+- Google Calendar integration
+
+---
+*Last updated: 2026-04-06 after v2.0 milestone start*
