@@ -171,7 +171,7 @@ Phases execute in numeric order: 5 → 6 → 7 → 8 → 9
 | 3. Query Interfaces | v1.0 | 3/3 | Complete | 2026-04-06 |
 | 4. Production Ready | v1.0 | 2/2 | Complete | 2026-04-06 |
 | 5. Multi-Page Foundation + Tile Homepage | v2.0 | 0/2 | Planning complete | - |
-| 6. Enhanced Task Management | v2.0 | 0/4 | Planning complete | - |
+| 6. Enhanced Task Management | 2/4 | In Progress|  | - |
 | 7. Calendar Integration | v2.0 | 0/? | Not started | - |
 | 8. Agentic Behavior | v2.0 | 0/? | Not started | - |
 | 9. Visual Polish | v2.0 | 0/? | Not started | - |
