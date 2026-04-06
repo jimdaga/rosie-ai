@@ -1,4 +1,4 @@
-"""Streamlit web chat UI for Rosie."""
+"""Streamlit web chat UI for Rosie - Multi-page entrypoint."""
 import os
 import warnings
 import logging
@@ -25,18 +25,10 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-import time
-from datetime import datetime, timedelta
 from dotenv import load_dotenv
-import humanize
-import structlog
-
-logger = structlog.get_logger()
-from local_agent.query import QueryEngine
 from local_agent.embeddings.vectorstore import VectorStore
 from local_agent.sync.daemon import SyncDaemon
 from local_agent.storage.database import get_db_connection, init_schema
-from local_agent.storage.models import get_sync_state, update_sync_state, get_todo_counts, list_todos as db_list_todos, create_todo as db_create_todo, update_todo_status, delete_todo
 from local_agent.auth.oauth import get_credentials
 from local_agent.gmail.client import build_gmail_service
 from local_agent.gmail.sync import sync_messages
@@ -83,138 +75,24 @@ def get_sync_daemon(_vector_store, _conn, _gmail_service, _docs_service):
     return daemon
 
 
-# Initialize session state
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-
-# Main heading
-st.title("Rosie")
-
-# Get vector store
+# Initialize shared resources at module level
 vector_store = get_vector_store()
-
-# Initialize services and start daemon
 conn, gmail_service, docs_service = get_services()
-engine = QueryEngine(vector_store=vector_store, conn=conn)
 daemon = get_sync_daemon(vector_store, conn, gmail_service, docs_service)
 
-# Sidebar
-with st.sidebar:
-    st.header("Knowledge Base")
-    chunk_count = vector_store.count()
-    st.metric("Indexed Chunks", chunk_count)
+# Import page functions
+from local_agent.pages.home import home_page
+from local_agent.pages.chat import chat_page
+from local_agent.pages.tasks import tasks_page
+from local_agent.pages.settings import settings_page
 
-    # Freshness indicator
-    sync_state = get_sync_state(conn)
-    if sync_state['last_synced_at']:
-        last_sync = datetime.fromtimestamp(sync_state['last_synced_at'])
-        st.caption(f"Last synced: {humanize.naturaltime(last_sync)}")
-    else:
-        st.caption("Last synced: Never")
+# Define pages and navigation
+pages = [
+    st.Page(home_page, title="Home", icon=":material/home:", default=True),
+    st.Page(chat_page, title="Chat", icon=":material/chat:"),
+    st.Page(tasks_page, title="Tasks", icon=":material/task_alt:"),
+    st.Page(settings_page, title="Settings", icon=":material/settings:"),
+]
 
-    # Sync button with in-progress check
-    if st.button("Sync Now"):
-        if daemon.is_sync_in_progress():
-            st.warning("Sync already in progress")
-        else:
-            with st.spinner("Syncing..."):
-                try:
-                    sync_messages(gmail_service, conn)
-                    result = run_indexing(conn, gmail_service, docs_service, vector_store)
-                    update_sync_state(conn, int(time.time()), "")
-                    st.success(f"Indexed {result['email_chunks']} email + {result['doc_chunks']} doc chunks. Last synced: a few seconds ago")
-                    st.cache_resource.clear()
-                    st.rerun()
-                except Exception as e:
-                    st.error(f"Sync failed: {e}")
-
-    # Todo section
-    st.divider()
-    todo_counts = get_todo_counts(conn)
-    st.subheader(f"Tasks ({todo_counts['pending']} pending)")
-
-    # Show top 5 pending todos
-    pending_todos = db_list_todos(conn, status="pending")[:5]
-    for todo in pending_todos:
-        col1, col2 = st.columns([0.85, 0.15])
-        with col1:
-            priority_colors = {"high": "red", "medium": "orange", "low": "gray"}
-            color = priority_colors.get(todo['priority'], 'gray')
-            source_icon = " 🤖" if todo['source'] == 'ai' else ""
-            done = st.checkbox(
-                f":{color}[{todo['priority'][0].upper()}] {todo['title']}{source_icon}",
-                key=f"todo_{todo['id']}",
-            )
-            if done:
-                update_todo_status(conn, todo['id'], "done")
-                st.rerun()
-
-    # View All expander
-    all_todos = db_list_todos(conn)
-    if len(all_todos) > 5 or todo_counts['done'] > 0:
-        with st.expander("View All Tasks"):
-            for todo in all_todos:
-                col1, col2 = st.columns([0.85, 0.15])
-                with col1:
-                    if todo['status'] == 'done':
-                        st.markdown(f"~~{todo['title']}~~")
-                    else:
-                        source_icon = " 🤖" if todo['source'] == 'ai' else ""
-                        st.write(f"{todo['title']}{source_icon}")
-                with col2:
-                    if st.button("🗑", key=f"del_{todo['id']}"):
-                        delete_todo(conn, todo['id'])
-                        st.rerun()
-
-    # Quick add
-    with st.form("add_task_form", clear_on_submit=True):
-        new_task = st.text_input("New task", label_visibility="collapsed", placeholder="Add a task...")
-        if st.form_submit_button("Add", use_container_width=True) and new_task:
-            db_create_todo(conn, title=new_task, source="user")
-            st.rerun()
-
-    # Rosie pinned to bottom-right of sidebar
-    _rosie_b64 = __import__('base64').b64encode((_ASSETS_DIR / 'rosie.webp').read_bytes()).decode()
-    st.markdown(
-        f'<div style="position:fixed; bottom:0.5rem; right:0.5rem; z-index:1; pointer-events:none;">'
-        f'<img src="data:image/webp;base64,{_rosie_b64}" width="70">'
-        f'</div>',
-        unsafe_allow_html=True,
-    )
-
-# Stale warning banner
-if sync_state['last_synced_at']:
-    last_sync = datetime.fromtimestamp(sync_state['last_synced_at'])
-    time_since_sync = datetime.now() - last_sync
-    if time_since_sync > timedelta(minutes=10):
-        st.warning(
-            f"Data may be stale. Last sync was {humanize.naturaltime(last_sync)}. "
-            "Click \"Sync Now\" in the sidebar to refresh.",
-            icon="\u26a0\ufe0f"
-        )
-
-# Empty knowledge base guard
-if chunk_count == 0:
-    st.info('No indexed data found. Run "local-agent index" from your terminal to build the knowledge base.')
-else:
-    # Display chat history
-    for message in st.session_state.messages:
-        with st.chat_message(message["role"]):
-            st.markdown(message["content"])
-
-    # Chat input and response
-    if prompt := st.chat_input("Ask about your team's work..."):
-        st.session_state.messages.append({"role": "user", "content": prompt})
-        with st.chat_message("user"):
-            st.markdown(prompt)
-
-        with st.chat_message("assistant"):
-            try:
-                old_counts = get_todo_counts(conn)
-                response_text = st.write_stream(engine.query(prompt))
-                st.session_state.messages.append({"role": "assistant", "content": response_text})
-                if get_todo_counts(conn) != old_counts:
-                    st.rerun()
-            except Exception as e:
-                logger.error("chat_query_failed", error=str(e), error_type=type(e).__name__)
-                st.error(f"Something went wrong: {e}")
+pg = st.navigation(pages, position="sidebar")
+pg.run()

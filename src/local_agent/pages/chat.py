@@ -1,0 +1,61 @@
+"""Chat page with AI assistant."""
+import streamlit as st
+from datetime import datetime, timedelta
+import humanize
+from local_agent.query import QueryEngine
+from local_agent.storage.models import get_sync_state, get_todo_counts
+
+
+def chat_page():
+    """Render chat page with assistant interface and stale data warning."""
+    st.title("Chat")
+
+    # Import shared resources from app module
+    from local_agent.app import vector_store, conn, daemon
+
+    engine = QueryEngine(vector_store=vector_store, conn=conn)
+
+    # Initialize session state for messages
+    if "messages" not in st.session_state:
+        st.session_state.messages = []
+
+    # Stale data warning banner (chat page ONLY, per user decision)
+    sync_state = get_sync_state(conn)
+    if sync_state['last_synced_at']:
+        last_sync = datetime.fromtimestamp(sync_state['last_synced_at'])
+        time_since_sync = datetime.now() - last_sync
+        if time_since_sync > timedelta(minutes=10):
+            st.warning(
+                f"Data may be stale. Last sync was {humanize.naturaltime(last_sync)}. "
+                'Go to Settings to sync.',
+                icon="\u26a0\ufe0f"
+            )
+
+    # Empty knowledge base guard
+    chunk_count = vector_store.count()
+    if chunk_count == 0:
+        st.info('No indexed data found. Run "local-agent index" from your terminal to build the knowledge base.')
+    else:
+        # Display chat history
+        for message in st.session_state.messages:
+            with st.chat_message(message["role"]):
+                st.markdown(message["content"])
+
+        # Chat input and response
+        if prompt := st.chat_input("Ask about your team's work..."):
+            st.session_state.messages.append({"role": "user", "content": prompt})
+            with st.chat_message("user"):
+                st.markdown(prompt)
+
+            with st.chat_message("assistant"):
+                try:
+                    import structlog
+                    logger = structlog.get_logger()
+                    old_counts = get_todo_counts(conn)
+                    response_text = st.write_stream(engine.query(prompt))
+                    st.session_state.messages.append({"role": "assistant", "content": response_text})
+                    if get_todo_counts(conn) != old_counts:
+                        st.rerun()
+                except Exception as e:
+                    logger.error("chat_query_failed", error=str(e), error_type=type(e).__name__)
+                    st.error(f"Something went wrong: {e}")
