@@ -14,7 +14,8 @@ class RateLimitError(Exception):
     """Raised when Gmail API returns 429 with a Retry-After time."""
     def __init__(self, retry_after_seconds: int):
         self.retry_after_seconds = retry_after_seconds
-        super().__init__(f"Rate limited, retry after {retry_after_seconds}s")
+        retry_at = datetime.now() + timedelta(seconds=retry_after_seconds)
+        super().__init__(f"Gmail rate limited. Try again after {retry_at.strftime('%I:%M %p')}")
 
 
 def _check_rate_limit(error: HttpError):
