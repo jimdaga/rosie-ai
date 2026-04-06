@@ -36,7 +36,7 @@ from local_agent.query import QueryEngine
 from local_agent.embeddings.vectorstore import VectorStore
 from local_agent.sync.daemon import SyncDaemon
 from local_agent.storage.database import get_db_connection, init_schema
-from local_agent.storage.models import get_sync_state, update_sync_state
+from local_agent.storage.models import get_sync_state, update_sync_state, get_todo_counts, list_todos as db_list_todos, create_todo as db_create_todo, update_todo_status, delete_todo
 from local_agent.auth.oauth import get_credentials
 from local_agent.gmail.client import build_gmail_service
 from local_agent.gmail.sync import sync_messages
@@ -127,6 +127,50 @@ with st.sidebar:
                     st.rerun()
                 except Exception as e:
                     st.error(f"Sync failed: {e}")
+
+    # Todo section
+    st.divider()
+    todo_counts = get_todo_counts(conn)
+    st.subheader(f"Tasks ({todo_counts['pending']} pending)")
+
+    # Show top 5 pending todos
+    pending_todos = db_list_todos(conn, status="pending")[:5]
+    for todo in pending_todos:
+        col1, col2 = st.columns([0.85, 0.15])
+        with col1:
+            priority_colors = {"high": "red", "medium": "orange", "low": "gray"}
+            color = priority_colors.get(todo['priority'], 'gray')
+            source_icon = " 🤖" if todo['source'] == 'ai' else ""
+            done = st.checkbox(
+                f":{color}[{todo['priority'][0].upper()}] {todo['title']}{source_icon}",
+                key=f"todo_{todo['id']}",
+            )
+            if done:
+                update_todo_status(conn, todo['id'], "done")
+                st.rerun()
+
+    # View All expander
+    all_todos = db_list_todos(conn)
+    if len(all_todos) > 5 or todo_counts['done'] > 0:
+        with st.expander("View All Tasks"):
+            for todo in all_todos:
+                col1, col2 = st.columns([0.85, 0.15])
+                with col1:
+                    if todo['status'] == 'done':
+                        st.markdown(f"~~{todo['title']}~~")
+                    else:
+                        source_icon = " 🤖" if todo['source'] == 'ai' else ""
+                        st.write(f"{todo['title']}{source_icon}")
+                with col2:
+                    if st.button("🗑", key=f"del_{todo['id']}"):
+                        delete_todo(conn, todo['id'])
+                        st.rerun()
+
+    # Quick add
+    new_task = st.text_input("New task", key="new_task_input", label_visibility="collapsed", placeholder="Add a task...")
+    if new_task:
+        db_create_todo(conn, title=new_task, source="user")
+        st.rerun()
 
     # Rosie pinned to bottom-right of sidebar
     _rosie_b64 = __import__('base64').b64encode((_ASSETS_DIR / 'rosie.webp').read_bytes()).decode()
