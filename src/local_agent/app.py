@@ -167,10 +167,11 @@ with st.sidebar:
                         st.rerun()
 
     # Quick add
-    new_task = st.text_input("New task", key="new_task_input", label_visibility="collapsed", placeholder="Add a task...")
-    if new_task:
-        db_create_todo(conn, title=new_task, source="user")
-        st.rerun()
+    with st.form("add_task_form", clear_on_submit=True):
+        new_task = st.text_input("New task", label_visibility="collapsed", placeholder="Add a task...")
+        if st.form_submit_button("Add", use_container_width=True) and new_task:
+            db_create_todo(conn, title=new_task, source="user")
+            st.rerun()
 
     # Rosie pinned to bottom-right of sidebar
     _rosie_b64 = __import__('base64').b64encode((_ASSETS_DIR / 'rosie.webp').read_bytes()).decode()
