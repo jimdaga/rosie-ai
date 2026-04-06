@@ -123,3 +123,187 @@ def get_all_messages(conn: sqlite3.Connection) -> list[dict]:
     """
     cursor = conn.execute("SELECT * FROM messages ORDER BY date DESC")
     return [dict(row) for row in cursor.fetchall()]
+
+
+def create_todo(
+    conn: sqlite3.Connection,
+    title: str,
+    source: str,
+    priority: str = 'medium',
+    source_ref: str | None = None,
+    source_doc_id: str | None = None
+) -> int:
+    """Create a new todo item.
+
+    Args:
+        conn: SQLite connection
+        title: Todo title/description
+        source: Source of the todo ('user' or 'ai')
+        priority: Priority level ('high', 'medium', or 'low'), defaults to 'medium'
+        source_ref: Optional reference to source location (e.g., line number)
+        source_doc_id: Optional document ID that generated this todo
+
+    Returns:
+        ID of the newly created todo
+    """
+    cursor = conn.execute(
+        """
+        INSERT INTO todos (title, source, priority, source_ref, source_doc_id)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (title, source, priority, source_ref, source_doc_id)
+    )
+    conn.commit()
+    return cursor.lastrowid
+
+
+def list_todos(
+    conn: sqlite3.Connection,
+    status: str | None = None,
+    source: str | None = None
+) -> list[dict]:
+    """List todos with optional filters, ordered by status, priority, and created_at.
+
+    Order: pending first, then done; within each status: high > medium > low priority;
+    within same priority: newest first (created_at DESC).
+
+    Args:
+        conn: SQLite connection
+        status: Optional status filter ('pending' or 'done')
+        source: Optional source filter ('user' or 'ai')
+
+    Returns:
+        List of todo dicts matching the filters
+    """
+    query = """
+        SELECT * FROM todos
+        WHERE 1=1
+    """
+    params = []
+
+    if status is not None:
+        query += " AND status = ?"
+        params.append(status)
+
+    if source is not None:
+        query += " AND source = ?"
+        params.append(source)
+
+    # Order: pending first, then by priority (high=1, medium=2, low=3), then newest first
+    query += """
+        ORDER BY
+            CASE status WHEN 'pending' THEN 0 ELSE 1 END,
+            CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 END,
+            created_at DESC
+    """
+
+    cursor = conn.execute(query, params)
+    return [dict(row) for row in cursor.fetchall()]
+
+
+def update_todo_status(conn: sqlite3.Connection, todo_id: int, status: str) -> bool:
+    """Update the status of a todo.
+
+    When status is set to 'done', sets completed_at to current timestamp.
+    When status is set to 'pending', clears completed_at.
+
+    Args:
+        conn: SQLite connection
+        todo_id: ID of the todo to update
+        status: New status ('pending' or 'done')
+
+    Returns:
+        True if todo was updated, False if todo_id does not exist
+    """
+    if status == 'done':
+        cursor = conn.execute(
+            """
+            UPDATE todos
+            SET status = ?, completed_at = strftime('%s', 'now')
+            WHERE id = ?
+            """,
+            (status, todo_id)
+        )
+    else:  # status == 'pending'
+        cursor = conn.execute(
+            """
+            UPDATE todos
+            SET status = ?, completed_at = NULL
+            WHERE id = ?
+            """,
+            (status, todo_id)
+        )
+
+    conn.commit()
+    return cursor.rowcount > 0
+
+
+def delete_todo(conn: sqlite3.Connection, todo_id: int) -> bool:
+    """Delete a todo by its ID.
+
+    Args:
+        conn: SQLite connection
+        todo_id: ID of the todo to delete
+
+    Returns:
+        True if todo was deleted, False if todo_id does not exist
+    """
+    cursor = conn.execute("DELETE FROM todos WHERE id = ?", (todo_id,))
+    conn.commit()
+    return cursor.rowcount > 0
+
+
+def get_todo_counts(conn: sqlite3.Connection) -> dict:
+    """Get counts of todos by status.
+
+    Args:
+        conn: SQLite connection
+
+    Returns:
+        Dict with 'pending' and 'done' counts
+    """
+    cursor = conn.execute(
+        """
+        SELECT
+            SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending,
+            SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END) as done
+        FROM todos
+        """
+    )
+    row = cursor.fetchone()
+    # Handle case when table is empty (returns None, None)
+    return {
+        'pending': row[0] if row[0] is not None else 0,
+        'done': row[1] if row[1] is not None else 0
+    }
+
+
+def doc_already_processed(conn: sqlite3.Connection, doc_id: str) -> bool:
+    """Check if a document has already been processed.
+
+    Args:
+        conn: SQLite connection
+        doc_id: Document identifier
+
+    Returns:
+        True if document has been processed, False otherwise
+    """
+    cursor = conn.execute(
+        "SELECT 1 FROM processed_docs WHERE doc_id = ? LIMIT 1",
+        (doc_id,)
+    )
+    return cursor.fetchone() is not None
+
+
+def mark_doc_processed(conn: sqlite3.Connection, doc_id: str) -> None:
+    """Mark a document as processed.
+
+    Args:
+        conn: SQLite connection
+        doc_id: Document identifier
+    """
+    conn.execute(
+        "INSERT OR IGNORE INTO processed_docs (doc_id) VALUES (?)",
+        (doc_id,)
+    )
+    conn.commit()

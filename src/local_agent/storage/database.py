@@ -60,5 +60,24 @@ def init_schema(conn: sqlite3.Connection) -> None:
 
         INSERT OR IGNORE INTO sync_state (id, last_synced_at, last_history_id)
             VALUES (1, NULL, NULL);
+
+        CREATE TABLE IF NOT EXISTS todos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done')),
+            priority TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('high', 'medium', 'low')),
+            source TEXT NOT NULL CHECK (source IN ('user', 'ai')),
+            source_ref TEXT,
+            source_doc_id TEXT,
+            created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
+            completed_at INTEGER
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_todos_status ON todos(status, priority);
+
+        CREATE TABLE IF NOT EXISTS processed_docs (
+            doc_id TEXT PRIMARY KEY,
+            processed_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
+        );
     """)
     conn.commit()
