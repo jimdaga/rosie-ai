@@ -228,3 +228,19 @@ def mock_sync_daemon():
     daemon = MagicMock()
     daemon.is_sync_in_progress.return_value = False
     return daemon
+
+
+@pytest.fixture
+def mock_app_resources(db_conn, mock_vector_store, mock_sync_daemon, monkeypatch):
+    """Mock shared resources that pages import from app module."""
+    import local_agent.app as app_module
+    monkeypatch.setattr(app_module, "conn", db_conn)
+    monkeypatch.setattr(app_module, "vector_store", mock_vector_store)
+    monkeypatch.setattr(app_module, "daemon", mock_sync_daemon)
+    monkeypatch.setattr(app_module, "gmail_service", MagicMock())
+    monkeypatch.setattr(app_module, "docs_service", MagicMock())
+    return {
+        "conn": db_conn,
+        "vector_store": mock_vector_store,
+        "daemon": mock_sync_daemon,
+    }
