@@ -46,9 +46,9 @@
 ### Task Management
 
 - [ ] **TASK-01**: User can view a dedicated tasks page with full task list
-- [ ] **TASK-02**: User can view task detail with title, priority, source, and creation date
-- [ ] **TASK-03**: User can add notes to tasks in the detail view
-- [ ] **TASK-04**: Tasks show source provenance (user-created vs AI-extracted, with source doc/email link)
+- [x] **TASK-02**: User can view task detail with title, priority, source, and creation date
+- [x] **TASK-03**: User can add notes to tasks in the detail view
+- [x] **TASK-04**: Tasks show source provenance (user-created vs AI-extracted, with source doc/email link)
 
 ### Calendar Integration
 
@@ -97,9 +97,9 @@
 | UIDN-03 | Phase 5 | Complete |
 | UIDN-04 | Phase 9 | Pending |
 | TASK-01 | Phase 6 | Pending |
-| TASK-02 | Phase 6 | Pending |
-| TASK-03 | Phase 6 | Pending |
-| TASK-04 | Phase 6 | Pending |
+| TASK-02 | Phase 6 | Complete |
+| TASK-03 | Phase 6 | Complete |
+| TASK-04 | Phase 6 | Complete |
 | CALC-01 | Phase 7 | Pending |
 | CALC-02 | Phase 7 | Pending |
 | CALC-03 | Phase 7 | Pending |
