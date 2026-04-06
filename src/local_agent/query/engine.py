@@ -1,26 +1,95 @@
 """Query engine combining ChromaDB retrieval with Claude reasoning via Vertex AI."""
 import os
+import json
 from typing import Generator
 from anthropic import AnthropicVertex
 import structlog
 
 from local_agent.embeddings.vectorstore import VectorStore
 from local_agent.query.prompts import SYSTEM_PROMPT, NO_INFO_RESPONSE
+from local_agent.storage.models import create_todo, list_todos, update_todo_status, get_todo_counts
 
 logger = structlog.get_logger()
+
+# Tool definitions for Claude
+TOOLS = [
+    {
+        "name": "search_knowledge",
+        "description": "Search the knowledge base (emails and meeting notes) for information. Use this when the user asks about their work, team, projects, or any factual question about past communications.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "The search query to find relevant information in emails and documents"
+                }
+            },
+            "required": ["query"]
+        }
+    },
+    {
+        "name": "add_todo",
+        "description": "Add a new task to the user's todo list. Use this when the user asks to add, create, or remember a task.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "title": {
+                    "type": "string",
+                    "description": "The task description or title"
+                },
+                "priority": {
+                    "type": "string",
+                    "enum": ["high", "medium", "low"],
+                    "description": "Priority level for the task (default: medium)"
+                }
+            },
+            "required": ["title"]
+        }
+    },
+    {
+        "name": "list_todos",
+        "description": "List the user's current todos. Use this when the user asks what tasks they have, what's on their todo list, or wants to see pending items.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "status": {
+                    "type": "string",
+                    "enum": ["pending", "done"],
+                    "description": "Filter by status (optional, defaults to showing all)"
+                }
+            },
+            "required": []
+        }
+    },
+    {
+        "name": "complete_todo",
+        "description": "Mark a todo as completed. Use this when the user asks to complete, finish, or mark a task as done.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "description": "The ID of the todo to complete"
+                }
+            },
+            "required": ["id"]
+        }
+    }
+]
 
 
 class QueryEngine:
     """
-    RAG query engine using ChromaDB for retrieval and Claude via Vertex AI for reasoning.
+    Agentic query engine using ChromaDB for retrieval and Claude via Vertex AI for reasoning.
 
-    Retrieves top 5 chunks from VectorStore and streams Claude responses with citations.
+    Claude decides whether to search knowledge, manage todos, or respond directly using tool use.
     Maintains conversation history for follow-up context.
     """
 
     def __init__(
         self,
         vector_store: VectorStore,
+        conn,
         project_id: str = None,
         region: str = None
     ):
@@ -29,6 +98,7 @@ class QueryEngine:
 
         Args:
             vector_store: VectorStore instance for retrieval
+            conn: SQLite connection for todo operations
             project_id: GCP project ID (defaults to ANTHROPIC_VERTEX_PROJECT_ID env var)
             region: GCP region (defaults to CLOUD_ML_REGION env var)
         """
@@ -37,6 +107,7 @@ class QueryEngine:
 
         self.client = AnthropicVertex(project_id=project_id, region=region)
         self.vector_store = vector_store
+        self.conn = conn
         self.conversation_history: list[tuple[str, str]] = []
         self.model = os.getenv("CLAUDE_MODEL", "claude-3-5-haiku@20241022")
 
@@ -44,7 +115,11 @@ class QueryEngine:
 
     def query(self, user_question: str) -> Generator[str, None, None]:
         """
-        Query the knowledge base and stream Claude's response.
+        Query the assistant and stream Claude's response.
+
+        Uses two-phase approach:
+        - Phase 1: Non-streaming call with tools to let Claude decide what to do
+        - Phase 2: Execute tools if needed, send results back, stream final response
 
         Args:
             user_question: Natural language question from user
@@ -52,28 +127,63 @@ class QueryEngine:
         Yields:
             Streaming text chunks from Claude's response
         """
-        # Retrieve relevant chunks
-        results = self.vector_store.query(user_question, n_results=5)
+        # Build messages from conversation history
+        messages = self._build_messages(user_question)
 
-        # Handle empty retrieval
-        if not results['documents']:
-            logger.info("query_no_results", question=user_question)
-            yield NO_INFO_RESPONSE
+        # Phase 1: Non-streaming call with tools to let Claude decide
+        logger.info("query_phase1_tools", question=user_question)
+        response = self.client.messages.create(
+            model=self.model,
+            max_tokens=4096,
+            messages=messages,
+            system=SYSTEM_PROMPT,
+            tools=TOOLS
+        )
+
+        # Check if Claude wants to use tools
+        tool_use_blocks = [block for block in response.content if block.type == "tool_use"]
+
+        if not tool_use_blocks:
+            # No tool use - Claude responded directly
+            # Yield any text blocks
+            logger.info("query_direct_response", has_tool_use=False)
+            full_response_text = ""
+            for block in response.content:
+                if block.type == "text":
+                    full_response_text += block.text
+                    yield block.text
+
+            # Add to conversation history
+            self._add_to_history(user_question, full_response_text)
             return
 
-        # Format context and build messages
-        context = self._format_context(results)
-        messages = self._build_messages(user_question, context)
+        # Phase 2: Execute tools and get final response
+        logger.info("query_executing_tools", num_tools=len(tool_use_blocks))
 
-        # Stream Claude response
-        logger.info("query_streaming", question=user_question, chunks_retrieved=len(results['documents']))
+        # Execute all tools
+        tool_results = []
+        for tool_block in tool_use_blocks:
+            logger.info("executing_tool", tool_name=tool_block.name, tool_input=tool_block.input)
+            result = self._execute_tool(tool_block.name, tool_block.input)
+            tool_results.append({
+                "type": "tool_result",
+                "tool_use_id": tool_block.id,
+                "content": result
+            })
 
+        # Build messages for Phase 3: include original assistant response + tool results
+        messages.append({"role": "assistant", "content": response.content})
+        messages.append({"role": "user", "content": tool_results})
+
+        # Phase 3: Stream final response with tool results
+        logger.info("query_phase3_streaming")
         full_response_text = ""
         with self.client.messages.stream(
             model=self.model,
             max_tokens=4096,
             messages=messages,
-            system=SYSTEM_PROMPT
+            system=SYSTEM_PROMPT,
+            tools=TOOLS  # Include tools in case Claude wants to use more
         ) as stream:
             for chunk in stream.text_stream:
                 full_response_text += chunk
@@ -81,6 +191,65 @@ class QueryEngine:
 
         # Add to conversation history
         self._add_to_history(user_question, full_response_text)
+
+    def _execute_tool(self, tool_name: str, tool_input: dict) -> str:
+        """
+        Execute a tool and return the result as a string.
+
+        Args:
+            tool_name: Name of the tool to execute
+            tool_input: Input parameters for the tool
+
+        Returns:
+            Tool result as JSON string or formatted text
+        """
+        if tool_name == "search_knowledge":
+            query = tool_input["query"]
+            results = self.vector_store.query(query, n_results=5)
+
+            if not results['documents']:
+                return "No relevant information found in the knowledge base."
+
+            # Format context with citations
+            return self._format_context(results)
+
+        elif tool_name == "add_todo":
+            title = tool_input["title"]
+            priority = tool_input.get("priority", "medium")
+
+            todo_id = create_todo(
+                self.conn,
+                title=title,
+                source="user",
+                priority=priority
+            )
+
+            return json.dumps({
+                "success": True,
+                "id": todo_id,
+                "title": title,
+                "priority": priority
+            })
+
+        elif tool_name == "list_todos":
+            status = tool_input.get("status")
+            todos = list_todos(self.conn, status=status)
+
+            # Convert to JSON-serializable format
+            return json.dumps([dict(todo) for todo in todos])
+
+        elif tool_name == "complete_todo":
+            todo_id = tool_input["id"]
+            success = update_todo_status(self.conn, todo_id, "done")
+
+            if success:
+                return json.dumps({"success": True, "id": todo_id})
+            else:
+                return json.dumps({"success": False, "error": f"Todo {todo_id} not found"})
+
+        else:
+            logger.error("unknown_tool", tool_name=tool_name)
+            return json.dumps({"error": f"Unknown tool: {tool_name}"})
 
     def _format_context(self, results: dict) -> str:
         """
@@ -111,13 +280,12 @@ class QueryEngine:
 
         return "\n".join(context_parts)
 
-    def _build_messages(self, question: str, context: str) -> list[dict]:
+    def _build_messages(self, question: str) -> list[dict]:
         """
         Build messages array with conversation history and current question.
 
         Args:
             question: Current user question
-            context: Formatted context from retrieval
 
         Returns:
             List of message dicts for Claude API
@@ -129,9 +297,8 @@ class QueryEngine:
             messages.append({"role": "user", "content": user_q})
             messages.append({"role": "assistant", "content": assistant_a})
 
-        # Add current question with context
-        current_message = f"Context:\n{context}\n\nQuestion: {question}"
-        messages.append({"role": "user", "content": current_message})
+        # Add current question (no context prepending - context comes from tools)
+        messages.append({"role": "user", "content": question})
 
         return messages
 
