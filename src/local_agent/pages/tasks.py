@@ -8,11 +8,50 @@ from local_agent.storage.models import (
     add_note, list_notes, update_todo, get_todo_by_id, get_source_url
 )
 
+# Compact task list styling: tighter rows, left-aligned priority badges
+_TASK_LIST_CSS = """
+<style>
+/* Tighten spacing between task rows */
+div[data-testid="stVerticalBlock"] > div[data-testid="stVerticalBlockBorderWrapper"] {
+    margin-bottom: 0px;
+}
+div[data-testid="stVerticalBlock"] > div:has(> div > button[kind]) {
+    margin-bottom: -8px;
+}
+/* Detail column visual separator */
+div[data-testid="stColumn"]:last-child {
+    border-left: 2px solid rgba(128, 128, 128, 0.25);
+    padding-left: 1.5rem !important;
+}
+/* Left-align task buttons and remove border for clean row look */
+div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid^="stBaseButton"] {
+    display: flex !important;
+    justify-content: flex-start !important;
+    text-align: left !important;
+    padding-left: 0.75rem !important;
+    border: none !important;
+    background: transparent !important;
+    border-radius: 0.5rem !important;
+}
+div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid^="stBaseButton"] > div {
+    justify-content: flex-start !important;
+}
+div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid^="stBaseButton"]:hover {
+    background: rgba(128, 128, 128, 0.15) !important;
+}
+div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid="stBaseButton-primary"] {
+    background: rgba(128, 128, 128, 0.2) !important;
+}
+</style>
+"""
+
 
 def tasks_page():
     """Render enhanced tasks page with side-panel layout, filter tabs, detail view, and notes."""
     from local_agent.resources import get_services
     conn = get_services()[0]
+
+    st.markdown(_TASK_LIST_CSS, unsafe_allow_html=True)
 
     # Initialize session state
     if "selected_task_id" not in st.session_state:
@@ -24,15 +63,6 @@ def tasks_page():
     # LEFT COLUMN: Task list with filter tabs
     with list_col:
         st.title("Tasks")
-
-        # Quick add form at top
-        with st.form("add_task_form", clear_on_submit=True):
-            new_task = st.text_input("New task", label_visibility="collapsed", placeholder="Add a task...")
-            if st.form_submit_button("Add Task", use_container_width=True) and new_task:
-                db_create_todo(conn, title=new_task, source="user")
-                st.rerun()
-
-        st.divider()
 
         # Filter tabs
         tab_pending, tab_completed, tab_all = st.tabs(["Pending", "Completed", "All"])
@@ -49,6 +79,17 @@ def tasks_page():
             all_todos = db_list_todos(conn)
             _render_task_list(all_todos, conn, "all")
 
+        # Quick add at bottom — enter to submit, no button needed
+        st.divider()
+        new_task = st.text_input(
+            "New task", label_visibility="collapsed",
+            placeholder="Add a task... (press Enter)",
+            key="add_task_input",
+        )
+        if new_task:
+            db_create_todo(conn, title=new_task, source="user")
+            st.rerun()
+
     # RIGHT COLUMN: Detail panel
     with detail_col:
         if st.session_state.selected_task_id is None:
@@ -56,7 +97,6 @@ def tasks_page():
         else:
             task = get_todo_by_id(conn, st.session_state.selected_task_id)
             if task is None:
-                # Task was deleted
                 st.session_state.selected_task_id = None
                 st.info("Task no longer exists. Please select another task.")
             else:
@@ -71,7 +111,7 @@ def _render_task_list(todos: list[dict], conn, filter_name: str):
         elif filter_name == "completed":
             st.info("No completed tasks yet.")
         else:
-            st.info("No tasks yet. Add one above!")
+            st.info("No tasks yet.")
         return
 
     for todo in todos:
@@ -80,13 +120,12 @@ def _render_task_list(todos: list[dict], conn, filter_name: str):
         priority_letter = todo['priority'][0].upper()
         robot_emoji = " :robot_face:" if todo['source'] == 'ai' else ""
 
-        # Task title display
+        # Colored priority badge + task title (matches dashboard style)
         if todo['status'] == 'done':
-            label = f":{color}[{priority_letter}] ~~{todo['title']}~~{robot_emoji}"
+            label = f":{color}[**{priority_letter}**] &nbsp; ~~{todo['title']}~~{robot_emoji}"
         else:
-            label = f":{color}[{priority_letter}] {todo['title']}{robot_emoji}"
+            label = f":{color}[**{priority_letter}**] &nbsp; {todo['title']}{robot_emoji}"
 
-        # Clickable button for task selection
         is_selected = st.session_state.selected_task_id == todo['id']
         button_type = "primary" if is_selected else "secondary"
 
@@ -131,19 +170,19 @@ def _render_detail_panel(conn, task: dict):
             update_todo(conn, task['id'], title=new_title, priority=new_priority)
             st.rerun()
 
-    # Status toggle and delete buttons (outside form)
+    # Action buttons — styled distinctly
     col_action1, col_action2 = st.columns(2)
     with col_action1:
         if task['status'] == 'pending':
-            if st.button("Mark Complete", key="complete_btn", use_container_width=True):
+            if st.button(":material/check_circle: Mark Complete", key="complete_btn", use_container_width=True, type="primary"):
                 update_todo_status(conn, task['id'], "done")
                 st.rerun()
         else:
-            if st.button("Reopen", key="reopen_btn", use_container_width=True):
+            if st.button(":material/undo: Reopen", key="reopen_btn", use_container_width=True, type="primary"):
                 update_todo_status(conn, task['id'], "pending")
                 st.rerun()
     with col_action2:
-        if st.button("Delete Task", key="delete_btn", use_container_width=True, type="secondary"):
+        if st.button(":material/delete: Delete Task", key="delete_btn", use_container_width=True, type="tertiary"):
             delete_todo(conn, task['id'])
             st.session_state.selected_task_id = None
             st.rerun()
