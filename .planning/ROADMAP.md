@@ -89,11 +89,11 @@ Plans:
   2. User can navigate between homepage, tasks page, and settings via multi-page navigation
   3. Tile layout adapts responsively to different window sizes (desktop, tablet, mobile)
   4. Session state persists across page navigation (selected tasks, chat history)
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 05-01: TBD
-- [ ] 05-02: TBD
+- [ ] 05-01-PLAN.md — Multi-page foundation: refactor app.py into entrypoint + page modules (Home, Chat, Tasks, Settings)
+- [ ] 05-02-PLAN.md — Tile-based homepage with Chat/Tasks tiles and quick actions row
 
 ### Phase 6: Enhanced Task Management
 **Goal**: Dedicated tasks page with detail view, notes field, and source provenance
@@ -168,7 +168,7 @@ Phases execute in numeric order: 5 → 6 → 7 → 8 → 9
 | 2. Knowledge Base & RAG | v1.0 | 3/3 | Complete | 2026-04-06 |
 | 3. Query Interfaces | v1.0 | 3/3 | Complete | 2026-04-06 |
 | 4. Production Ready | v1.0 | 2/2 | Complete | 2026-04-06 |
-| 5. Multi-Page Foundation + Tile Homepage | v2.0 | 0/? | Not started | - |
+| 5. Multi-Page Foundation + Tile Homepage | v2.0 | 0/2 | Planning complete | - |
 | 6. Enhanced Task Management | v2.0 | 0/? | Not started | - |
 | 7. Calendar Integration | v2.0 | 0/? | Not started | - |
 | 8. Agentic Behavior | v2.0 | 0/? | Not started | - |
