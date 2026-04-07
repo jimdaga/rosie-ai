@@ -59,9 +59,9 @@
 
 ### Agentic Behavior
 
-- [ ] **AGNT-01**: Agent proactively suggests tasks based on emails and meeting notes (with confidence threshold)
-- [ ] **AGNT-02**: Chat supports calendar tools (query events, meeting prep, daily summary)
-- [ ] **AGNT-03**: Agent links emails, calendar events, and tasks with provenance tracking
+- [x] **AGNT-01**: Agent proactively suggests tasks based on emails and meeting notes (with confidence threshold)
+- [x] **AGNT-02**: Chat supports calendar tools (query events, meeting prep, daily summary)
+- [x] **AGNT-03**: Agent links emails, calendar events, and tasks with provenance tracking
 
 ## Future Requirements
 
@@ -104,9 +104,9 @@
 | CALC-02 | Phase 7 | Pending |
 | CALC-03 | Phase 7 | Complete |
 | CALC-04 | Phase 7 | Complete |
-| AGNT-01 | Phase 8 | Pending |
-| AGNT-02 | Phase 8 | Pending |
-| AGNT-03 | Phase 8 | Pending |
+| AGNT-01 | Phase 8 | Complete |
+| AGNT-02 | Phase 8 | Complete |
+| AGNT-03 | Phase 8 | Complete |
 
 **Coverage:**
 - v2 requirements: 15 total

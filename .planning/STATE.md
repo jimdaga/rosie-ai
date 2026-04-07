@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Agentic UI
 status: unknown
-stopped_at: Phase 8 context gathered
-last_updated: "2026-04-07T17:59:09.668Z"
+stopped_at: Completed 08-01-PLAN.md
+last_updated: "2026-04-07T19:00:33.611Z"
 progress:
   total_phases: 5
   completed_phases: 3
-  total_plans: 10
-  completed_plans: 10
+  total_plans: 13
+  completed_plans: 11
 ---
 
 # Project State
@@ -19,12 +19,12 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-06)
 
 **Core value:** Ask a natural language question about your team's work and get an accurate, current answer drawn from emails and meeting notes.
-**Current focus:** Phase 07 — calendar-integration
+**Current focus:** Phase 08 — agentic-behavior
 
 ## Current Position
 
-Phase: 07 (calendar-integration) — EXECUTING
-Plan: 3 of 4
+Phase: 08 (agentic-behavior) — EXECUTING
+Plan: 2 of 3
 
 ## Performance Metrics
 
@@ -56,6 +56,7 @@ Plan: 3 of 4
 | Phase 06 P03 | 24 | 2 tasks | 1 files |
 | Phase 07 P01 | 2 | 2 tasks | 7 files |
 | Phase 07 P02 | 4 | 2 tasks | 7 files |
+| Phase 08 P01 | 279 | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -81,6 +82,10 @@ Recent decisions affecting v2.0 work:
 - [Phase 06-03]: Applied custom CSS for compact task rows, left-aligned buttons, and visual separator (consistent with dashboard style)
 - [Phase 07-01]: OAuth scope upgrade without breaking existing users - Added check_calendar_scope() for detection
 - [Phase 07-01]: Schema v3 event_id as TEXT column for calendar event linking
+- [Phase 08-01]: MAX_TOOL_TURNS locked at 5 (user requirement from RESEARCH.md)
+- [Phase 08-01]: MAX_TOKENS_PER_QUERY set to 50K (balances cost vs capability)
+- [Phase 08-01]: Turn limit checked BEFORE tool execution (Pitfall #1: prevents wasted tool calls)
+- [Phase 08-01]: Fuzzy deduplication threshold set to 0.85 (captures variants like 'Review PR' vs 'Review the PR')
 
 ### Pending Todos
 
@@ -97,9 +102,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-04-07T17:59:09.664Z
-Stopped at: Phase 8 context gathered
-Resume file: .planning/phases/08-agentic-behavior/08-CONTEXT.md
+Last session: 2026-04-07T19:00:33.608Z
+Stopped at: Completed 08-01-PLAN.md
+Resume file: None
 Next plan: /gsd:execute-plan .planning/phases/06-enhanced-task-management/06-03-PLAN.md
 
 ---
