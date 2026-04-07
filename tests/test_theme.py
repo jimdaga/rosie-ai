@@ -65,3 +65,25 @@ def test_error_states():
     css = get_theme_css()
     assert ".error-banner" in css
     assert ".empty-state" in css
+
+
+def test_no_page_css_constants():
+    """Page files must not define their own CSS constants — all CSS lives in theme.py."""
+    import inspect
+    from pathlib import Path
+
+    pages_dir = Path(__file__).parent.parent / "src" / "local_agent" / "pages"
+    css_patterns = ["_CSS", "_CHAT_CSS", "_TASK_LIST_CSS", "_CALENDAR_CSS"]
+
+    for page_file in pages_dir.glob("*.py"):
+        if page_file.name == "__init__.py":
+            continue
+        content = page_file.read_text()
+        for pattern in css_patterns:
+            # Check for variable assignment (e.g., _CHAT_CSS = """)
+            assert f'{pattern} = """' not in content, (
+                f"{page_file.name} still defines {pattern} — move to theme.py"
+            )
+            assert f"{pattern} = '''" not in content, (
+                f"{page_file.name} still defines {pattern} — move to theme.py"
+            )
