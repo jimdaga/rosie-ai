@@ -8,6 +8,11 @@ from local_agent.storage.models import (
     list_todos as db_list_todos,
     create_todo as db_create_todo,
 )
+from local_agent.calendar.client import (
+    fetch_today_events, fetch_upcoming_events,
+    format_event_time, get_event_duration_minutes
+)
+from local_agent.auth.oauth import check_calendar_scope
 
 SUGGESTED_QUESTIONS = [
     "Team discussions this week",
@@ -76,33 +81,38 @@ def home_page():
 
     st.write("")
 
-    # --- Quick Ask + Recent Tasks cards ---
-    col_ask, col_tasks = st.columns([2, 1], gap="medium")
+    # --- Row 1: Full-width Quick Ask ---
+    with st.container(border=True):
+        _qa_l, _qa_r = st.columns([4, 1])
+        with _qa_l:
+            st.markdown("**Quick Ask**")
+        with _qa_r:
+            if st.button("Full chat →", key="nav_chat", type="tertiary"):
+                st.switch_page(st.session_state["_page_chat"])
 
-    with col_ask:
-        with st.container(border=True):
-            _qa_l, _qa_r = st.columns([4, 1])
-            with _qa_l:
-                st.markdown("**Quick Ask**")
-            with _qa_r:
-                if st.button("Full chat →", key="nav_chat", type="tertiary"):
-                    st.switch_page(st.session_state["_page_chat"])
+        quick_q = st.text_input(
+            "Ask a question",
+            label_visibility="collapsed",
+            placeholder="Ask about your team's work...",
+            key="dashboard_quick_ask",
+        )
+        if quick_q:
+            _navigate_to_chat(quick_q)
 
-            quick_q = st.text_input(
-                "Ask a question",
-                label_visibility="collapsed",
-                placeholder="Ask about your team's work...",
-                key="dashboard_quick_ask",
-            )
-            if quick_q:
-                _navigate_to_chat(quick_q)
+        # Suggested questions as compact chips
+        chip_cols = st.columns(len(SUGGESTED_QUESTIONS))
+        for i, q in enumerate(SUGGESTED_QUESTIONS):
+            with chip_cols[i]:
+                if st.button(f":material/chat: {q}", key=f"suggest_{i}", use_container_width=True):
+                    _navigate_to_chat(q)
 
-            # Suggested questions as compact chips
-            chip_cols = st.columns(len(SUGGESTED_QUESTIONS))
-            for i, q in enumerate(SUGGESTED_QUESTIONS):
-                with chip_cols[i]:
-                    if st.button(f":material/chat: {q}", key=f"suggest_{i}", use_container_width=True):
-                        _navigate_to_chat(q)
+    st.write("")
+
+    # --- Row 2: Calendar (2/3 width) + Tasks (1/3 width) ---
+    col_cal, col_tasks = st.columns([2, 1], gap="medium")
+
+    with col_cal:
+        _render_calendar_tile(conn)
 
     with col_tasks:
         with st.container(border=True):
@@ -128,6 +138,76 @@ def home_page():
                     unsafe_allow_html=True,
                 )
 
+
+
+def _render_calendar_tile(conn):
+    """Render the calendar tile on homepage showing today's events."""
+    calendar_service = st.session_state.get('_calendar_service')
+    calendar_available = st.session_state.get('calendar_available', False)
+
+    with st.container(border=True):
+        _cal_l, _cal_r = st.columns([3, 2])
+        with _cal_l:
+            st.markdown("**Today's Events**")
+        with _cal_r:
+            if st.button("View all →", key="nav_calendar", type="tertiary"):
+                st.switch_page(st.session_state.get("_page_calendar"))
+
+        if not calendar_available:
+            st.info("Calendar features require re-authentication. Click Re-authorize in Settings to enable calendar integration.")
+            return
+
+        # Fetch today's events
+        try:
+            events = fetch_today_events(calendar_service, max_results=5)
+        except Exception as e:
+            st.warning(f"Could not load calendar: {e}")
+            return
+
+        if events:
+            for event in events:
+                summary = event.get('summary', 'No title')
+                time_str = format_event_time(event)
+                duration = get_event_duration_minutes(event)
+                html_link = event.get('htmlLink', '')
+
+                # Event row: time + title + duration
+                _time_col, _title_col, _dur_col = st.columns([1, 3, 1])
+                with _time_col:
+                    st.markdown(f"**{time_str}**")
+                with _title_col:
+                    if html_link:
+                        st.markdown(f"<a href='{html_link}' target='_blank' rel='noopener noreferrer'>{summary}</a>", unsafe_allow_html=True)
+                    else:
+                        st.write(summary)
+                with _dur_col:
+                    if duration > 0:
+                        st.caption(f"{duration}min")
+        else:
+            # Empty state: peek at next upcoming event
+            try:
+                next_events = fetch_upcoming_events(calendar_service, days_ahead=2, max_results=1)
+                if next_events:
+                    next_event = next_events[0]
+                    next_time = format_event_time(next_event)
+                    next_title = next_event.get('summary', 'Event')
+                    st.markdown(
+                        f"<div style='text-align:center; opacity:0.7; padding:1rem 0;'>"
+                        f"All clear!<br/>Next: {next_time} {next_title}</div>",
+                        unsafe_allow_html=True
+                    )
+                else:
+                    st.markdown(
+                        "<div style='text-align:center; opacity:0.5; padding:1rem 0;'>"
+                        "All clear! No upcoming events.</div>",
+                        unsafe_allow_html=True
+                    )
+            except Exception:
+                st.markdown(
+                    "<div style='text-align:center; opacity:0.5; padding:1rem 0;'>"
+                    "All clear!</div>",
+                    unsafe_allow_html=True
+                )
 
 
 def _navigate_to_chat(question: str):
