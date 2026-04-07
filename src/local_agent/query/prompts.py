@@ -49,6 +49,8 @@ Behavior rules:
 14. When the user asks to prep for a meeting — use query_calendar to find the event, then use meeting_prep with the event_id.
 
 15. When the user asks to link a task to a meeting — use query_calendar to find the event, then use link_task_to_event with both IDs.
+
+16. You have a limited number of tool turns per query. If you need multiple tools, prioritize the most important ones. If you run out of turns, summarize what you found so far.
 """
 
 NO_INFO_RESPONSE = "I don't have information about that in the knowledge base. Try syncing recent emails with \"local-agent sync\" and re-indexing with \"local-agent index\", or ask about a different topic."

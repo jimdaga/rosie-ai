@@ -19,6 +19,10 @@ from local_agent.calendar.client import (
 
 logger = structlog.get_logger()
 
+# Safety guardrails for agentic loop
+MAX_TOOL_TURNS = 5      # Max tool calls per query (user locked decision)
+MAX_TOKENS_PER_QUERY = 50000  # Total input+output token budget per query
+
 # Tool definitions for Claude
 TOOLS = [
     {
@@ -252,9 +256,10 @@ class QueryEngine:
         """
         Query the assistant and stream Claude's response.
 
-        Uses two-phase approach:
-        - Phase 1: Non-streaming call with tools to let Claude decide what to do
-        - Phase 2: Execute tools if needed, send results back, stream final response
+        Multi-turn agentic loop with safety guardrails:
+        - Max 5 tool turns per query
+        - 50K token budget cap (input + output)
+        - Graceful stop with partial results when limits hit
 
         Args:
             user_question: Natural language question from user
@@ -262,70 +267,83 @@ class QueryEngine:
         Yields:
             Streaming text chunks from Claude's response
         """
-        # Build messages from conversation history
         messages = self._build_messages(user_question)
 
-        # Phase 1: Non-streaming call with tools to let Claude decide
-        logger.info("query_phase1_tools", question=user_question)
-        response = self.client.messages.create(
-            model=self.model,
-            max_tokens=4096,
-            messages=messages,
-            system=SYSTEM_PROMPT,
-            tools=TOOLS
-        )
+        turn_count = 0
+        total_input_tokens = 0
+        total_output_tokens = 0
 
-        # Check if Claude wants to use tools
-        tool_use_blocks = [block for block in response.content if block.type == "tool_use"]
+        while True:
+            # Phase 1: Non-streaming call with tools
+            logger.info("query_phase1_tools", question=user_question, turn=turn_count)
+            response = self.client.messages.create(
+                model=self.model,
+                max_tokens=4096,
+                messages=messages,
+                system=SYSTEM_PROMPT,
+                tools=TOOLS
+            )
 
-        if not tool_use_blocks:
-            # No tool use - Claude responded directly
-            # Yield any text blocks
-            logger.info("query_direct_response", has_tool_use=False)
-            full_response_text = ""
-            for block in response.content:
-                if block.type == "text":
-                    full_response_text += block.text
-                    yield block.text
+            # Track tokens
+            total_input_tokens += response.usage.input_tokens
+            total_output_tokens += response.usage.output_tokens
+            total_tokens = total_input_tokens + total_output_tokens
 
-            # Add to conversation history
-            self._add_to_history(user_question, full_response_text)
-            return
+            # Check token budget
+            if total_tokens > MAX_TOKENS_PER_QUERY:
+                logger.warning("token_budget_exceeded", total_tokens=total_tokens, limit=MAX_TOKENS_PER_QUERY)
+                # Yield any text from this response first
+                for block in response.content:
+                    if block.type == "text":
+                        yield block.text
+                yield f"\n\n[Reached token limit ({total_tokens}/{MAX_TOKENS_PER_QUERY}). Stopping here.]"
+                self._add_to_history(user_question, "[token limit reached]")
+                return
 
-        # Phase 2: Execute tools and get final response
-        logger.info("query_executing_tools", num_tools=len(tool_use_blocks))
+            # Check for tool use
+            tool_use_blocks = [block for block in response.content if block.type == "tool_use"]
 
-        # Execute all tools
-        tool_results = []
-        for tool_block in tool_use_blocks:
-            logger.info("executing_tool", tool_name=tool_block.name, tool_input=tool_block.input)
-            result = self._execute_tool(tool_block.name, tool_block.input)
-            tool_results.append({
-                "type": "tool_result",
-                "tool_use_id": tool_block.id,
-                "content": result
-            })
+            if not tool_use_blocks:
+                # No tools — yield final response
+                logger.info("query_final_response", turn=turn_count)
+                full_response_text = ""
+                for block in response.content:
+                    if block.type == "text":
+                        full_response_text += block.text
+                        yield block.text
+                self._add_to_history(user_question, full_response_text)
+                return
 
-        # Build messages for Phase 3: include original assistant response + tool results
-        messages.append({"role": "assistant", "content": response.content})
-        messages.append({"role": "user", "content": tool_results})
+            # Increment turn counter BEFORE executing tools
+            turn_count += 1
 
-        # Phase 3: Stream final response with tool results
-        logger.info("query_phase3_streaming")
-        full_response_text = ""
-        with self.client.messages.stream(
-            model=self.model,
-            max_tokens=4096,
-            messages=messages,
-            system=SYSTEM_PROMPT,
-            tools=TOOLS  # Include tools in case Claude wants to use more
-        ) as stream:
-            for chunk in stream.text_stream:
-                full_response_text += chunk
-                yield chunk
+            # Check turn limit BEFORE executing tools
+            if turn_count > MAX_TOOL_TURNS:
+                logger.warning("max_turns_exceeded", turns=turn_count, limit=MAX_TOOL_TURNS)
+                full_response_text = ""
+                for block in response.content:
+                    if block.type == "text":
+                        full_response_text += block.text
+                        yield block.text
+                yield f"\n\n[Reached turn limit ({turn_count}/{MAX_TOOL_TURNS}). Here's what I found so far.]"
+                self._add_to_history(user_question, full_response_text)
+                return
 
-        # Add to conversation history
-        self._add_to_history(user_question, full_response_text)
+            # Execute tools
+            logger.info("query_executing_tools", num_tools=len(tool_use_blocks), turn=turn_count)
+            tool_results = []
+            for tool_block in tool_use_blocks:
+                logger.info("executing_tool", tool_name=tool_block.name, tool_input=tool_block.input)
+                result = self._execute_tool(tool_block.name, tool_block.input)
+                tool_results.append({
+                    "type": "tool_result",
+                    "tool_use_id": tool_block.id,
+                    "content": result
+                })
+
+            # Append to messages and continue loop
+            messages.append({"role": "assistant", "content": response.content})
+            messages.append({"role": "user", "content": tool_results})
 
     def _execute_tool(self, tool_name: str, tool_input: dict) -> str:
         """

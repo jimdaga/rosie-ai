@@ -12,7 +12,7 @@ def mock_db_conn():
 
 
 def test_query_with_tool_use_search(mock_vector_store, mock_db_conn):
-    """QueryEngine.query() uses search_knowledge tool and streams final response."""
+    """QueryEngine.query() uses search_knowledge tool and yields final response."""
     # Mock vector store to return results
     mock_vector_store.query.return_value = {
         'documents': ['chunk 1', 'chunk 2', 'chunk 3'],
@@ -27,23 +27,36 @@ def test_query_with_tool_use_search(mock_vector_store, mock_db_conn):
 
     # Mock AnthropicVertex client
     with patch('local_agent.query.engine.AnthropicVertex') as mock_vertex:
-        # Phase 1: Claude decides to use search_knowledge tool
+        # First call: Claude decides to use search_knowledge tool
         mock_tool_block = MagicMock()
         mock_tool_block.type = "tool_use"
         mock_tool_block.name = "search_knowledge"
         mock_tool_block.input = {"query": "What is Bob working on?"}
         mock_tool_block.id = "tool_123"
 
-        mock_response = MagicMock()
-        mock_response.content = [mock_tool_block]
-        mock_vertex.return_value.messages.create.return_value = mock_response
+        mock_usage_1 = MagicMock()
+        mock_usage_1.input_tokens = 100
+        mock_usage_1.output_tokens = 50
 
-        # Phase 3: Stream final response
-        mock_stream_ctx = MagicMock()
-        mock_stream_ctx.__enter__ = MagicMock(return_value=mock_stream_ctx)
-        mock_stream_ctx.__exit__ = MagicMock(return_value=False)
-        mock_stream_ctx.text_stream = iter(["Hello", " world"])
-        mock_vertex.return_value.messages.stream.return_value = mock_stream_ctx
+        mock_response_1 = MagicMock()
+        mock_response_1.content = [mock_tool_block]
+        mock_response_1.usage = mock_usage_1
+
+        # Second call: Claude provides final text response after tool results
+        mock_text_block = MagicMock()
+        mock_text_block.type = "text"
+        mock_text_block.text = "Hello world"
+
+        mock_usage_2 = MagicMock()
+        mock_usage_2.input_tokens = 200
+        mock_usage_2.output_tokens = 75
+
+        mock_response_2 = MagicMock()
+        mock_response_2.content = [mock_text_block]
+        mock_response_2.usage = mock_usage_2
+
+        # Return both responses in sequence
+        mock_vertex.return_value.messages.create.side_effect = [mock_response_1, mock_response_2]
 
         engine = QueryEngine(mock_vector_store, mock_db_conn, project_id="test-project", region="us-east5")
 
@@ -53,12 +66,11 @@ def test_query_with_tool_use_search(mock_vector_store, mock_db_conn):
         # Verify retrieval called via tool execution
         mock_vector_store.query.assert_called_once_with("What is Bob working on?", n_results=5)
 
-        # Verify streaming output
-        assert chunks == ["Hello", " world"]
+        # Verify final output
+        assert chunks == ["Hello world"]
 
-        # Verify Claude API was called for both phases
-        mock_vertex.return_value.messages.create.assert_called_once()
-        mock_vertex.return_value.messages.stream.assert_called_once()
+        # Verify Claude API was called twice (tool decision + final response)
+        assert mock_vertex.return_value.messages.create.call_count == 2
 
 
 def test_query_direct_response(mock_vector_store, mock_db_conn):
@@ -69,8 +81,13 @@ def test_query_direct_response(mock_vector_store, mock_db_conn):
         mock_text_block.type = "text"
         mock_text_block.text = "I don't have enough information to answer that."
 
+        mock_usage = MagicMock()
+        mock_usage.input_tokens = 100
+        mock_usage.output_tokens = 50
+
         mock_response = MagicMock()
         mock_response.content = [mock_text_block]
+        mock_response.usage = mock_usage
         mock_vertex.return_value.messages.create.return_value = mock_response
 
         engine = QueryEngine(mock_vector_store, mock_db_conn, project_id="test-project", region="us-east5")
@@ -81,9 +98,8 @@ def test_query_direct_response(mock_vector_store, mock_db_conn):
         # Verify direct response
         assert chunks == ["I don't have enough information to answer that."]
 
-        # Verify only create was called (no streaming)
+        # Verify only create was called once (no loop)
         mock_vertex.return_value.messages.create.assert_called_once()
-        mock_vertex.return_value.messages.stream.assert_not_called()
 
 
 def test_conversation_history(mock_vector_store, mock_db_conn):
@@ -94,8 +110,13 @@ def test_conversation_history(mock_vector_store, mock_db_conn):
         mock_text_block.type = "text"
         mock_text_block.text = "answer"
 
+        mock_usage = MagicMock()
+        mock_usage.input_tokens = 100
+        mock_usage.output_tokens = 50
+
         mock_response = MagicMock()
         mock_response.content = [mock_text_block]
+        mock_response.usage = mock_usage
         mock_vertex.return_value.messages.create.return_value = mock_response
 
         engine = QueryEngine(mock_vector_store, mock_db_conn, project_id="test-project", region="us-east5")
