@@ -115,3 +115,24 @@ def init_schema(conn: sqlite3.Connection) -> None:
         """)
         conn.execute("PRAGMA user_version = 3")
         conn.commit()
+
+    # Version 3 -> 4: Add task_suggestions table
+    if current_version < 4:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS task_suggestions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                priority TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('high', 'medium', 'low')),
+                source TEXT NOT NULL CHECK (source IN ('email', 'doc')),
+                source_ref TEXT,
+                source_doc_id TEXT,
+                excerpt TEXT,
+                confidence REAL,
+                status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'dismissed')),
+                created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
+                processed_at INTEGER
+            );
+            CREATE INDEX IF NOT EXISTS idx_suggestions_status ON task_suggestions(status, created_at DESC);
+        """)
+        conn.execute("PRAGMA user_version = 4")
+        conn.commit()

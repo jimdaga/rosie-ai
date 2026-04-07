@@ -1,5 +1,6 @@
 """Message data models and database operations."""
 import sqlite3
+from difflib import SequenceMatcher
 
 
 def insert_message(
@@ -460,3 +461,198 @@ def get_source_url(task: dict) -> str | None:
         return f"https://docs.google.com/document/d/{source_doc_id}/edit"
 
     return None
+
+
+def create_suggestion(
+    conn: sqlite3.Connection,
+    title: str,
+    priority: str,
+    source: str,
+    source_ref: str | None = None,
+    source_doc_id: str | None = None,
+    excerpt: str | None = None,
+    confidence: float | None = None
+) -> int:
+    """Create a new task suggestion.
+
+    Args:
+        conn: SQLite connection
+        title: Suggestion title/description
+        priority: Priority level ('high', 'medium', or 'low')
+        source: Source of the suggestion ('email' or 'doc')
+        source_ref: Optional reference to source location
+        source_doc_id: Optional document ID that generated this suggestion
+        excerpt: Optional excerpt from the source
+        confidence: Optional confidence score (0.0-1.0)
+
+    Returns:
+        ID of the newly created suggestion
+    """
+    cursor = conn.execute(
+        """
+        INSERT INTO task_suggestions (title, priority, source, source_ref, source_doc_id, excerpt, confidence)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (title, priority, source, source_ref, source_doc_id, excerpt, confidence)
+    )
+    conn.commit()
+    return cursor.lastrowid
+
+
+def list_suggestions(
+    conn: sqlite3.Connection,
+    status: str | None = None
+) -> list[dict]:
+    """List task suggestions with optional status filter, ordered by created_at DESC.
+
+    Args:
+        conn: SQLite connection
+        status: Optional status filter ('pending', 'approved', or 'dismissed')
+
+    Returns:
+        List of suggestion dicts matching the filter
+    """
+    query = "SELECT * FROM task_suggestions WHERE 1=1"
+    params = []
+
+    if status is not None:
+        query += " AND status = ?"
+        params.append(status)
+
+    query += " ORDER BY created_at DESC"
+
+    cursor = conn.execute(query, params)
+    return [dict(row) for row in cursor.fetchall()]
+
+
+def get_suggestion_count(
+    conn: sqlite3.Connection,
+    status: str | None = None
+) -> int:
+    """Get count of task suggestions with optional status filter.
+
+    Args:
+        conn: SQLite connection
+        status: Optional status filter ('pending', 'approved', or 'dismissed')
+
+    Returns:
+        Count of suggestions matching the filter
+    """
+    query = "SELECT COUNT(*) FROM task_suggestions WHERE 1=1"
+    params = []
+
+    if status is not None:
+        query += " AND status = ?"
+        params.append(status)
+
+    cursor = conn.execute(query, params)
+    return cursor.fetchone()[0]
+
+
+def approve_suggestion(conn: sqlite3.Connection, suggestion_id: int) -> int:
+    """Approve a suggestion and create a corresponding todo.
+
+    Args:
+        conn: SQLite connection
+        suggestion_id: ID of the suggestion to approve
+
+    Returns:
+        ID of the newly created todo
+
+    Raises:
+        ValueError: If suggestion_id does not exist
+    """
+    # Fetch the suggestion
+    cursor = conn.execute(
+        "SELECT * FROM task_suggestions WHERE id = ?",
+        (suggestion_id,)
+    )
+    row = cursor.fetchone()
+    if row is None:
+        raise ValueError(f"Suggestion {suggestion_id} does not exist")
+
+    suggestion = dict(row)
+
+    # Create todo with source='ai'
+    todo_id = create_todo(
+        conn,
+        title=suggestion['title'],
+        source='ai',
+        priority=suggestion['priority'],
+        source_ref=suggestion['source_ref'],
+        source_doc_id=suggestion['source_doc_id']
+    )
+
+    # Update suggestion status
+    conn.execute(
+        """
+        UPDATE task_suggestions
+        SET status = 'approved', processed_at = strftime('%s', 'now')
+        WHERE id = ?
+        """,
+        (suggestion_id,)
+    )
+    conn.commit()
+
+    return todo_id
+
+
+def dismiss_suggestion(conn: sqlite3.Connection, suggestion_id: int) -> bool:
+    """Dismiss a suggestion.
+
+    Args:
+        conn: SQLite connection
+        suggestion_id: ID of the suggestion to dismiss
+
+    Returns:
+        True if suggestion was dismissed, False if suggestion_id does not exist
+    """
+    cursor = conn.execute(
+        """
+        UPDATE task_suggestions
+        SET status = 'dismissed', processed_at = strftime('%s', 'now')
+        WHERE id = ?
+        """,
+        (suggestion_id,)
+    )
+    conn.commit()
+    return cursor.rowcount > 0
+
+
+def is_duplicate_suggestion(
+    conn: sqlite3.Connection,
+    new_title: str,
+    threshold: float = 0.85
+) -> bool:
+    """Check if a suggestion title is a duplicate of existing todos or suggestions.
+
+    Uses fuzzy matching to detect duplicates even with slightly different wording.
+
+    Args:
+        conn: SQLite connection
+        new_title: Title to check for duplicates
+        threshold: Similarity threshold (0.0-1.0), defaults to 0.85
+
+    Returns:
+        True if a duplicate is found, False otherwise
+    """
+    new_title_lower = new_title.lower()
+
+    # Check against existing todos
+    todos = list_todos(conn)
+    for todo in todos:
+        existing_title_lower = todo['title'].lower()
+        similarity = SequenceMatcher(None, new_title_lower, existing_title_lower).ratio()
+        if similarity >= threshold:
+            return True
+
+    # Check against pending and dismissed suggestions
+    for status in ['pending', 'dismissed']:
+        suggestions = list_suggestions(conn, status=status)
+        for suggestion in suggestions:
+            existing_title_lower = suggestion['title'].lower()
+            similarity = SequenceMatcher(None, new_title_lower, existing_title_lower).ratio()
+            if similarity >= threshold:
+                return True
+
+    return False
