@@ -94,27 +94,21 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# User welcome badge (top-right, fixed position — above Streamlit header)
+# User profile in sidebar (above Settings)
 if user_info.get('given_name'):
     _greeting = user_info['given_name']
     _photo_url = user_info.get('picture', '')
     if _photo_url:
-        _user_badge_html = (
-            f'<div style="position:fixed; top:0.45rem; right:7.5rem; z-index:999999; '
-            f'display:flex; align-items:center; gap:0.5rem; pointer-events:none;">'
-            f'<span style="font-size:0.85rem; opacity:0.7;">Hi, {_greeting}</span>'
-            f'<img src="{_photo_url}" width="28" height="28" '
+        st.sidebar.markdown(
+            f'<div style="display:flex; align-items:center; gap:0.6rem; padding:0.5rem 0;">'
+            f'<img src="{_photo_url}" width="32" height="32" '
             f'style="border-radius:50%; border:2px solid rgba(74,144,217,0.6);">'
-            f'</div>'
+            f'<span style="font-size:0.9rem;">Hi, {_greeting}</span>'
+            f'</div>',
+            unsafe_allow_html=True
         )
     else:
-        _user_badge_html = (
-            f'<div style="position:fixed; top:0.45rem; right:7.5rem; z-index:999999; '
-            f'font-size:0.85rem; opacity:0.7; pointer-events:none;">'
-            f'Hi, {_greeting}'
-            f'</div>'
-        )
-    st.markdown(_user_badge_html, unsafe_allow_html=True)
+        st.sidebar.markdown(f"Hi, {_greeting}")
 
 # CSS: layout fixes
 st.markdown("""
@@ -171,7 +165,9 @@ st.markdown("""
     display: none;
 }
 [data-testid="stSidebarUserContent"] {
-    display: none;
+    margin-top: auto;
+    padding: 0.5rem 1rem;
+    border-top: 1px solid rgba(49, 51, 63, 0.15);
 }
 
 /* --- Tighter card padding --- */
