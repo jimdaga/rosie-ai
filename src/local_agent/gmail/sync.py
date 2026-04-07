@@ -1,13 +1,30 @@
 """Gmail message sync logic - full and incremental sync."""
+import ssl
 import structlog
 import time
 from datetime import datetime, timedelta
 from googleapiclient.errors import HttpError
+from requests.exceptions import ConnectionError as RequestsConnectionError
 
 from local_agent.gmail.client import fetch_message, parse_message_payload
 from local_agent.storage.models import insert_message, message_exists, update_sync_state, get_sync_state
 
 logger = structlog.get_logger()
+
+_TRANSIENT_ERRORS = (ssl.SSLError, RequestsConnectionError, OSError)
+
+
+def _fetch_with_retry(service, message_id, retries=2):
+    """Fetch a message with retry on transient network errors."""
+    for attempt in range(retries + 1):
+        try:
+            return fetch_message(service, message_id)
+        except _TRANSIENT_ERRORS as e:
+            if attempt < retries:
+                logger.warning("transient_error_retry", message_id=message_id, attempt=attempt + 1, error=str(e))
+                time.sleep(1)
+            else:
+                raise
 
 
 class RateLimitError(Exception):
@@ -99,7 +116,7 @@ def full_sync(service, conn, days_back=30) -> int:
     skipped = 0
     for i, message_id in enumerate(new_ids):
         try:
-            message = fetch_message(service, message_id)
+            message = _fetch_with_retry(service, message_id)
         except HttpError as e:
             _check_api_disabled(e)
             _check_rate_limit(e)
@@ -132,7 +149,7 @@ def full_sync(service, conn, days_back=30) -> int:
     # If no new messages, still grab historyId from the list for future incremental syncs
     if not history_id and message_ids:
         try:
-            first_msg = fetch_message(service, message_ids[0])
+            first_msg = _fetch_with_retry(service, message_ids[0])
             history_id = first_msg.get('historyId')
         except HttpError as e:
             _check_api_disabled(e)
@@ -188,7 +205,7 @@ def incremental_sync(service, conn, start_history_id: str) -> int:
     latest_history_id = results.get('historyId', start_history_id)
     for message_id in new_message_ids:
         try:
-            message = fetch_message(service, message_id)
+            message = _fetch_with_retry(service, message_id)
         except HttpError as e:
             _check_api_disabled(e)
             _check_rate_limit(e)

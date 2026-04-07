@@ -40,6 +40,8 @@ def settings_page():
                         st.error("Access denied. Check your Google Cloud project permissions.")
                     elif "401" in msg or "invalid_grant" in msg.lower():
                         st.error("Authentication expired. Re-authorize below to reconnect.")
+                    elif "SSLError" in msg or "ssl" in msg.lower():
+                        st.warning("Sync interrupted by a network error. Please try again.")
                     else:
                         st.error(f"Sync failed: {type(e).__name__}: {e.args[0] if e.args else e}")
 

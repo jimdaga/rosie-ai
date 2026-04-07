@@ -2,30 +2,30 @@
 import streamlit as st
 from datetime import datetime, timedelta
 from local_agent.calendar.client import (
-    fetch_upcoming_events, get_event_start, get_event_end,
+    fetch_week_events, get_event_start, get_event_end,
     format_event_time, get_event_duration_minutes
 )
 
-# CSS for weekly calendar grid
+# CSS for weekly calendar grid — dark mode aware
 _CALENDAR_CSS = """
 <style>
 .calendar-grid {
     display: grid;
-    grid-template-columns: 60px repeat(7, 1fr);
+    grid-template-columns: 60px repeat(5, 1fr);
     gap: 1px;
-    background-color: #e0e0e0;
-    border: 1px solid #ccc;
+    background-color: rgba(128, 128, 128, 0.3);
+    border: 1px solid rgba(128, 128, 128, 0.3);
     border-radius: 4px;
     overflow: hidden;
 }
 .time-slot {
-    background: #f9f9f9;
+    background: var(--background-color, #1a1a2e);
     padding: 8px 4px;
     font-size: 0.8em;
-    color: #666;
+    color: rgba(128, 128, 128, 0.8);
     text-align: right;
     min-height: 60px;
-    border-right: 2px solid #ccc;
+    border-right: 2px solid rgba(128, 128, 128, 0.3);
 }
 .day-header {
     background: #4285f4;
@@ -40,15 +40,15 @@ _CALENDAR_CSS = """
     border-bottom: 3px solid #fbbc04;
 }
 .event-cell {
-    background: white;
+    background: var(--background-color, #1a1a2e);
     padding: 2px;
     min-height: 60px;
     position: relative;
     vertical-align: top;
 }
 .event-block {
-    background: #e3f2fd;
-    border-left: 3px solid #1976d2;
+    background: rgba(66, 133, 244, 0.15);
+    border-left: 3px solid #4285f4;
     padding: 4px 6px;
     margin: 2px;
     font-size: 0.82em;
@@ -58,23 +58,23 @@ _CALENDAR_CSS = """
     white-space: nowrap;
 }
 .event-block a {
-    color: #1565c0;
+    color: #8ab4f8;
     text-decoration: none;
 }
 .event-block a:hover {
     text-decoration: underline;
 }
 .event-block small {
-    color: #666;
+    color: rgba(128, 128, 128, 0.8);
     font-size: 0.85em;
 }
 .corner-cell {
-    background: #f9f9f9;
-    border-right: 2px solid #ccc;
+    background: var(--background-color, #1a1a2e);
+    border-right: 2px solid rgba(128, 128, 128, 0.3);
 }
 @media (max-width: 768px) {
     .calendar-grid {
-        grid-template-columns: 50px repeat(7, 1fr);
+        grid-template-columns: 50px repeat(5, 1fr);
     }
     .event-block { font-size: 0.75em; padding: 2px 4px; }
     .day-header { padding: 8px 4px; font-size: 0.8em; }
@@ -95,49 +95,44 @@ def calendar_page():
         st.info("Calendar features require re-authentication. Go to Settings to re-authorize with calendar permissions.")
         return
 
-    # Determine current week (Monday start)
+    # Determine current week (Monday start, weekdays only)
     today = datetime.now().date()
     week_start = today - timedelta(days=today.weekday())  # Monday
-    days = [(week_start + timedelta(days=i)) for i in range(7)]
 
     # Week navigation
-    nav_col1, nav_col2, nav_col3 = st.columns([1, 3, 1])
+    nav_col1, nav_col2, nav_col3, nav_col4 = st.columns([1, 1, 3, 1], vertical_alignment="center")
     with nav_col1:
-        if st.button(":material/chevron_left: Prev", key="prev_week"):
+        if st.button(":material/chevron_left: Prev", key="prev_week", use_container_width=True):
             st.session_state['_cal_week_offset'] = st.session_state.get('_cal_week_offset', 0) - 1
             st.rerun()
     with nav_col2:
         offset = st.session_state.get('_cal_week_offset', 0)
-        adjusted_start = week_start + timedelta(weeks=offset)
-        adjusted_days = [(adjusted_start + timedelta(days=i)) for i in range(7)]
-        st.markdown(f"**{adjusted_start.strftime('%b %d')} - {adjusted_days[-1].strftime('%b %d, %Y')}**",
-                    help="Week view")
+        if offset != 0:
+            if st.button("Today", key="today_btn", use_container_width=True):
+                st.session_state['_cal_week_offset'] = 0
+                st.rerun()
     with nav_col3:
-        if st.button("Next :material/chevron_right:", key="next_week"):
+        offset = st.session_state.get('_cal_week_offset', 0)
+        adjusted_start = week_start + timedelta(weeks=offset)
+        adjusted_friday = adjusted_start + timedelta(days=4)
+        st.markdown(
+            f"<div style='text-align: center; font-weight: 600;'>"
+            f"{adjusted_start.strftime('%b %d')} - {adjusted_friday.strftime('%b %d, %Y')}</div>",
+            unsafe_allow_html=True
+        )
+    with nav_col4:
+        if st.button("Next :material/chevron_right:", key="next_week", use_container_width=True):
             st.session_state['_cal_week_offset'] = st.session_state.get('_cal_week_offset', 0) + 1
             st.rerun()
 
-    # Use adjusted days for rendering
+    # Compute displayed days (Mon-Fri only)
     offset = st.session_state.get('_cal_week_offset', 0)
-    if offset != 0:
-        adjusted_start = week_start + timedelta(weeks=offset)
-        days = [(adjusted_start + timedelta(days=i)) for i in range(7)]
+    adjusted_start = week_start + timedelta(weeks=offset)
+    days = [(adjusted_start + timedelta(days=i)) for i in range(5)]  # Mon-Fri
 
-    # Fetch events for the displayed week
+    # Fetch events for the displayed week (including past days)
     try:
-        # Fetch events covering the full week
-        from datetime import timezone
-        week_end = days[-1] + timedelta(days=1)
-        all_events = fetch_upcoming_events(calendar_service, days_ahead=7 + abs(offset) * 7, max_results=250)
-        # Filter to just the displayed week
-        events = []
-        for e in all_events:
-            try:
-                start = get_event_start(e).date()
-                if days[0] <= start <= days[-1]:
-                    events.append(e)
-            except (KeyError, ValueError):
-                continue
+        events = fetch_week_events(calendar_service, days[0], days[-1])
     except Exception as e:
         msg = str(e)
         if "accessNotConfigured" in msg or "has not been used in project" in msg:
@@ -150,7 +145,8 @@ def calendar_page():
             st.warning(f"Could not load calendar events. {type(e).__name__}: {e.args[0] if e.args else e}")
         return
 
-    # Build event lookup: day -> hour -> list of events
+    # Separate all-day vs timed events, build grid lookup
+    all_day_events = {day: [] for day in days}
     event_grid = {}
     for day in days:
         event_grid[day] = {}
@@ -159,11 +155,17 @@ def calendar_page():
 
     for event in events:
         try:
+            is_all_day = 'date' in event.get('start', {})
             start = get_event_start(event)
             start_date = start.date()
-            start_hour = start.hour if start.hour >= 8 else 8
-            if start_date in event_grid and start_hour in event_grid[start_date]:
-                event_grid[start_date][start_hour].append(event)
+            if start_date not in event_grid:
+                continue
+            if is_all_day:
+                all_day_events[start_date].append(event)
+            else:
+                start_hour = start.hour if start.hour >= 8 else 8
+                if start_hour in event_grid[start_date]:
+                    event_grid[start_date][start_hour].append(event)
         except (KeyError, ValueError):
             continue
 
@@ -178,6 +180,23 @@ def calendar_page():
         is_today = day == today
         cls = 'day-header today' if is_today else 'day-header'
         grid_html += f'<div class="{cls}">{day.strftime("%a %m/%d")}</div>'
+
+    # All-day row
+    grid_html += '<div class="time-slot">All day</div>'
+    for day in days:
+        day_all_day = all_day_events.get(day, [])
+        events_html = ''
+        for ev in day_all_day:
+            summary = ev.get('summary', 'No title')
+            html_link = ev.get('htmlLink', '')
+            if html_link:
+                events_html += (
+                    f'<div class="event-block">'
+                    f'<a href="{html_link}" target="_blank" rel="noopener noreferrer">{summary}</a></div>'
+                )
+            else:
+                events_html += f'<div class="event-block">{summary}</div>'
+        grid_html += f'<div class="event-cell">{events_html}</div>'
 
     # Time rows (8am - 5pm)
     for hour in range(8, 18):
@@ -218,7 +237,7 @@ def calendar_page():
     if not events:
         st.markdown(
             "<div style='text-align:center; padding:2rem; opacity:0.6;'>"
-            "No events this week<br/>Your calendar is clear for the next 7 days.</div>",
+            "No events this week<br/>Your calendar is clear.</div>",
             unsafe_allow_html=True
         )
 

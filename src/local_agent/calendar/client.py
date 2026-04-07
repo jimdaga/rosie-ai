@@ -47,6 +47,23 @@ def fetch_upcoming_events(service, days_ahead=7, max_results=250):
     return response.get('items', [])
 
 
+def fetch_week_events(service, week_start_date, week_end_date, max_results=250):
+    """Fetch all events within a date range (inclusive), including past days.
+    Used by calendar page to show the full week.
+    """
+    time_min = datetime(week_start_date.year, week_start_date.month, week_start_date.day, tzinfo=timezone.utc)
+    time_max = datetime(week_end_date.year, week_end_date.month, week_end_date.day, tzinfo=timezone.utc) + timedelta(days=1)
+    response = service.events().list(
+        calendarId='primary',
+        timeMin=time_min.isoformat(),
+        timeMax=time_max.isoformat(),
+        singleEvents=True,
+        orderBy='startTime',
+        maxResults=max_results
+    ).execute()
+    return response.get('items', [])
+
+
 def get_event_by_id(service, event_id):
     """Fetch a single event by ID. Returns event dict or None."""
     try:

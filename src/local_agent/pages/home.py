@@ -3,6 +3,8 @@ import streamlit as st
 from datetime import datetime
 import humanize
 
+_PRIORITY_LABELS = {"high": "H · High", "medium": "M · Medium", "low": "L · Low"}
+
 from local_agent.storage.models import (
     get_sync_state, get_todo_counts,
     list_todos as db_list_todos,
@@ -133,7 +135,7 @@ def home_page():
             with btn_center:
                 with st.popover(":material/add: New Task", use_container_width=True):
                     new_task = st.text_input("Task title", label_visibility="collapsed", placeholder="Enter task title...", key="home_new_task_input")
-                    new_priority = st.selectbox("Priority", ["high", "medium", "low"], index=1, key="home_new_task_priority", label_visibility="collapsed")
+                    new_priority = st.selectbox("Priority", ["high", "medium", "low"], index=1, key="home_new_task_priority", label_visibility="collapsed", format_func=lambda p: _PRIORITY_LABELS[p])
                     new_notes = st.text_area("Notes", label_visibility="collapsed", placeholder="Notes (optional)...", key="home_new_task_notes", height=68)
                     if st.button("Add", key="home_add_task_submit", type="primary", use_container_width=True) and new_task:
                         new_id = db_create_todo(conn, title=new_task, source="user", priority=new_priority)
@@ -185,7 +187,7 @@ def _render_calendar_tile(conn):
                     else:
                         st.write(summary)
                 with _dur_col:
-                    if duration > 0:
+                    if duration > 0 and time_str != "All day":
                         st.caption(f"{duration}min")
         else:
             # Empty state: peek at next upcoming event

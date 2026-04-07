@@ -10,6 +10,8 @@ from local_agent.storage.models import (
 )
 from local_agent.calendar.client import fetch_upcoming_events, get_event_by_id, format_event_time
 
+_PRIORITY_LABELS = {"high": "H · High", "medium": "M · Medium", "low": "L · Low"}
+
 # Compact task list styling: tighter rows, left-aligned priority badges
 _TASK_LIST_CSS = """
 <style>
@@ -88,7 +90,7 @@ def tasks_page():
                 "Title", label_visibility="collapsed",
                 placeholder="Task title...",
             )
-            new_priority = st.selectbox("Priority", ["high", "medium", "low"], index=1, label_visibility="collapsed")
+            new_priority = st.selectbox("Priority", ["high", "medium", "low"], index=1, label_visibility="collapsed", format_func=lambda p: _PRIORITY_LABELS[p])
             new_notes = st.text_area("Notes", label_visibility="collapsed", placeholder="Notes (optional)...", height=68)
             submitted = st.form_submit_button("Add", use_container_width=True)
             if submitted and new_task:
@@ -143,45 +145,37 @@ def _render_task_list(todos: list[dict], conn, filter_name: str):
 
 def _render_detail_panel(conn, task: dict):
     """Render detail panel with task info, editable form, and notes."""
-    st.subheader("Task Details")
-
-    # Source provenance
+    # Source + date on one line
+    created_dt = datetime.fromtimestamp(task['created_at'])
     if task['source'] == 'user':
-        created_date = datetime.fromtimestamp(task['created_at'])
-        st.caption(f":material/person: User-created on {humanize.naturaldate(created_date)}")
-    else:  # AI-extracted
+        source_label = f":material/person: Created {humanize.naturaldate(created_dt)}"
+    else:
         source_url = get_source_url(task)
         if source_url:
-            st.markdown(
-                f"<a href='{source_url}' target='_blank' rel='noopener noreferrer'>"
-                f":robot_face: AI-extracted from source</a>",
-                unsafe_allow_html=True
-            )
+            source_label = f"[:robot_face: AI-extracted]({source_url}) · {humanize.naturaldate(created_dt)}"
         else:
-            st.caption(":robot_face: AI-extracted (source unavailable)")
+            source_label = f":robot_face: AI-extracted · {humanize.naturaldate(created_dt)}"
+    st.caption(source_label)
 
-    # Creation timestamp
-    created_dt = datetime.fromtimestamp(task['created_at'])
-    st.caption(f"Created: {created_dt.strftime('%Y-%m-%d %H:%M')}")
-
-    st.divider()
-
-    # Editable form
+    # Editable title + priority on one row
     with st.form("edit_task_form"):
-        new_title = st.text_input("Title", value=task['title'])
-        priority_options = ["high", "medium", "low"]
-        current_idx = priority_options.index(task['priority'])
-        new_priority = st.selectbox("Priority", priority_options, index=current_idx)
+        _title_col, _pri_col = st.columns([3, 1])
+        with _title_col:
+            new_title = st.text_input("Title", value=task['title'], label_visibility="collapsed")
+        with _pri_col:
+            priority_options = ["high", "medium", "low"]
+            current_idx = priority_options.index(task['priority'])
+            new_priority = st.selectbox("Priority", priority_options, index=current_idx, label_visibility="collapsed", format_func=lambda p: _PRIORITY_LABELS[p])
 
-        if st.form_submit_button("Save Changes", use_container_width=True) and new_title:
+        if st.form_submit_button("Save", use_container_width=True) and new_title:
             update_todo(conn, task['id'], title=new_title, priority=new_priority)
             st.rerun()
 
-    # Action buttons — styled distinctly
+    # Action buttons
     col_action1, col_action2 = st.columns(2)
     with col_action1:
         if task['status'] == 'pending':
-            if st.button(":material/check_circle: Mark Complete", key="complete_btn", use_container_width=True, type="primary"):
+            if st.button(":material/check_circle: Complete", key="complete_btn", use_container_width=True, type="primary"):
                 update_todo_status(conn, task['id'], "done")
                 st.rerun()
         else:
@@ -189,120 +183,102 @@ def _render_detail_panel(conn, task: dict):
                 update_todo_status(conn, task['id'], "pending")
                 st.rerun()
     with col_action2:
-        # Delete with confirmation via popover
-        with st.popover(":material/delete: Delete Task", use_container_width=True):
+        with st.popover(":material/delete: Delete", use_container_width=True):
             st.warning(f"Delete **{task['title']}**? This cannot be undone.")
             if st.button("Yes, delete", key="confirm_delete_btn", type="primary", use_container_width=True):
                 delete_todo(conn, task['id'])
                 st.session_state.selected_task_id = None
                 st.rerun()
 
-    # Notes section
-    st.divider()
-    st.subheader("Notes")
-
+    # Notes
     notes = list_notes(conn, task['id'])
-
-    if notes:
-        for note in notes:
-            timestamp = datetime.fromtimestamp(note['created_at'])
-            author_label = "You" if note['author'] == 'user' else "Rosie"
-
-            with st.container(border=True):
-                st.caption(f"{author_label} - {humanize.naturaltime(timestamp)}")
+    with st.expander(f"Notes ({len(notes)})", expanded=bool(notes)):
+        if notes:
+            for note in notes:
+                timestamp = datetime.fromtimestamp(note['created_at'])
+                author_label = "You" if note['author'] == 'user' else "Rosie"
+                st.caption(f"{author_label} · {humanize.naturaltime(timestamp)}")
                 st.write(note['content'])
-    else:
-        st.info("No notes yet. Add one below.")
+        with st.form("add_note_form", clear_on_submit=True):
+            note_content = st.text_area("Add a note", label_visibility="collapsed", placeholder="Type your note...", height=68)
+            submitted = st.form_submit_button("Add Note", type="primary")
+            if submitted and note_content:
+                add_note(conn, task['id'], note_content, author="user")
+                st.rerun()
 
-    # Add note — form with Enter submit, no visible button needed
-    with st.form("add_note_form", clear_on_submit=True):
-        note_content = st.text_area("Add a note", label_visibility="collapsed", placeholder="Type your note...")
-        submitted = st.form_submit_button("Add Note", type="primary")
-        if submitted and note_content:
-            add_note(conn, task['id'], note_content, author="user")
-            st.rerun()
+    # Linked Event
+    with st.expander("Linked Event", expanded=bool(task.get('event_id'))):
+        calendar_service = st.session_state.get('_calendar_service')
+        calendar_available = st.session_state.get('calendar_available', False)
 
-    # --- Linked Event section ---
-    st.divider()
-    st.subheader("Linked Event")
+        if not calendar_available:
+            st.caption("Calendar not connected. Go to Settings to authorize.")
+        elif task.get('event_id'):
+            linked_event = None
+            try:
+                linked_event = get_event_by_id(calendar_service, task['event_id'])
+            except Exception:
+                pass
 
-    calendar_service = st.session_state.get('_calendar_service')
-    calendar_available = st.session_state.get('calendar_available', False)
+            if linked_event:
+                event_summary = linked_event.get('summary', 'Unknown event')
+                event_time = format_event_time(linked_event)
+                event_url = linked_event.get('htmlLink', '')
 
-    if not calendar_available:
-        st.caption("Calendar not connected. Go to Settings to authorize.")
-    elif task.get('event_id'):
-        # Show linked event info
-        linked_event = None
-        try:
-            linked_event = get_event_by_id(calendar_service, task['event_id'])
-        except Exception:
-            pass
+                if event_url:
+                    st.markdown(
+                        f":material/calendar_month: "
+                        f"<a href='{event_url}' target='_blank' rel='noopener noreferrer'>"
+                        f"{event_summary}</a> · {event_time}",
+                        unsafe_allow_html=True
+                    )
+                else:
+                    st.write(f":material/calendar_month: {event_summary} · {event_time}")
 
-        if linked_event:
-            event_summary = linked_event.get('summary', 'Unknown event')
-            event_time = format_event_time(linked_event)
-            event_url = linked_event.get('htmlLink', '')
+                attendees = linked_event.get('attendees', [])
+                if attendees:
+                    attendee_emails = [a.get('email', '') for a in attendees[:5]]
+                    st.caption(f"Attendees: {', '.join(attendee_emails)}")
 
-            if event_url:
-                st.markdown(
-                    f":material/calendar_month: Linked event: "
-                    f"<a href='{event_url}' target='_blank' rel='noopener noreferrer'>"
-                    f"{event_summary}</a> -- {event_time}",
-                    unsafe_allow_html=True
-                )
+                with st.popover("Unlink event", use_container_width=True):
+                    st.warning("Remove event link?")
+                    if st.button("Yes, unlink", key="confirm_unlink_btn", type="primary", use_container_width=True):
+                        clear_event_link(conn, task['id'])
+                        st.rerun()
             else:
-                st.write(f":material/calendar_month: Linked event: {event_summary} -- {event_time}")
-
-            # Show attendees if available
-            attendees = linked_event.get('attendees', [])
-            if attendees:
-                attendee_emails = [a.get('email', '') for a in attendees[:5]]
-                st.caption(f"Attendees: {', '.join(attendee_emails)}")
-
-            # Unlink button with confirmation popover
-            with st.popover("Unlink event", use_container_width=True):
-                st.warning("Unlink event from task? This will remove the meeting context but won't delete the task.")
-                if st.button("Yes, unlink", key="confirm_unlink_btn", type="primary", use_container_width=True):
+                st.caption(f"Linked event (ID: {task['event_id']}) no longer exists.")
+                if st.button("Remove stale link", key="remove_stale_link"):
                     clear_event_link(conn, task['id'])
                     st.rerun()
         else:
-            # Event was deleted or not found
-            st.caption(f"Linked event (ID: {task['event_id']}) no longer exists.")
-            if st.button("Remove stale link", key="remove_stale_link"):
-                clear_event_link(conn, task['id'])
-                st.rerun()
-    else:
-        # No event linked — show linking UI
-        if st.button(":material/link: Link to event", key="show_link_dropdown"):
-            st.session_state['_show_event_link'] = True
+            if st.button(":material/link: Link to event", key="show_link_dropdown"):
+                st.session_state['_show_event_link'] = True
 
-        if st.session_state.get('_show_event_link', False):
-            try:
-                upcoming = fetch_upcoming_events(calendar_service, days_ahead=7, max_results=20)
-                if upcoming:
-                    # Build options: "Time - Title (event_id)"
-                    event_options = {}
-                    for ev in upcoming:
-                        time_str = format_event_time(ev)
-                        summary = ev.get('summary', 'No title')
-                        label = f"{time_str} - {summary}"
-                        event_options[label] = ev.get('id')
+            if st.session_state.get('_show_event_link', False):
+                try:
+                    upcoming = fetch_upcoming_events(calendar_service, days_ahead=7, max_results=20)
+                    if upcoming:
+                        event_options = {}
+                        for ev in upcoming:
+                            time_str = format_event_time(ev)
+                            summary = ev.get('summary', 'No title')
+                            label = f"{time_str} - {summary}"
+                            event_options[label] = ev.get('id')
 
-                    selected_label = st.selectbox(
-                        "Select an event",
-                        options=list(event_options.keys()),
-                        key="event_link_select",
-                        label_visibility="collapsed",
-                        placeholder="Choose an upcoming event..."
-                    )
+                        selected_label = st.selectbox(
+                            "Select an event",
+                            options=list(event_options.keys()),
+                            key="event_link_select",
+                            label_visibility="collapsed",
+                            placeholder="Choose an upcoming event..."
+                        )
 
-                    if selected_label and st.button("Link", key="confirm_link_btn", type="primary"):
-                        selected_event_id = event_options[selected_label]
-                        update_todo(conn, task['id'], event_id=selected_event_id)
-                        st.session_state['_show_event_link'] = False
-                        st.rerun()
-                else:
-                    st.caption("No upcoming events in the next 7 days.")
-            except Exception as e:
-                st.warning(f"Could not load events: {e}")
+                        if selected_label and st.button("Link", key="confirm_link_btn", type="primary"):
+                            selected_event_id = event_options[selected_label]
+                            update_todo(conn, task['id'], event_id=selected_event_id)
+                            st.session_state['_show_event_link'] = False
+                            st.rerun()
+                    else:
+                        st.caption("No upcoming events in the next 7 days.")
+                except Exception as e:
+                    st.warning(f"Could not load events: {e}")
