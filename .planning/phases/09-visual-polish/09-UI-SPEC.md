@@ -5,6 +5,7 @@ status: draft
 shadcn_initialized: false
 preset: not applicable (Streamlit app)
 created: 2026-04-07
+revised: 2026-04-07
 ---
 
 # Phase 9 — UI Design Contract
@@ -21,7 +22,7 @@ created: 2026-04-07
 | Preset | not applicable |
 | Component library | Streamlit native components |
 | Icon library | Material Icons (existing) |
-| Font | Work Sans (400, 500, 600) from Google Fonts |
+| Font | Work Sans (400, 600) from Google Fonts |
 
 **Rationale:** Streamlit app uses Python-rendered components, not React. Custom CSS injected via `st.markdown(css_string, unsafe_allow_html=True)`. Font choice: Work Sans complements cool blue-slate palette, avoids AI cliché Inter, professional feel with good readability at multiple weights.
 
@@ -42,9 +43,9 @@ Declared values (8-point scale, multiples of 4):
 | 3xl | 64px | `--gap-3xl` | Page-level spacing |
 
 **Page-specific:**
-- Page padding: `1.75rem` (28px) — `--page-padding`
+- Page padding: `1.5rem` (24px) — `--page-padding`
 - Card padding: `1rem` (16px) — `--card-padding`
-- Element gap: `0.75rem` (12px) — `--gap-md`
+- Element gap: `0.5rem` (8px) — `--element-gap`
 
 Exceptions: none
 
@@ -55,7 +56,7 @@ Exceptions: none
 | Role | Size | Weight | Line Height | CSS Variable |
 |------|------|--------|-------------|--------------|
 | Body | 16px | 400 | 1.5 | `--text-body` |
-| Label | 14px | 500 | 1.5 | `--text-label` |
+| Label | 14px | 400 | 1.5 | `--text-label` |
 | Heading | 20px | 600 | 1.2 | `--text-heading` |
 | Display | 28px | 600 | 1.2 | `--text-display` |
 
@@ -66,7 +67,7 @@ font-family: 'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-se
 
 **Import:**
 ```css
-@import url('https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;600&display=swap');
 ```
 
 ---
@@ -112,6 +113,34 @@ font-family: 'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-se
 
 ---
 
+## Visual Hierarchy
+
+### Dashboard (Home Page)
+**Primary focal point:** Navigation tiles (grid of 4 interactive cards)
+- Largest touch targets on page (120px height minimum)
+- Positioned above stats section
+- Accent color on hover draws eye first
+
+### Task Page
+**Primary focal point:** Pending tasks section header + task count badge
+- Section heading ("Pending Tasks") at 20px/600 weight
+- Badge with count uses success green background
+- Positioned at top of content area
+
+### Calendar Page
+**Primary focal point:** Current day cell in calendar grid
+- Highlighted with accent border (3px solid)
+- Background slightly lighter than other days
+- Event titles within cell use accent color
+
+### Chat Page
+**Primary focal point:** Input field at bottom
+- Fixed position, always visible
+- Primary blue focus ring on active state
+- Send button uses primary blue background
+
+---
+
 ## Component Styling
 
 ### Cards/Tiles
@@ -141,7 +170,7 @@ color: white;
 border: none;
 border-radius: 6px;
 padding: 0.5rem 1rem;
-font-weight: 500;
+font-weight: 600;
 transition: opacity var(--transition-quick);
 ```
 
@@ -174,6 +203,7 @@ transition: all var(--transition-quick);
 ```css
 border-bottom-color: var(--primary-blue);
 color: var(--text-primary);
+font-weight: 600;
 ```
 
 ### Inputs
@@ -406,6 +436,23 @@ Exports single function: `get_theme_css() -> str`
 | RESEARCH.md | 4 (font choice, card styling approach, button/input styling, skeleton loader implementation) |
 | components.json | no (not applicable — Streamlit app) |
 | User input | 0 (all questions answered by upstream artifacts) |
+
+---
+
+## Revision History
+
+**2026-04-07 (revision 1):**
+- FIXED BLOCKING: Reduced font weights from 3 (400, 500, 600) to 2 (400, 600)
+  - Removed weight 500 (medium)
+  - Updated Label role from weight 500 → 400
+  - Updated Primary button from weight 500 → 600
+  - Updated Active tab to explicitly declare weight 600
+  - Updated font import URL to remove `wght@500`
+- FIXED FLAG: Added "Visual Hierarchy" section declaring primary focal point for each major screen
+- FIXED FLAG: Adjusted spacing values to strict 8-point scale
+  - Page padding: 28px → 24px (1.75rem → 1.5rem)
+  - Element gap: 12px → 8px (0.75rem → 0.5rem)
+  - Updated variable names for clarity (`--gap-md` → `--element-gap`)
 
 ---
 
