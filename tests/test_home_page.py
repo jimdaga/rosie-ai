@@ -17,7 +17,8 @@ def test_stat_cards_row():
     assert "LAST SYNCED" in source, "Must show last synced stat"
     assert "PENDING TASKS" in source, "Must show pending tasks stat"
     assert "COMPLETED" in source, "Must show completed tasks stat"
-    assert "st.columns(4" in source, "Stats must use 4-column layout"
+    assert "st.columns(5" in source, "Stats must use 5-column layout"
+    assert "NEXT MEETING" in source, "Must show next meeting stat"
 
 
 def test_recent_tasks_card():
