@@ -11,9 +11,11 @@ SCOPES = [
     'https://www.googleapis.com/auth/gmail.readonly',
     'https://www.googleapis.com/auth/documents.readonly',
     'https://www.googleapis.com/auth/calendar.readonly',
+    'https://www.googleapis.com/auth/userinfo.profile',
 ]
 
 CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly'
+PROFILE_SCOPE = 'https://www.googleapis.com/auth/userinfo.profile'
 
 
 def get_credentials(
@@ -78,3 +80,21 @@ def get_credentials(
 def check_calendar_scope(credentials) -> bool:
     """Check if credentials include calendar.readonly scope."""
     return CALENDAR_SCOPE in (credentials.scopes or [])
+
+
+def get_user_profile(credentials) -> dict:
+    """Fetch Google user profile (name, photo URL).
+    Returns dict with 'name', 'given_name', 'picture' keys, or empty dict on failure.
+    """
+    try:
+        from googleapiclient.discovery import build
+        service = build('oauth2', 'v2', credentials=credentials)
+        info = service.userinfo().get().execute()
+        return {
+            'name': info.get('name', ''),
+            'given_name': info.get('given_name', ''),
+            'picture': info.get('picture', ''),
+        }
+    except Exception as e:
+        logger.warning("user_profile_fetch_failed", error=str(e))
+        return {}

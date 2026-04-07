@@ -25,12 +25,16 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-from local_agent.resources import init_resources
+from local_agent.resources import init_resources, get_user_info
 
 # Initialize shared resources (cached, only runs once)
 vector_store, conn, gmail_service, docs_service, calendar_service, daemon = init_resources()
 st.session_state['_calendar_service'] = calendar_service
 st.session_state['calendar_available'] = calendar_service is not None
+
+# Fetch and cache user profile
+user_info = get_user_info()
+st.session_state['_user_info'] = user_info
 
 # Import page functions
 from local_agent.pages.home import home_page
@@ -89,6 +93,28 @@ st.markdown(
     f'</div>',
     unsafe_allow_html=True,
 )
+
+# User welcome badge (top-right, fixed position — above Streamlit header)
+if user_info.get('given_name'):
+    _greeting = user_info['given_name']
+    _photo_url = user_info.get('picture', '')
+    if _photo_url:
+        _user_badge_html = (
+            f'<div style="position:fixed; top:0.45rem; right:7.5rem; z-index:999999; '
+            f'display:flex; align-items:center; gap:0.5rem; pointer-events:none;">'
+            f'<span style="font-size:0.85rem; opacity:0.7;">Hi, {_greeting}</span>'
+            f'<img src="{_photo_url}" width="28" height="28" '
+            f'style="border-radius:50%; border:2px solid rgba(74,144,217,0.6);">'
+            f'</div>'
+        )
+    else:
+        _user_badge_html = (
+            f'<div style="position:fixed; top:0.45rem; right:7.5rem; z-index:999999; '
+            f'font-size:0.85rem; opacity:0.7; pointer-events:none;">'
+            f'Hi, {_greeting}'
+            f'</div>'
+        )
+    st.markdown(_user_badge_html, unsafe_allow_html=True)
 
 # CSS: layout fixes
 st.markdown("""

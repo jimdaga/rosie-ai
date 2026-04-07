@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 from local_agent.embeddings.vectorstore import VectorStore
 from local_agent.sync.daemon import SyncDaemon
 from local_agent.storage.database import get_db_connection, init_schema
-from local_agent.auth.oauth import get_credentials, check_calendar_scope
+from local_agent.auth.oauth import get_credentials, check_calendar_scope, get_user_profile
 from local_agent.gmail.client import build_gmail_service
 from local_agent.gmail.sync import sync_messages
 from local_agent.gdocs.client import build_docs_service
@@ -46,6 +46,17 @@ def get_services():
     conn = get_db_connection(db_path)
     init_schema(conn)
     return conn, gmail_service, docs_service, calendar_service
+
+
+@st.cache_resource
+def get_user_info():
+    """Fetch and cache Google user profile (name, photo URL)."""
+    load_dotenv()
+    data_dir = Path(os.getenv('LOCAL_AGENT_DATA_DIR', '~/.local-agent/data')).expanduser()
+    secrets_path = Path(os.getenv('GOOGLE_CLIENT_SECRETS_PATH', 'credentials.json'))
+    token_path = data_dir / 'token.json'
+    creds = get_credentials(secrets_path, token_path)
+    return get_user_profile(creds)
 
 
 @st.cache_resource

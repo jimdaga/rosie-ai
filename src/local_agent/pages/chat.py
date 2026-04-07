@@ -16,8 +16,13 @@ div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from assistant
 </style>
 """
 
-_USER_AVATAR = "👤"
 _ASSISTANT_AVATAR = "🤖"
+
+
+def _get_user_avatar():
+    """Get user avatar — Google profile photo if available, fallback to emoji."""
+    user_info = st.session_state.get('_user_info', {})
+    return user_info.get('picture') or "👤"
 
 
 def chat_page():
@@ -54,9 +59,24 @@ def chat_page():
     if chunk_count == 0:
         st.info('No indexed data found. Run "local-agent index" from your terminal to build the knowledge base.')
     else:
-        # Display chat history
+        # Display chat history (or welcome message if empty)
+        if not st.session_state.messages:
+            with st.chat_message("assistant", avatar=_ASSISTANT_AVATAR):
+                user_info = st.session_state.get('_user_info', {})
+                name = user_info.get('given_name', '')
+                greeting = f"Hi {name}! " if name else "Hi! "
+                st.markdown(
+                    f"{greeting}I'm **Rosie**, your AI work assistant. Here's what I can help with:\n\n"
+                    "- **Summarize** recent emails, docs, and team discussions\n"
+                    "- **Find** information across your inbox and Google Docs\n"
+                    "- **Manage tasks** — add, complete, or review your todo list\n"
+                    "- **Check your calendar** — today's schedule, meeting prep, daily briefing\n"
+                    "- **Surface action items** from emails and meeting notes\n\n"
+                    "Try asking something like *\"What's on my plate today?\"* or *\"Summarize this week's emails.\"*"
+                )
+
         for message in st.session_state.messages:
-            avatar = _USER_AVATAR if message["role"] == "user" else _ASSISTANT_AVATAR
+            avatar = _get_user_avatar() if message["role"] == "user" else _ASSISTANT_AVATAR
             with st.chat_message(message["role"], avatar=avatar):
                 st.markdown(message["content"])
 
@@ -80,7 +100,7 @@ def chat_page():
         # Chat input and response
         if prompt := st.chat_input("Ask about your team's work..."):
             st.session_state.messages.append({"role": "user", "content": prompt})
-            with st.chat_message("user", avatar=_USER_AVATAR):
+            with st.chat_message("user", avatar=_get_user_avatar()):
                 st.markdown(prompt)
 
             with st.chat_message("assistant", avatar=_ASSISTANT_AVATAR):

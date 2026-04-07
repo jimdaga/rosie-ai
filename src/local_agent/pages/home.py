@@ -213,7 +213,19 @@ def _render_calendar_tile(conn):
 
         if events:
             now = datetime.now(timezone.utc)
+            # Deduplicate: all-day events by summary, timed events by ID
+            seen = set()
+            unique_events = []
             for event in events:
+                is_all_day = 'date' in event.get('start', {})
+                if is_all_day:
+                    key = f"allday:{event.get('summary', '')}"
+                else:
+                    key = event.get('id', '')
+                if key not in seen:
+                    seen.add(key)
+                    unique_events.append(event)
+            for event in unique_events:
                 summary = event.get('summary', 'No title')
                 time_str = format_event_time(event)
                 duration = get_event_duration_minutes(event)
