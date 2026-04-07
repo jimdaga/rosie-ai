@@ -129,6 +129,7 @@ def tasks_page():
 
         # Quick add at bottom
         st.divider()
+        st.markdown("**New Task**")
         with st.form("add_task_form", clear_on_submit=True, border=False):
             new_task = st.text_input(
                 "Title", label_visibility="collapsed",
@@ -171,13 +172,13 @@ def _render_task_list(todos: list[dict], conn, filter_name: str):
         priority_colors = {"high": "red", "medium": "orange", "low": "gray"}
         color = priority_colors.get(todo['priority'], 'gray')
         priority_letter = todo['priority'][0].upper()
-        robot_emoji = " :robot_face:" if todo['source'] == 'ai' else ""
+        robot_emoji = ":blue[:material/smart_toy:] " if todo['source'] == 'ai' else ""
 
         # Colored priority badge + task title (matches dashboard style)
         if todo['status'] == 'done':
-            label = f":{color}[**{priority_letter}**] &nbsp; ~~{todo['title']}~~{robot_emoji}"
+            label = f":{color}[**{priority_letter}**] &nbsp; {robot_emoji}~~{todo['title']}~~"
         else:
-            label = f":{color}[**{priority_letter}**] &nbsp; {todo['title']}{robot_emoji}"
+            label = f":{color}[**{priority_letter}**] &nbsp; {robot_emoji}{todo['title']}"
 
         is_selected = st.session_state.selected_task_id == todo['id']
         button_type = "primary" if is_selected else "secondary"
@@ -196,9 +197,9 @@ def _render_detail_panel(conn, task: dict):
     else:
         source_url = get_source_url(task)
         if source_url:
-            source_label = f"[:robot_face: AI-extracted]({source_url}) · {humanize.naturaldate(created_dt)}"
+            source_label = f"[:blue[:material/smart_toy:] AI-extracted]({source_url}) · {humanize.naturaldate(created_dt)}"
         else:
-            source_label = f":robot_face: AI-extracted · {humanize.naturaldate(created_dt)}"
+            source_label = f":blue[:material/smart_toy:] AI-extracted · {humanize.naturaldate(created_dt)}"
     st.caption(source_label)
 
     # Multi-source provenance: check if source_doc_id contains comma-separated values

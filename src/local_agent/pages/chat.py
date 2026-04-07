@@ -5,9 +5,24 @@ import humanize
 from local_agent.query import QueryEngine
 from local_agent.storage.models import get_sync_state, get_todo_counts
 
+# Blue background for assistant avatar, subtle style for user
+_CHAT_CSS = """
+<style>
+/* Assistant avatar — blue background */
+div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from assistant"]) > div:first-child {
+    background-color: #4A90D9 !important;
+    border-radius: 0.5rem;
+}
+</style>
+"""
+
+_USER_AVATAR = "👤"
+_ASSISTANT_AVATAR = "🤖"
+
 
 def chat_page():
     """Render chat page with assistant interface and stale data warning."""
+    st.markdown(_CHAT_CSS, unsafe_allow_html=True)
     st.title("Chat")
 
     # Import shared resources (cached, no circular import)
@@ -41,14 +56,15 @@ def chat_page():
     else:
         # Display chat history
         for message in st.session_state.messages:
-            with st.chat_message(message["role"]):
+            avatar = _USER_AVATAR if message["role"] == "user" else _ASSISTANT_AVATAR
+            with st.chat_message(message["role"], avatar=avatar):
                 st.markdown(message["content"])
 
         # Process pending query from Quick Ask on dashboard
         pending = st.session_state.pop("_pending_query", None)
         if pending:
             # Message already appended by dashboard, just generate response
-            with st.chat_message("assistant"):
+            with st.chat_message("assistant", avatar=_ASSISTANT_AVATAR):
                 try:
                     import structlog
                     logger = structlog.get_logger()
@@ -64,10 +80,10 @@ def chat_page():
         # Chat input and response
         if prompt := st.chat_input("Ask about your team's work..."):
             st.session_state.messages.append({"role": "user", "content": prompt})
-            with st.chat_message("user"):
+            with st.chat_message("user", avatar=_USER_AVATAR):
                 st.markdown(prompt)
 
-            with st.chat_message("assistant"):
+            with st.chat_message("assistant", avatar=_ASSISTANT_AVATAR):
                 try:
                     import structlog
                     logger = structlog.get_logger()

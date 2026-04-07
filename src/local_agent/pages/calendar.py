@@ -243,8 +243,4 @@ def calendar_page():
 
     # External link
     st.markdown("")
-    if st.button(":material/open_in_new: Go to Google Calendar", key="open_gcal", type="tertiary"):
-        st.markdown(
-            "<script>window.open('https://calendar.google.com', '_blank')</script>",
-            unsafe_allow_html=True
-        )
+    st.link_button(":material/open_in_new: Go to Google Calendar", "https://calendar.google.com", type="tertiary")

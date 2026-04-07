@@ -13,7 +13,7 @@ from local_agent.storage.models import (
 )
 from local_agent.calendar.client import (
     fetch_today_events, fetch_upcoming_events,
-    format_event_time, get_event_duration_minutes
+    format_event_time, get_event_duration_minutes, get_event_start
 )
 from local_agent.auth.oauth import check_calendar_scope
 
@@ -29,7 +29,7 @@ def home_page():
     vector_store = get_vector_store()
     conn = get_services()[0]
 
-    # Task buttons left-aligned; header nav buttons right-aligned
+    # Task buttons left-aligned; header nav buttons right-aligned; past event styling
     st.markdown(
         "<style>"
         "[data-testid='stLayoutWrapper'] > [data-testid='stVerticalBlock'] > [data-testid='stElementContainer'] [data-testid='stButton'] button[kind='tertiary'],"
@@ -37,6 +37,8 @@ def home_page():
         " { text-align: left; justify-content: flex-start; }"
         " [data-testid='stColumn']:last-child > [data-testid='stVerticalBlock'] > [data-testid='stElementContainer']"
         " { align-self: flex-end; }"
+        " .past-event { opacity: 0.35; }"
+        " .past-event a { color: rgba(128,128,128,0.8) !important; }"
         "</style>",
         unsafe_allow_html=True,
     )
@@ -56,12 +58,42 @@ def home_page():
     else:
         sync_display = "Never"
 
-    s1, s2, s3, s4 = st.columns(4, gap="medium")
+    # Compute next meeting display
+    calendar_service = st.session_state.get('_calendar_service')
+    calendar_available = st.session_state.get('calendar_available', False)
+    next_meeting_display = "—"
+    if calendar_available and calendar_service:
+        try:
+            from datetime import timezone
+            upcoming = fetch_upcoming_events(calendar_service, days_ahead=1, max_results=1)
+            # Filter to only timed events (not all-day)
+            timed = [e for e in upcoming if 'dateTime' in e.get('start', {})]
+            if timed:
+                event_start = get_event_start(timed[0])
+                now_utc = datetime.now(timezone.utc)
+                delta = event_start - now_utc
+                if delta.total_seconds() > 0:
+                    total_min = int(delta.total_seconds() / 60)
+                    if total_min < 60:
+                        next_meeting_display = f"{total_min}min"
+                    else:
+                        hours = total_min // 60
+                        mins = total_min % 60
+                        next_meeting_display = f"{hours}h {mins}m"
+                else:
+                    next_meeting_display = "Now"
+            else:
+                next_meeting_display = "All done"
+        except Exception:
+            next_meeting_display = "—"
+
+    s1, s2, s3, s4, s5 = st.columns(5, gap="medium")
     for col, label, value in [
         (s1, "INDEXED CHUNKS", str(chunk_count)),
         (s2, "LAST SYNCED", sync_display),
         (s3, "PENDING TASKS", str(todo_counts['pending'])),
         (s4, "COMPLETED", str(todo_counts['done'])),
+        (s5, "NEXT MEETING", next_meeting_display),
     ]:
         with col:
             with st.container(border=True):
@@ -106,16 +138,16 @@ def home_page():
 
     with col_tasks:
         with st.container(border=True):
-            _rt_l, _rt_badge, _rt_r = st.columns([3, 1, 1], vertical_alignment="center")
+            _rt_l, _rt_r = st.columns([3, 2], vertical_alignment="center")
             with _rt_l:
-                st.markdown("**Recent Tasks**")
-            with _rt_badge:
                 try:
                     pending_count = get_suggestion_count(conn, status='pending')
                 except Exception:
                     pending_count = 0
                 if pending_count > 0:
-                    st.markdown(f"<span style='background:#4A90D9;color:white;padding:2px 8px;border-radius:12px;font-size:12px;'>{pending_count} new</span>", unsafe_allow_html=True)
+                    st.markdown(f"<strong>Recent Tasks</strong> &nbsp;<span style='background:#4A90D9;color:white;padding:2px 8px;border-radius:12px;font-size:12px;'>{pending_count} new</span>", unsafe_allow_html=True)
+                else:
+                    st.markdown("**Recent Tasks**")
             with _rt_r:
                 if st.button("View all →", key="nav_tasks", type="tertiary"):
                     st.session_state.selected_task_id = None
@@ -126,8 +158,8 @@ def home_page():
                 for todo in pending_todos:
                     priority_colors = {"high": "red", "medium": "orange", "low": "gray"}
                     color = priority_colors.get(todo['priority'], 'gray')
-                    source_icon = " :robot_face:" if todo['source'] == 'ai' else ""
-                    label = f":{color}[**{todo['priority'][0].upper()}**] &nbsp; {todo['title']}{source_icon}"
+                    source_icon = ":blue[:material/smart_toy:] " if todo['source'] == 'ai' else ""
+                    label = f":{color}[**{todo['priority'][0].upper()}**] &nbsp; {source_icon}{todo['title']}"
                     if st.button(label, key=f"task_{todo['id']}", use_container_width=True, type="tertiary"):
                         st.session_state.selected_task_id = todo['id']
                         st.switch_page(st.session_state["_page_tasks"])
@@ -156,6 +188,7 @@ def home_page():
 
 def _render_calendar_tile(conn):
     """Render the calendar tile on homepage showing today's events."""
+    from datetime import timezone
     calendar_service = st.session_state.get('_calendar_service')
     calendar_available = st.session_state.get('calendar_available', False)
 
@@ -171,57 +204,47 @@ def _render_calendar_tile(conn):
             st.info("Calendar features require re-authentication. Click Re-authorize in Settings to enable calendar integration.")
             return
 
-        # Fetch today's events
+        # Fetch ALL of today's events (including past)
         try:
-            events = fetch_today_events(calendar_service, max_results=5)
+            events = fetch_today_events(calendar_service, max_results=15, include_past=True)
         except Exception as e:
             _show_calendar_error(e)
             return
 
         if events:
+            now = datetime.now(timezone.utc)
             for event in events:
                 summary = event.get('summary', 'No title')
                 time_str = format_event_time(event)
                 duration = get_event_duration_minutes(event)
                 html_link = event.get('htmlLink', '')
 
-                # Event row: time + title + duration
-                _time_col, _title_col, _dur_col = st.columns([1, 3, 1])
-                with _time_col:
-                    st.markdown(f"**{time_str}**")
-                with _title_col:
-                    if html_link:
-                        st.markdown(f"<a href='{html_link}' target='_blank' rel='noopener noreferrer'>{summary}</a>", unsafe_allow_html=True)
-                    else:
-                        st.write(summary)
-                with _dur_col:
-                    if duration > 0 and time_str != "All day":
-                        st.caption(f"{duration}min")
-        else:
-            # Empty state: peek at next upcoming event
-            try:
-                next_events = fetch_upcoming_events(calendar_service, days_ahead=2, max_results=1)
-                if next_events:
-                    next_event = next_events[0]
-                    next_time = format_event_time(next_event)
-                    next_title = next_event.get('summary', 'Event')
-                    st.markdown(
-                        f"<div style='text-align:center; opacity:0.7; padding:1rem 0;'>"
-                        f"All clear!<br/>Next: {next_time} {next_title}</div>",
-                        unsafe_allow_html=True
-                    )
-                else:
-                    st.markdown(
-                        "<div style='text-align:center; opacity:0.5; padding:1rem 0;'>"
-                        "All clear! No upcoming events.</div>",
-                        unsafe_allow_html=True
-                    )
-            except Exception:
+                # Check if event is in the past
+                try:
+                    event_start = get_event_start(event)
+                    is_past = event_start < now and time_str != "All day"
+                except Exception:
+                    is_past = False
+
+                css_class = "past-event" if is_past else ""
+                time_weight = "" if is_past else "font-weight:600;"
+                dur_str = f"<span style='font-size:0.85em;color:rgba(128,128,128,0.8);'>{duration}min</span>" if duration > 0 and time_str != "All day" else ""
+                title_html = f"<a href='{html_link}' target='_blank' rel='noopener noreferrer'>{summary}</a>" if html_link else summary
+
                 st.markdown(
-                    "<div style='text-align:center; opacity:0.5; padding:1rem 0;'>"
-                    "All clear!</div>",
+                    f"<div class='{css_class}' style='display:flex;align-items:center;gap:1rem;padding:0.25rem 0;'>"
+                    f"<span style='min-width:5rem;{time_weight}'>{time_str}</span>"
+                    f"<span style='flex:1;'>{title_html}</span>"
+                    f"<span style='min-width:3rem;text-align:right;'>{dur_str}</span>"
+                    f"</div>",
                     unsafe_allow_html=True
                 )
+        else:
+            st.markdown(
+                "<div style='text-align:center; opacity:0.5; padding:1rem 0;'>"
+                "No Events Today</div>",
+                unsafe_allow_html=True
+            )
 
 
 def _show_calendar_error(e: Exception):
