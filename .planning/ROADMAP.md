@@ -157,10 +157,11 @@ Plans:
   2. Visual design avoids AI design cliches (purple gradients, Inter font, nested cards)
   3. Navigation and tiles have icons and clear visual hierarchy
   4. Loading states and errors have polished UI (spinners, progress bars, clear messages)
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 09-01: TBD
+- [ ] 09-01-PLAN.md — Create theme.py module (CSS variables, typography, components, skeleton loaders), update app.py (inject theme, replace PIL logo, polish mascot), update config.toml
+- [ ] 09-02-PLAN.md — Remove CSS from page files (chat, tasks, calendar, home), apply theme classes, visual verification checkpoint
 
 ## Progress
 
@@ -177,7 +178,7 @@ Phases execute in numeric order: 5 → 6 → 7 → 8 → 9
 | 6. Enhanced Task Management | v2.0 | 3/4 | In Progress | - |
 | 7. Calendar Integration | v2.0 | 0/4 | Planned | - |
 | 8. Agentic Behavior | v2.0 | 0/3 | Planned | - |
-| 9. Visual Polish | v2.0 | 0/? | Not started | - |
+| 9. Visual Polish | v2.0 | 0/2 | Not started | - |
 
 ---
 
