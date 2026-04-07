@@ -27,13 +27,14 @@ class BackoffState:
 
 
 class SyncDaemon:
-    def __init__(self, sync_fn, sync_interval=300):
+    def __init__(self, sync_fn, sync_interval=300, post_sync_hooks=None):
         self._sync_fn = sync_fn
         self._sync_interval = sync_interval
         self._stop_event = threading.Event()
         self._thread = None
         self._lock = threading.Lock()
         self._backoff = BackoffState(initial=30, max_delay=300)
+        self._post_sync_hooks = post_sync_hooks or []
 
     def start(self):
         if self._thread is not None and self._thread.is_alive():
@@ -65,6 +66,12 @@ class SyncDaemon:
                 if self._lock.acquire(blocking=False):
                     try:
                         self._sync_fn()
+                        # Run post-sync hooks (e.g., suggestion extraction)
+                        for hook in self._post_sync_hooks:
+                            try:
+                                hook()
+                            except Exception as e:
+                                logger.warning("post_sync_hook_failed", hook=hook.__name__, error=str(e))
                         self._backoff.record_success()
                     finally:
                         self._lock.release()

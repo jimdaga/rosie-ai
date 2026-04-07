@@ -61,7 +61,37 @@ def get_sync_daemon(_vector_store, _conn, _gmail_service, _docs_service, _calend
             from local_agent.calendar.sync import sync_calendar_events
             sync_calendar_events(_calendar_service, _vector_store, _conn)
 
-    daemon = SyncDaemon(sync_fn=do_sync, sync_interval=600)
+    def extract_suggestions_hook():
+        """Post-sync hook to extract task suggestions from recently synced emails."""
+        from anthropic import AnthropicVertex
+        from local_agent.indexing.email_suggestions import extract_email_suggestions
+        from local_agent.storage.models import get_all_messages, doc_already_processed, mark_doc_processed
+
+        # Create AnthropicVertex client
+        ai_client = AnthropicVertex(
+            project_id=os.getenv("ANTHROPIC_VERTEX_PROJECT_ID", "itpc-gcp-hcm-pe-eng-claude"),
+            region=os.getenv("CLOUD_ML_REGION", "us-east5"),
+        )
+
+        # Get all messages and extract suggestions from unprocessed ones
+        messages = get_all_messages(_conn)
+        for msg in messages:
+            msg_id = msg['message_id']
+            # Use email: prefix to distinguish from doc processing
+            doc_id_key = f"email:{msg_id}"
+
+            if doc_already_processed(_conn, doc_id_key):
+                continue
+
+            body = msg.get('body_text', '')
+            if not body or len(body) < 50:  # Skip very short emails
+                mark_doc_processed(_conn, doc_id_key)
+                continue
+
+            extract_email_suggestions(body, msg.get('subject', ''), msg_id, _conn, ai_client)
+            mark_doc_processed(_conn, doc_id_key)
+
+    daemon = SyncDaemon(sync_fn=do_sync, sync_interval=600, post_sync_hooks=[extract_suggestions_hook])
     daemon.start()
     return daemon
 

@@ -189,7 +189,7 @@ def test_run_indexing_calls_both():
         result = run_indexing(mock_conn, mock_gmail_service, mock_docs_service, mock_vector_store)
 
         mock_index_emails.assert_called_once_with(mock_conn, mock_vector_store)
-        mock_index_docs.assert_called_once_with(mock_gmail_service, mock_docs_service, mock_vector_store)
+        mock_index_docs.assert_called_once_with(mock_gmail_service, mock_docs_service, mock_vector_store, conn=mock_conn)
 
         assert result == {
             'email_chunks': 50,

@@ -528,9 +528,9 @@ def test_get_source_url_missing_doc_id():
 
 def test_schema_v3_adds_event_id_column(db_conn):
     """Test that schema migration v3 adds event_id column to todos table."""
-    # Check that user_version is 3
+    # Check that user_version is at least 3 (may be higher due to later migrations)
     user_version = db_conn.execute("PRAGMA user_version").fetchone()[0]
-    assert user_version == 3
+    assert user_version >= 3
 
     # Verify event_id column exists
     cursor = db_conn.execute("PRAGMA table_info(todos)")
