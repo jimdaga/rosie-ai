@@ -107,3 +107,11 @@ def init_schema(conn: sqlite3.Connection) -> None:
         """)
         conn.execute("PRAGMA user_version = 2")
         conn.commit()
+
+    # Version 2 -> 3: Add event_id column to todos for calendar linking
+    if current_version < 3:
+        conn.executescript("""
+            ALTER TABLE todos ADD COLUMN event_id TEXT;
+        """)
+        conn.execute("PRAGMA user_version = 3")
+        conn.commit()

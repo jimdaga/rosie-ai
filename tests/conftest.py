@@ -244,3 +244,32 @@ def mock_app_resources(db_conn, mock_vector_store, mock_sync_daemon, monkeypatch
         "vector_store": mock_vector_store,
         "daemon": mock_sync_daemon,
     }
+
+
+@pytest.fixture
+def sample_calendar_event():
+    """Sample Calendar API event with timed start/end."""
+    return {
+        'id': 'abc123',
+        'summary': 'Design Review',
+        'start': {'dateTime': '2026-04-07T14:00:00-04:00'},
+        'end': {'dateTime': '2026-04-07T15:00:00-04:00'},
+        'attendees': [
+            {'email': 'alice@example.com', 'responseStatus': 'accepted'},
+            {'email': 'bob@example.com', 'responseStatus': 'tentative'},
+        ],
+        'htmlLink': 'https://calendar.google.com/calendar/event?eid=abc123',
+        'description': 'Review the new dashboard design',
+    }
+
+
+@pytest.fixture
+def sample_allday_event():
+    """Sample Calendar API all-day event."""
+    return {
+        'id': 'def456',
+        'summary': 'Company Holiday',
+        'start': {'date': '2026-04-10'},
+        'end': {'date': '2026-04-11'},
+        'htmlLink': 'https://calendar.google.com/calendar/event?eid=def456',
+    }

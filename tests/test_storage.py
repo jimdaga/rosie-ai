@@ -519,3 +519,80 @@ def test_get_source_url_missing_doc_id():
     }
     url = get_source_url(task)
     assert url is None
+
+
+# ============================================================================
+# Phase 7 Plan 01 - Calendar event_id tests
+# ============================================================================
+
+
+def test_schema_v3_adds_event_id_column(db_conn):
+    """Test that schema migration v3 adds event_id column to todos table."""
+    # Check that user_version is 3
+    user_version = db_conn.execute("PRAGMA user_version").fetchone()[0]
+    assert user_version == 3
+
+    # Verify event_id column exists
+    cursor = db_conn.execute("PRAGMA table_info(todos)")
+    columns = {row[1] for row in cursor.fetchall()}
+    assert 'event_id' in columns
+
+
+def test_create_todo_with_event_id(db_conn):
+    """Test that create_todo with event_id stores and retrieves correctly."""
+    from local_agent.storage.models import create_todo, get_todo_by_id
+
+    todo_id = create_todo(
+        db_conn,
+        title="Prepare presentation",
+        source="user",
+        event_id="cal_event_123"
+    )
+
+    todo = get_todo_by_id(db_conn, todo_id)
+    assert todo is not None
+    assert todo['event_id'] == 'cal_event_123'
+
+
+def test_update_todo_with_event_id(db_conn):
+    """Test that update_todo can update event_id field."""
+    from local_agent.storage.models import create_todo, update_todo, get_todo_by_id
+
+    todo_id = create_todo(db_conn, title="Test task", source="user")
+
+    # Update with event_id
+    result = update_todo(db_conn, todo_id, event_id="new_event_456")
+    assert result is True
+
+    # Verify
+    todo = get_todo_by_id(db_conn, todo_id)
+    assert todo['event_id'] == 'new_event_456'
+
+
+def test_clear_event_link(db_conn):
+    """Test that clear_event_link sets event_id to NULL."""
+    from local_agent.storage.models import create_todo, clear_event_link, get_todo_by_id
+
+    # Create todo with event_id
+    todo_id = create_todo(
+        db_conn,
+        title="Meeting prep",
+        source="user",
+        event_id="event_789"
+    )
+
+    # Clear the link
+    result = clear_event_link(db_conn, todo_id)
+    assert result is True
+
+    # Verify event_id is NULL
+    todo = get_todo_by_id(db_conn, todo_id)
+    assert todo['event_id'] is None
+
+
+def test_clear_event_link_not_found(db_conn):
+    """Test that clear_event_link returns False for non-existent todo."""
+    from local_agent.storage.models import clear_event_link
+
+    result = clear_event_link(db_conn, 9999)
+    assert result is False

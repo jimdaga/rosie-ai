@@ -133,7 +133,8 @@ def create_todo(
     source: str,
     priority: str = 'medium',
     source_ref: str | None = None,
-    source_doc_id: str | None = None
+    source_doc_id: str | None = None,
+    event_id: str | None = None
 ) -> int:
     """Create a new todo item.
 
@@ -144,16 +145,17 @@ def create_todo(
         priority: Priority level ('high', 'medium', or 'low'), defaults to 'medium'
         source_ref: Optional reference to source location (e.g., line number)
         source_doc_id: Optional document ID that generated this todo
+        event_id: Optional calendar event ID to link this todo to
 
     Returns:
         ID of the newly created todo
     """
     cursor = conn.execute(
         """
-        INSERT INTO todos (title, source, priority, source_ref, source_doc_id)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO todos (title, source, priority, source_ref, source_doc_id, event_id)
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
-        (title, source, priority, source_ref, source_doc_id)
+        (title, source, priority, source_ref, source_doc_id, event_id)
     )
     conn.commit()
     return cursor.lastrowid
@@ -352,15 +354,17 @@ def update_todo(
     conn: sqlite3.Connection,
     todo_id: int,
     title: str | None = None,
-    priority: str | None = None
+    priority: str | None = None,
+    event_id: str | None = None
 ) -> bool:
-    """Update a todo's title and/or priority.
+    """Update a todo's title and/or priority and/or event_id.
 
     Args:
         conn: SQLite connection
         todo_id: ID of the todo to update
         title: New title (optional)
         priority: New priority (optional)
+        event_id: New calendar event ID (optional)
 
     Returns:
         True if todo was updated, False if todo_id does not exist
@@ -376,6 +380,10 @@ def update_todo(
     if priority is not None:
         updates.append("priority = ?")
         params.append(priority)
+
+    if event_id is not None:
+        updates.append("event_id = ?")
+        params.append(event_id)
 
     # If no updates specified, return False
     if not updates:
@@ -406,6 +414,21 @@ def get_todo_by_id(conn: sqlite3.Connection, todo_id: int) -> dict | None:
     if row is None:
         return None
     return dict(row)
+
+
+def clear_event_link(conn: sqlite3.Connection, todo_id: int) -> bool:
+    """Remove calendar event link from a todo.
+
+    Args:
+        conn: SQLite connection
+        todo_id: ID of the todo to clear event link from
+
+    Returns:
+        True if todo was updated, False if todo_id does not exist
+    """
+    cursor = conn.execute("UPDATE todos SET event_id = NULL WHERE id = ?", (todo_id,))
+    conn.commit()
+    return cursor.rowcount > 0
 
 
 def get_source_url(task: dict) -> str | None:
