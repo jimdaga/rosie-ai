@@ -141,11 +141,12 @@ Plans:
   3. Agent supports calendar tools in chat (query events, meeting prep, daily summary)
   4. Agent links emails, calendar events, and tasks with clear provenance trails
   5. Hard limits prevent runaway loops (max turns, token caps, timeouts)
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 08-01: TBD
-- [ ] 08-02: TBD
+- [ ] 08-01-PLAN.md — Schema migration v3->v4 (suggestions table), suggestion CRUD with dedup, agentic loop guardrails (max turns, token budget)
+- [ ] 08-02-PLAN.md — Email suggestion extraction with Claude Haiku, sync daemon integration, per-item timeout
+- [ ] 08-03-PLAN.md — Suggestion UI on tasks page (approve/dismiss), homepage badge count, multi-source provenance
 
 ### Phase 9: Visual Polish
 **Goal**: Distinctive visual design that differentiates from generic Streamlit apps
@@ -175,7 +176,7 @@ Phases execute in numeric order: 5 → 6 → 7 → 8 → 9
 | 5. Multi-Page Foundation + Tile Homepage | v2.0 | 1/2 | In Progress | - |
 | 6. Enhanced Task Management | v2.0 | 3/4 | In Progress | - |
 | 7. Calendar Integration | v2.0 | 0/4 | Planned | - |
-| 8. Agentic Behavior | v2.0 | 0/? | Not started | - |
+| 8. Agentic Behavior | v2.0 | 0/3 | Planned | - |
 | 9. Visual Polish | v2.0 | 0/? | Not started | - |
 
 ---
@@ -227,4 +228,4 @@ Phases execute in numeric order: 5 → 6 → 7 → 8 → 9
 - Phases 5, 6, 9 use standard patterns with comprehensive documentation
 
 ---
-*Last updated: 2026-04-06*
+*Last updated: 2026-04-07*
