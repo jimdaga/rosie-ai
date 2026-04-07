@@ -96,19 +96,27 @@ st.markdown(
 
 # User profile in sidebar (above Settings)
 if user_info.get('given_name'):
-    _greeting = user_info['given_name']
+    from datetime import datetime as _dt
+    _hour = _dt.now().hour
+    if _hour < 12:
+        _time_greeting = "Good morning"
+    elif _hour < 17:
+        _time_greeting = "Good afternoon"
+    else:
+        _time_greeting = "Good evening"
+    _name = user_info['given_name']
     _photo_url = user_info.get('picture', '')
     if _photo_url:
         st.sidebar.markdown(
             f'<div style="display:flex; align-items:center; gap:0.6rem; padding:0.5rem 0;">'
             f'<img src="{_photo_url}" width="32" height="32" '
             f'style="border-radius:50%; border:2px solid rgba(74,144,217,0.6);">'
-            f'<span style="font-size:0.9rem;">Hi, {_greeting}</span>'
+            f'<span style="font-size:0.9rem;">{_time_greeting}, {_name}!</span>'
             f'</div>',
             unsafe_allow_html=True
         )
     else:
-        st.sidebar.markdown(f"Hi, {_greeting}")
+        st.sidebar.markdown(f"{_time_greeting}, {_name}!")
 
 # CSS: layout fixes
 st.markdown("""
@@ -143,6 +151,7 @@ st.markdown("""
     display: flex;
     flex-direction: column;
     height: 100vh;
+    overflow: hidden;
 }
 [data-testid="stSidebarNav"] {
     flex: 1;
@@ -165,7 +174,7 @@ st.markdown("""
     display: none;
 }
 [data-testid="stSidebarUserContent"] {
-    margin-top: auto;
+    flex-shrink: 0;
     padding: 0.5rem 1rem;
     border-top: 1px solid rgba(49, 51, 63, 0.15);
 }
