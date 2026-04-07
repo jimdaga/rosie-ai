@@ -110,7 +110,10 @@ def home_page():
             with _rt_l:
                 st.markdown("**Recent Tasks**")
             with _rt_badge:
-                pending_count = get_suggestion_count(conn, status='pending')
+                try:
+                    pending_count = get_suggestion_count(conn, status='pending')
+                except Exception:
+                    pending_count = 0
                 if pending_count > 0:
                     st.markdown(f"<span style='background:#4A90D9;color:white;padding:2px 8px;border-radius:12px;font-size:12px;'>{pending_count} new</span>", unsafe_allow_html=True)
             with _rt_r:

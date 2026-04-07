@@ -15,7 +15,10 @@ _PRIORITY_LABELS = {"high": "H · High", "medium": "M · Medium", "low": "L · L
 
 def _render_suggestions_section(conn):
     """Render pending suggestions with approve/dismiss buttons above task list."""
-    pending = list_suggestions(conn, status='pending')
+    try:
+        pending = list_suggestions(conn, status='pending')
+    except Exception:
+        return  # Table may not exist yet (pre-migration)
 
     if not pending:
         return  # Section completely hidden when no suggestions
