@@ -139,7 +139,15 @@ def calendar_page():
             except (KeyError, ValueError):
                 continue
     except Exception as e:
-        st.error(f"Could not load calendar events: {e}")
+        msg = str(e)
+        if "accessNotConfigured" in msg or "has not been used in project" in msg:
+            st.warning("Google Calendar API is not enabled for this project. Enable it in the [Google Cloud Console](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) and try again.")
+        elif "403" in msg or "forbidden" in msg.lower():
+            st.warning("Calendar access denied. Check your Google Cloud project permissions.")
+        elif "401" in msg or "invalid_grant" in msg.lower():
+            st.warning("Calendar authentication expired. Re-authorize in Settings to reconnect.")
+        else:
+            st.warning(f"Could not load calendar events. {type(e).__name__}: {e.args[0] if e.args else e}")
         return
 
     # Build event lookup: day -> hour -> list of events

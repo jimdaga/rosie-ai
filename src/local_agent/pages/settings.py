@@ -12,7 +12,7 @@ def settings_page():
 
     from local_agent.resources import get_vector_store, get_services, get_sync_daemon
     vector_store = get_vector_store()
-    conn, gmail_service, docs_service = get_services()
+    conn, gmail_service, docs_service, _calendar_service = get_services()
     daemon = get_sync_daemon(vector_store, conn, gmail_service, docs_service)
 
     # Sync Now button (moved from sidebar per user decision)
@@ -33,7 +33,15 @@ def settings_page():
                     st.cache_resource.clear()
                     st.rerun()
                 except Exception as e:
-                    st.error(f"Sync failed: {e}")
+                    msg = str(e)
+                    if "accessNotConfigured" in msg or "has not been used in project" in msg:
+                        st.error("Gmail API is not enabled for this project. Enable it in the [Google Cloud Console](https://console.cloud.google.com/apis/library/gmail.googleapis.com) and try again.")
+                    elif "403" in msg or "forbidden" in msg.lower():
+                        st.error("Access denied. Check your Google Cloud project permissions.")
+                    elif "401" in msg or "invalid_grant" in msg.lower():
+                        st.error("Authentication expired. Re-authorize below to reconnect.")
+                    else:
+                        st.error(f"Sync failed: {type(e).__name__}: {e.args[0] if e.args else e}")
 
     # Theme toggle
     st.divider()

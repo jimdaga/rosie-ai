@@ -26,34 +26,21 @@ def home_page():
     vector_store = get_vector_store()
     conn = get_services()[0]
 
-    # --- Header row: title + New Task button on same line ---
-    title_col, btn_col = st.columns([4, 1], vertical_alignment="center")
-    with title_col:
-        st.title("Dashboard")
-        st.caption("Overview of your knowledge base and tasks")
-    with btn_col:
-        if st.button(
-            ":material/add: New Task",
-            key="new_task_btn",
-            type="primary",
-            use_container_width=True,
-        ):
-            st.session_state["_show_add_task"] = True
+    # Task buttons left-aligned; header nav buttons right-aligned
+    st.markdown(
+        "<style>"
+        "[data-testid='stLayoutWrapper'] > [data-testid='stVerticalBlock'] > [data-testid='stElementContainer'] [data-testid='stButton'] button[kind='tertiary'],"
+        " [data-testid='stLayoutWrapper'] > [data-testid='stVerticalBlock'] > [data-testid='stElementContainer'] [data-testid='stButton'] button[kind='tertiary'] > div"
+        " { text-align: left; justify-content: flex-start; }"
+        " [data-testid='stColumn']:last-child > [data-testid='stVerticalBlock'] > [data-testid='stElementContainer']"
+        " { align-self: flex-end; }"
+        "</style>",
+        unsafe_allow_html=True,
+    )
 
-    # New Task form (appears below header when triggered)
-    if st.session_state.get("_show_add_task", False):
-        with st.form("home_add_task_form", clear_on_submit=True):
-            new_task = st.text_input("New task", label_visibility="collapsed", placeholder="Enter task title...")
-            col_submit, col_cancel, _ = st.columns([1, 1, 4])
-            with col_submit:
-                if st.form_submit_button("Add", use_container_width=True, type="primary") and new_task:
-                    db_create_todo(conn, title=new_task, source="user")
-                    st.session_state["_show_add_task"] = False
-                    st.rerun()
-            with col_cancel:
-                if st.form_submit_button("Cancel", use_container_width=True):
-                    st.session_state["_show_add_task"] = False
-                    st.rerun()
+    # --- Header row ---
+    st.title("Dashboard")
+    st.caption("Overview of your knowledge base and tasks")
 
     # --- Stat cards row ---
     todo_counts = get_todo_counts(conn)
@@ -83,7 +70,7 @@ def home_page():
 
     # --- Row 1: Full-width Quick Ask ---
     with st.container(border=True):
-        _qa_l, _qa_r = st.columns([4, 1])
+        _qa_l, _qa_r = st.columns([4, 1], vertical_alignment="center")
         with _qa_l:
             st.markdown("**Quick Ask**")
         with _qa_r:
@@ -116,7 +103,7 @@ def home_page():
 
     with col_tasks:
         with st.container(border=True):
-            _rt_l, _rt_r = st.columns([3, 2])
+            _rt_l, _rt_r = st.columns([3, 2], vertical_alignment="center")
             with _rt_l:
                 st.markdown("**Recent Tasks**")
             with _rt_r:
@@ -130,13 +117,30 @@ def home_page():
                     priority_colors = {"high": "red", "medium": "orange", "low": "gray"}
                     color = priority_colors.get(todo['priority'], 'gray')
                     source_icon = " :robot_face:" if todo['source'] == 'ai' else ""
-                    st.markdown(f":{color}[**{todo['priority'][0].upper()}**] &nbsp; {todo['title']}{source_icon}")
+                    label = f":{color}[**{todo['priority'][0].upper()}**] &nbsp; {todo['title']}{source_icon}"
+                    if st.button(label, key=f"task_{todo['id']}", use_container_width=True, type="tertiary"):
+                        st.session_state.selected_task_id = todo['id']
+                        st.switch_page(st.session_state["_page_tasks"])
             else:
                 st.markdown(
                     "<div style='text-align: center; opacity: 0.5; padding: 1rem 0;'>"
                     "No tasks yet.</div>",
                     unsafe_allow_html=True,
                 )
+
+            # New Task: popover form avoids rerun/widget-key race
+            _, btn_center, _ = st.columns([1, 2, 1])
+            with btn_center:
+                with st.popover(":material/add: New Task", use_container_width=True):
+                    new_task = st.text_input("Task title", label_visibility="collapsed", placeholder="Enter task title...", key="home_new_task_input")
+                    new_priority = st.selectbox("Priority", ["high", "medium", "low"], index=1, key="home_new_task_priority", label_visibility="collapsed")
+                    new_notes = st.text_area("Notes", label_visibility="collapsed", placeholder="Notes (optional)...", key="home_new_task_notes", height=68)
+                    if st.button("Add", key="home_add_task_submit", type="primary", use_container_width=True) and new_task:
+                        new_id = db_create_todo(conn, title=new_task, source="user", priority=new_priority)
+                        if new_notes.strip():
+                            from local_agent.storage.models import add_note
+                            add_note(conn, new_id, new_notes.strip(), author="user")
+                        st.rerun()
 
 
 
@@ -146,7 +150,7 @@ def _render_calendar_tile(conn):
     calendar_available = st.session_state.get('calendar_available', False)
 
     with st.container(border=True):
-        _cal_l, _cal_r = st.columns([3, 2])
+        _cal_l, _cal_r = st.columns([3, 2], vertical_alignment="center")
         with _cal_l:
             st.markdown("**Today's Events**")
         with _cal_r:
@@ -161,7 +165,7 @@ def _render_calendar_tile(conn):
         try:
             events = fetch_today_events(calendar_service, max_results=5)
         except Exception as e:
-            st.warning(f"Could not load calendar: {e}")
+            _show_calendar_error(e)
             return
 
         if events:
@@ -208,6 +212,19 @@ def _render_calendar_tile(conn):
                     "All clear!</div>",
                     unsafe_allow_html=True
                 )
+
+
+def _show_calendar_error(e: Exception):
+    """Show a user-friendly error for calendar API failures."""
+    msg = str(e)
+    if "accessNotConfigured" in msg or "has not been used in project" in msg:
+        st.warning("Google Calendar API is not enabled for this project. Enable it in the [Google Cloud Console](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) and try again.")
+    elif "403" in msg or "forbidden" in msg.lower():
+        st.warning("Calendar access denied. Check your Google Cloud project permissions.")
+    elif "401" in msg or "invalid_grant" in msg.lower():
+        st.warning("Calendar authentication expired. Re-authorize in Settings to reconnect.")
+    else:
+        st.warning(f"Could not load calendar events. {type(e).__name__}: {e.args[0] if e.args else e}")
 
 
 def _navigate_to_chat(question: str):

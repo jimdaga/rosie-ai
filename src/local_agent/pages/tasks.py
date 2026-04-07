@@ -79,17 +79,20 @@ def tasks_page():
             all_todos = db_list_todos(conn)
             _render_task_list(all_todos, conn, "all")
 
-        # Quick add at bottom — form prevents rerun spam, Enter submits
+        # Quick add at bottom
         st.divider()
         with st.form("add_task_form", clear_on_submit=True, border=False):
             new_task = st.text_input(
-                "New task", label_visibility="collapsed",
-                placeholder="Add a task... (press Enter)",
+                "Title", label_visibility="collapsed",
+                placeholder="Task title...",
             )
-            # Submit button must exist for form to work, but hide it visually
-            submitted = st.form_submit_button("Add")
+            new_priority = st.selectbox("Priority", ["high", "medium", "low"], index=1, label_visibility="collapsed")
+            new_notes = st.text_area("Notes", label_visibility="collapsed", placeholder="Notes (optional)...", height=68)
+            submitted = st.form_submit_button("Add", use_container_width=True)
             if submitted and new_task:
-                db_create_todo(conn, title=new_task, source="user")
+                new_id = db_create_todo(conn, title=new_task, source="user", priority=new_priority)
+                if new_notes.strip():
+                    add_note(conn, new_id, new_notes.strip(), author="user")
                 st.rerun()
 
     # RIGHT COLUMN: Detail panel

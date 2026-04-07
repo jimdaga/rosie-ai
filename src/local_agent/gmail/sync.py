@@ -96,12 +96,17 @@ def full_sync(service, conn, days_back=30) -> int:
 
     # Fetch and store only new messages
     history_id = None
+    skipped = 0
     for i, message_id in enumerate(new_ids):
         try:
             message = fetch_message(service, message_id)
         except HttpError as e:
             _check_api_disabled(e)
             _check_rate_limit(e)
+            if e.resp.status == 404:
+                logger.warning("message_not_found", message_id=message_id)
+                skipped += 1
+                continue
             raise
 
         # Track historyId from first (most recent) message
@@ -132,7 +137,9 @@ def full_sync(service, conn, days_back=30) -> int:
         except HttpError as e:
             _check_api_disabled(e)
             _check_rate_limit(e)
-            raise
+            if e.resp.status != 404:
+                raise
+            logger.warning("message_not_found_for_history", message_id=message_ids[0])
 
     if history_id:
         update_sync_state(conn, last_synced_at=int(time.time()), last_history_id=history_id)
@@ -185,6 +192,9 @@ def incremental_sync(service, conn, start_history_id: str) -> int:
         except HttpError as e:
             _check_api_disabled(e)
             _check_rate_limit(e)
+            if e.resp.status == 404:
+                logger.warning("message_not_found", message_id=message_id)
+                continue
             raise
         parsed = parse_message_payload(message)
         insert_message(
