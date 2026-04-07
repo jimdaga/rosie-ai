@@ -6,11 +6,49 @@ from local_agent.storage.models import (
     get_todo_counts, list_todos as db_list_todos,
     create_todo as db_create_todo, update_todo_status, delete_todo,
     add_note, list_notes, update_todo, get_todo_by_id, get_source_url,
-    clear_event_link
+    clear_event_link, list_suggestions, approve_suggestion, dismiss_suggestion, get_suggestion_count
 )
 from local_agent.calendar.client import fetch_upcoming_events, get_event_by_id, format_event_time
 
 _PRIORITY_LABELS = {"high": "H · High", "medium": "M · Medium", "low": "L · Low"}
+
+
+def _render_suggestions_section(conn):
+    """Render pending suggestions with approve/dismiss buttons above task list."""
+    pending = list_suggestions(conn, status='pending')
+
+    if not pending:
+        return  # Section completely hidden when no suggestions
+
+    st.subheader(f"Suggestions ({len(pending)})")
+    st.caption("Review these task suggestions from your emails and docs")
+
+    for suggestion in pending:
+        with st.container(border=True):
+            # Row 1: Priority badge + title
+            priority_colors = {"high": "red", "medium": "orange", "low": "gray"}
+            color = priority_colors.get(suggestion['priority'], 'gray')
+            st.markdown(f":{color}[**{suggestion['priority'][0].upper()}**] &nbsp; {suggestion['title']}")
+
+            # Row 2: Source excerpt (13px italic for trust)
+            if suggestion['excerpt']:
+                st.caption(f'From {suggestion["source_ref"]}: "{suggestion["excerpt"]}"')
+            else:
+                st.caption(f"From {suggestion['source_ref']}")
+
+            # Row 3: Action buttons (equal width + spacer)
+            col1, col2, _ = st.columns([1, 1, 4])
+            with col1:
+                if st.button("Accept", key=f"accept_{suggestion['id']}", use_container_width=True, type="primary"):
+                    approve_suggestion(conn, suggestion['id'])
+                    st.rerun()
+            with col2:
+                if st.button("Dismiss", key=f"dismiss_{suggestion['id']}", use_container_width=True):
+                    dismiss_suggestion(conn, suggestion['id'])
+                    st.rerun()
+
+    st.divider()
+
 
 # Compact task list styling: tighter rows, left-aligned priority badges
 _TASK_LIST_CSS = """
@@ -67,6 +105,9 @@ def tasks_page():
     # LEFT COLUMN: Task list with filter tabs
     with list_col:
         st.title("Tasks")
+
+        # NEW: Suggestions section (above task list)
+        _render_suggestions_section(conn)
 
         # Filter tabs
         tab_pending, tab_completed, tab_all = st.tabs(["Pending", "Completed", "All"])
@@ -156,6 +197,22 @@ def _render_detail_panel(conn, task: dict):
         else:
             source_label = f":robot_face: AI-extracted · {humanize.naturaldate(created_dt)}"
     st.caption(source_label)
+
+    # Multi-source provenance: check if source_doc_id contains comma-separated values
+    source_doc_id = task.get('source_doc_id', '')
+    if source_doc_id and ',' in source_doc_id:
+        secondary_ids = [sid.strip() for sid in source_doc_id.split(',')[1:]]
+        secondary_refs = []
+        for sid in secondary_ids:
+            # Try to construct a URL for secondary source
+            if sid.startswith('msg:'):
+                secondary_refs.append(f"[Email](https://mail.google.com/mail/u/0/#inbox/{sid.replace('msg:', '')})")
+            elif sid.startswith('doc:'):
+                secondary_refs.append(f"[Document](https://docs.google.com/document/d/{sid.replace('doc:', '')}/edit)")
+            else:
+                secondary_refs.append(sid)
+        if secondary_refs:
+            st.caption(f"Also mentioned in: {', '.join(secondary_refs)}")
 
     # Editable title + priority on one row
     with st.form("edit_task_form"):
