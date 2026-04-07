@@ -13,10 +13,10 @@ def chat_page():
     # Import shared resources (cached, no circular import)
     from local_agent.resources import get_vector_store, get_services, get_sync_daemon
     vector_store = get_vector_store()
-    conn, gmail_service, docs_service = get_services()
-    daemon = get_sync_daemon(vector_store, conn, gmail_service, docs_service)
+    conn, gmail_service, docs_service, calendar_service = get_services()
+    daemon = get_sync_daemon(vector_store, conn, gmail_service, docs_service, calendar_service)
 
-    engine = QueryEngine(vector_store=vector_store, conn=conn)
+    engine = QueryEngine(vector_store=vector_store, conn=conn, calendar_service=calendar_service)
 
     # Initialize session state for messages
     if "messages" not in st.session_state:

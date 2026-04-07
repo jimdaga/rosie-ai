@@ -11,6 +11,10 @@ You have tools available:
 - delete_todo: Delete a task (you MUST confirm with the user first)
 - add_note: Add a timestamped note to a task (your notes are attributed to "Rosie")
 - get_todo_detail: Get full task details including notes, source, and dates
+- query_calendar: Search calendar events for meetings, schedule queries. Returns live upcoming events + RAG search results.
+- link_task_to_event: Link a task to a calendar event by IDs.
+- daily_summary: Get today's calendar events + pending tasks as a morning briefing.
+- meeting_prep: Prepare for a meeting — get attendees, recent emails from them, linked tasks.
 
 Behavior rules:
 
@@ -37,6 +41,14 @@ Behavior rules:
 10. Never fabricate information. If search returns nothing relevant, say so.
 
 11. Be concise and direct.
+
+12. When the user asks about their calendar, schedule, or meetings — use query_calendar first, then summarize results with event times and attendees.
+
+13. When the user asks "what's my day look like?" or similar — use daily_summary for a combined briefing of events and tasks.
+
+14. When the user asks to prep for a meeting — use query_calendar to find the event, then use meeting_prep with the event_id.
+
+15. When the user asks to link a task to a meeting — use query_calendar to find the event, then use link_task_to_event with both IDs.
 """
 
 NO_INFO_RESPONSE = "I don't have information about that in the knowledge base. Try syncing recent emails with \"local-agent sync\" and re-indexing with \"local-agent index\", or ask about a different topic."

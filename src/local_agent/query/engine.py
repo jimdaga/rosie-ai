@@ -9,7 +9,12 @@ from local_agent.embeddings.vectorstore import VectorStore
 from local_agent.query.prompts import SYSTEM_PROMPT, NO_INFO_RESPONSE
 from local_agent.storage.models import (
     create_todo, list_todos, update_todo_status, delete_todo,
-    get_todo_counts, update_todo, add_note, list_notes, get_todo_by_id, get_source_url
+    get_todo_counts, update_todo, add_note, list_notes, get_todo_by_id, get_source_url,
+    clear_event_link
+)
+from local_agent.calendar.client import (
+    fetch_today_events, fetch_upcoming_events, get_event_by_id,
+    format_event_time, get_event_duration_minutes
 )
 
 logger = structlog.get_logger()
@@ -146,6 +151,61 @@ TOOLS = [
             },
             "required": ["id"]
         }
+    },
+    {
+        "name": "query_calendar",
+        "description": "Query the user's Google Calendar for upcoming events. Use this when the user asks about meetings, schedule, calendar, or events. Returns events from the next 7 days.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Natural language query about calendar events (e.g., 'meetings this week', 'next 1:1 with Bob')"
+                }
+            },
+            "required": ["query"]
+        }
+    },
+    {
+        "name": "link_task_to_event",
+        "description": "Link a task to a calendar event. Use when the user says to link, connect, or associate a task with a meeting or event.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "todo_id": {
+                    "type": "integer",
+                    "description": "The ID of the task to link"
+                },
+                "event_id": {
+                    "type": "string",
+                    "description": "The Google Calendar event ID to link to"
+                }
+            },
+            "required": ["todo_id", "event_id"]
+        }
+    },
+    {
+        "name": "daily_summary",
+        "description": "Get a daily briefing with today's calendar events and pending tasks. Use when the user asks 'what's my day look like?', 'morning briefing', or 'daily summary'.",
+        "input_schema": {
+            "type": "object",
+            "properties": {},
+            "required": []
+        }
+    },
+    {
+        "name": "meeting_prep",
+        "description": "Prepare for a specific meeting by gathering attendees, related emails from attendees, and linked tasks. Use when the user asks to 'prep for' or 'prepare for' a meeting.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "event_id": {
+                    "type": "string",
+                    "description": "The Google Calendar event ID to prepare for"
+                }
+            },
+            "required": ["event_id"]
+        }
     }
 ]
 
@@ -162,6 +222,7 @@ class QueryEngine:
         self,
         vector_store: VectorStore,
         conn,
+        calendar_service=None,
         project_id: str = None,
         region: str = None
     ):
@@ -171,6 +232,7 @@ class QueryEngine:
         Args:
             vector_store: VectorStore instance for retrieval
             conn: SQLite connection for todo operations
+            calendar_service: Google Calendar API service object (optional)
             project_id: GCP project ID (defaults to ANTHROPIC_VERTEX_PROJECT_ID env var)
             region: GCP region (defaults to CLOUD_ML_REGION env var)
         """
@@ -180,6 +242,7 @@ class QueryEngine:
         self.client = AnthropicVertex(project_id=project_id, region=region)
         self.vector_store = vector_store
         self.conn = conn
+        self.calendar_service = calendar_service
         self.conversation_history: list[tuple[str, str]] = []
         self.model = os.getenv("CLAUDE_MODEL", "claude-3-5-haiku@20241022")
 
@@ -348,6 +411,88 @@ class QueryEngine:
                 "todo": dict(todo),
                 "notes": [dict(n) for n in notes],
                 "source_url": source_url
+            })
+
+        elif tool_name == "query_calendar":
+            if self.calendar_service is None:
+                return json.dumps({"error": "Calendar not available. Please re-authorize with calendar permissions."})
+            query = tool_input["query"]
+            # Get live events for next 7 days
+            events = fetch_upcoming_events(self.calendar_service, days_ahead=7)
+            # Also search RAG for semantic matching
+            rag_results = self.vector_store.query(query, n_results=5)
+            # Format live events
+            event_list = []
+            for e in events:
+                event_list.append({
+                    "id": e.get("id"),
+                    "summary": e.get("summary", "No title"),
+                    "start": format_event_time(e),
+                    "duration_min": get_event_duration_minutes(e),
+                    "attendees": [a.get("email") for a in e.get("attendees", [])],
+                    "htmlLink": e.get("htmlLink", ""),
+                })
+            # Combine with RAG context
+            rag_context = ""
+            if rag_results['documents']:
+                rag_context = "\n\nRelated from knowledge base:\n" + "\n".join(
+                    f"- {doc}" for doc in rag_results['documents'][:3]
+                )
+            return json.dumps({"events": event_list, "rag_context": rag_context})
+
+        elif tool_name == "link_task_to_event":
+            todo_id = tool_input["todo_id"]
+            event_id = tool_input["event_id"]
+            success = update_todo(self.conn, todo_id, event_id=event_id)
+            if success and self.calendar_service:
+                event = get_event_by_id(self.calendar_service, event_id)
+                event_summary = event.get("summary", "Unknown") if event else "Unknown"
+                return json.dumps({"success": True, "todo_id": todo_id, "event_summary": event_summary})
+            return json.dumps({"success": success, "todo_id": todo_id})
+
+        elif tool_name == "daily_summary":
+            events = []
+            if self.calendar_service:
+                events = fetch_today_events(self.calendar_service, max_results=10)
+            pending = list_todos(self.conn, status="pending")
+            event_list = [{
+                "summary": e.get("summary", "No title"),
+                "start": format_event_time(e),
+                "duration_min": get_event_duration_minutes(e),
+            } for e in events]
+            task_list = [{"id": t["id"], "title": t["title"], "priority": t["priority"]} for t in pending[:10]]
+            return json.dumps({"today_events": event_list, "pending_tasks": task_list})
+
+        elif tool_name == "meeting_prep":
+            if self.calendar_service is None:
+                return json.dumps({"error": "Calendar not available."})
+            event_id = tool_input["event_id"]
+            event = get_event_by_id(self.calendar_service, event_id)
+            if not event:
+                return json.dumps({"error": f"Event {event_id} not found"})
+            attendees = [a.get("email", "") for a in event.get("attendees", [])]
+            # Search RAG for emails from attendees
+            attendee_context = []
+            for email_addr in attendees[:5]:
+                results = self.vector_store.query(f"from:{email_addr}", n_results=3)
+                if results['documents']:
+                    attendee_context.append({
+                        "attendee": email_addr,
+                        "recent_context": results['documents'][:2]
+                    })
+            # Find linked tasks
+            all_todos = list_todos(self.conn)
+            linked_tasks = [t for t in all_todos if t.get("event_id") == event_id]
+            return json.dumps({
+                "event": {
+                    "summary": event.get("summary"),
+                    "start": format_event_time(event),
+                    "attendees": attendees,
+                    "description": event.get("description", ""),
+                    "htmlLink": event.get("htmlLink", ""),
+                },
+                "attendee_context": attendee_context,
+                "linked_tasks": [{"id": t["id"], "title": t["title"]} for t in linked_tasks]
             })
 
         else:
