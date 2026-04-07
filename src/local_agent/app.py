@@ -14,6 +14,7 @@ logging.getLogger("transformers").setLevel(logging.ERROR)
 logging.getLogger("streamlit.watcher.local_sources_watcher").setLevel(logging.ERROR)
 
 import streamlit as st
+from local_agent.theme import get_theme_css
 
 _ASSETS_DIR = Path(__file__).parent / "assets"
 
@@ -43,52 +44,14 @@ from local_agent.pages.tasks import tasks_page
 from local_agent.pages.calendar import calendar_page
 from local_agent.pages.settings import settings_page
 
-# Sidebar branding — generate light + dark logo variants
-from io import BytesIO
-from PIL import Image, ImageDraw, ImageFont
-import base64
-
-try:
-    _font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 42)
-except (OSError, IOError):
-    _font = ImageFont.load_default(size=42)
-
-
-def _make_logo(text_color):
-    logo = Image.new("RGBA", (200, 52), (0, 0, 0, 0))
-    ImageDraw.Draw(logo).text((4, 2), "Rosie", fill=text_color, font=_font)
-    buf = BytesIO()
-    logo.save(buf, format="PNG")
-    return buf.getvalue()
-
-
-def _make_icon(text_color):
-    icon = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
-    ImageDraw.Draw(icon).text((8, 0), "R", fill=text_color, font=_font)
-    buf = BytesIO()
-    icon.save(buf, format="PNG")
-    return buf.getvalue()
-
-
-# Detect theme — check explicit setting, then background color hint
-_theme_base = st.get_option("theme.base")
-_bg_color = st.get_option("theme.backgroundColor")
-if _theme_base == "dark":
-    _is_dark = True
-elif _theme_base == "light":
-    _is_dark = False
-elif _bg_color and _bg_color.lower() not in ("#ffffff", "#fff", "white"):
-    _is_dark = True
-else:
-    _is_dark = False
-_text_color = (240, 240, 240) if _is_dark else (10, 10, 10)
-st.logo(_make_logo(_text_color), icon_image=_make_icon(_text_color), size="large")
+# Sidebar branding — HTML logo with CSS styling
+st.sidebar.markdown('<div class="brand-logo">Rosie</div>', unsafe_allow_html=True)
 
 # Rosie mascot pinned to bottom-right of page
 import base64
 _rosie_b64 = base64.b64encode((_ASSETS_DIR / "rosie.webp").read_bytes()).decode()
 st.markdown(
-    f'<div style="position:fixed; bottom:0.5rem; right:0.5rem; z-index:1; pointer-events:none;">'
+    f'<div class="rosie-mascot">'
     f'<img src="data:image/webp;base64,{_rosie_b64}" width="70">'
     f'</div>',
     unsafe_allow_html=True,
@@ -110,7 +73,7 @@ if user_info.get('given_name'):
         st.sidebar.markdown(
             f'<div style="display:flex; align-items:center; gap:0.6rem; padding:0.5rem 0;">'
             f'<img src="{_photo_url}" width="32" height="32" '
-            f'style="border-radius:50%; border:2px solid rgba(74,144,217,0.6);">'
+            f'style="border-radius:50%; border:2px solid rgba(59,107,165,0.6);">'
             f'<span style="font-size:0.9rem;">{_time_greeting}, {_name}!</span>'
             f'</div>',
             unsafe_allow_html=True
@@ -118,90 +81,8 @@ if user_info.get('given_name'):
     else:
         st.sidebar.markdown(f"{_time_greeting}, {_name}!")
 
-# CSS: layout fixes
-st.markdown("""
-<style>
-/* --- Sidebar logo sizing + top padding --- */
-[data-testid="stSidebarHeader"] {
-    padding-top: 1.25rem;
-    padding-bottom: 0.75rem;
-}
-[data-testid="stSidebarLogo"] {
-    height: 44px !important;
-    width: auto !important;
-}
-
-/* --- Reduce whitespace above main content --- */
-.stMainBlockContainer {
-    max-width: 100% !important;
-    padding-top: 1rem !important;
-    padding-left: 2rem;
-    padding-right: 2rem;
-}
-[data-testid="stHeader"] {
-    height: 2.5rem;
-}
-
-/* --- Sidebar: logo divider + Settings pinned to bottom --- */
-[data-testid="stSidebarHeader"] {
-    border-bottom: 1px solid rgba(49, 51, 63, 0.15);
-    padding-bottom: 0.75rem;
-}
-[data-testid="stSidebarContent"] {
-    display: flex;
-    flex-direction: column;
-    height: 100vh;
-    overflow: hidden;
-}
-[data-testid="stSidebarNav"] {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-}
-[data-testid="stSidebarNavItems"] {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-}
-[data-testid="stSidebarNavItems"] > div:last-child {
-    margin-top: auto;
-    border-top: 1px solid rgba(49, 51, 63, 0.15);
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
-}
-[data-testid="stSidebarNavItems"] > div:last-child > header {
-    display: none;
-}
-[data-testid="stSidebarUserContent"] {
-    flex-shrink: 0;
-    padding: 0.5rem 1rem 1.5rem;
-    border-top: 1px solid rgba(49, 51, 63, 0.15);
-}
-
-/* --- Tighter card padding --- */
-[data-testid="stVerticalBlock"] > div[data-testid="stVerticalBlockBorderWrapper"] > div > div {
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
-}
-
-/* --- Suggestion chip buttons: smaller, rounded pill style (theme-aware) --- */
-button[data-testid="stBaseButton-secondary"][kind="secondary"] {
-    font-size: 0.78rem;
-    padding: 0.3rem 0.5rem;
-    border-radius: 1rem;
-    border: 1px solid var(--secondary-background-color);
-    color: var(--text-color);
-    background: var(--secondary-background-color);
-    line-height: 1.3;
-    opacity: 0.8;
-}
-button[data-testid="stBaseButton-secondary"][kind="secondary"]:hover {
-    opacity: 1;
-    border-color: var(--text-color);
-}
-</style>
-""", unsafe_allow_html=True)
+# Inject centralized theme CSS
+st.markdown(get_theme_css(), unsafe_allow_html=True)
 
 # Define pages with sections (Settings at bottom in its own section)
 dashboard_pg = st.Page(home_page, title="Dashboard", icon=":material/dashboard:", default=True)
