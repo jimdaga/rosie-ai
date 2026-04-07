@@ -28,12 +28,15 @@ st.set_page_config(
 from local_agent.resources import init_resources
 
 # Initialize shared resources (cached, only runs once)
-vector_store, conn, gmail_service, docs_service, daemon = init_resources()
+vector_store, conn, gmail_service, docs_service, calendar_service, daemon = init_resources()
+st.session_state['_calendar_service'] = calendar_service
+st.session_state['calendar_available'] = calendar_service is not None
 
 # Import page functions
 from local_agent.pages.home import home_page
 from local_agent.pages.chat import chat_page
 from local_agent.pages.tasks import tasks_page
+from local_agent.pages.calendar import calendar_page
 from local_agent.pages.settings import settings_page
 
 # Sidebar branding — generate light + dark logo variants
@@ -173,16 +176,18 @@ button[data-testid="stBaseButton-secondary"][kind="secondary"]:hover {
 dashboard_pg = st.Page(home_page, title="Dashboard", icon=":material/dashboard:", default=True)
 chat_pg = st.Page(chat_page, title="Chat", icon=":material/chat:")
 tasks_pg = st.Page(tasks_page, title="Tasks", icon=":material/task_alt:")
+calendar_pg = st.Page(calendar_page, title="Calendar", icon=":material/calendar_month:")
 settings_pg = st.Page(settings_page, title="Settings", icon=":material/settings:")
 
 pages = {
-    "": [dashboard_pg, chat_pg, tasks_pg],
+    "": [dashboard_pg, chat_pg, tasks_pg, calendar_pg],
     "System": [settings_pg],
 }
 
 # Store page references for st.switch_page in other modules
 st.session_state["_page_chat"] = chat_pg
 st.session_state["_page_tasks"] = tasks_pg
+st.session_state["_page_calendar"] = calendar_pg
 
 pg = st.navigation(pages, position="sidebar")
 pg.run()
