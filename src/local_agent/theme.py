@@ -1,0 +1,413 @@
+"""Centralized theme module for Rosie UI.
+
+Provides a single source of truth for all visual styling:
+- CSS variables for colors, spacing, typography, and transitions
+- Google Fonts Work Sans typography
+- Component styles (cards, buttons, tabs, inputs)
+- Loading states (skeleton loaders with shimmer animation)
+- Error and empty state styles
+- Brand elements (logo, mascot)
+- Page-specific styles from chat, tasks, calendar, home pages
+"""
+
+
+def get_theme_css() -> str:
+    """Return complete theme CSS as a single <style> block.
+
+    Returns:
+        str: Complete CSS string wrapped in <style> tags, ready for st.markdown().
+    """
+    return """
+<style>
+/* ========== Section 1: Google Fonts Import ========== */
+@import url('https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;600&display=swap');
+
+/* ========== Section 2: CSS Variables (Light Theme Defaults) ========== */
+:root {
+    /* Colors - Light theme */
+    --primary-blue: #3B6BA5;
+    --accent-teal: #5BA4B5;
+    --success-green: #4CAF7D;
+    --error-red: #F44336;
+    --bg-primary: #F4F6F9;
+    --bg-secondary: #FFFFFF;
+    --text-primary: #1A1A1A;
+    --text-secondary: #666666;
+
+    /* Spacing (8-point scale) */
+    --gap-xs: 4px;
+    --gap-sm: 8px;
+    --gap-md: 16px;
+    --gap-lg: 24px;
+    --gap-xl: 32px;
+    --gap-2xl: 48px;
+    --gap-3xl: 64px;
+    --page-padding: 1.5rem;
+    --card-padding: 1rem;
+    --element-gap: 0.5rem;
+
+    /* Typography */
+    --text-body: 16px;
+    --text-label: 14px;
+    --text-heading: 20px;
+    --text-display: 28px;
+    --line-height: 1.5;
+
+    /* Transitions */
+    --transition-quick: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    --transition-smooth: 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ========== Section 3: Dark Theme Overrides ========== */
+@media (prefers-color-scheme: dark) {
+    :root {
+        --primary-blue: #5BA4B5;
+        --accent-teal: #3B6BA5;
+        --bg-primary: #151921;
+        --bg-secondary: #1E222A;
+        --text-primary: #E8E8E8;
+        --text-secondary: #A0A0A0;
+    }
+}
+
+/* ========== Section 4: Global Typography ========== */
+body, h1, h2, h3, h4, h5, h6 {
+    font-family: 'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    line-height: var(--line-height);
+}
+
+/* ========== Section 5: Sidebar Layout (from app.py) ========== */
+/* Sidebar logo sizing + top padding */
+[data-testid="stSidebarHeader"] {
+    padding-top: 1.25rem;
+    padding-bottom: 0.75rem;
+}
+[data-testid="stSidebarLogo"] {
+    height: 44px !important;
+    width: auto !important;
+}
+
+/* Reduce whitespace above main content */
+.stMainBlockContainer {
+    max-width: 100% !important;
+    padding-top: 1rem !important;
+    padding-left: var(--page-padding);
+    padding-right: var(--page-padding);
+}
+[data-testid="stHeader"] {
+    height: 2.5rem;
+}
+
+/* Sidebar: logo divider + Settings pinned to bottom */
+[data-testid="stSidebarHeader"] {
+    border-bottom: 1px solid rgba(49, 51, 63, 0.15);
+    padding-bottom: 0.75rem;
+}
+[data-testid="stSidebarContent"] {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+}
+[data-testid="stSidebarNav"] {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+[data-testid="stSidebarNavItems"] {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+[data-testid="stSidebarNavItems"] > div:last-child {
+    margin-top: auto;
+    border-top: 1px solid rgba(49, 51, 63, 0.15);
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+}
+[data-testid="stSidebarNavItems"] > div:last-child > header {
+    display: none;
+}
+[data-testid="stSidebarUserContent"] {
+    flex-shrink: 0;
+    padding: 0.5rem 1rem 1.5rem;
+    border-top: 1px solid rgba(49, 51, 63, 0.15);
+}
+
+/* Tighter card padding */
+[data-testid="stVerticalBlock"] > div[data-testid="stVerticalBlockBorderWrapper"] > div > div {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+}
+
+/* Suggestion chip buttons: smaller, rounded pill style (theme-aware) */
+button[data-testid="stBaseButton-secondary"][kind="secondary"] {
+    font-size: 0.78rem;
+    padding: 0.3rem 0.5rem;
+    border-radius: 1rem;
+    border: 1px solid var(--secondary-background-color);
+    color: var(--text-color);
+    background: var(--secondary-background-color);
+    line-height: 1.3;
+    opacity: 0.8;
+}
+button[data-testid="stBaseButton-secondary"][kind="secondary"]:hover {
+    opacity: 1;
+    border-color: var(--text-color);
+}
+
+/* ========== Section 6: Component Styles ========== */
+/* Card/Tile component */
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    background: var(--bg-secondary);
+    border: 1px solid rgba(128, 128, 128, 0.15);
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    padding: var(--card-padding);
+    transition: all var(--transition-smooth);
+}
+
+div[data-testid="stVerticalBlockBorderWrapper"]:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* Input focus states */
+input[type="text"]:focus,
+input[type="email"]:focus,
+textarea:focus {
+    border-color: var(--primary-blue) !important;
+    transition: border-color var(--transition-quick);
+}
+
+/* Tab active states */
+button[data-testid="stBaseButton-header"] {
+    transition: all var(--transition-quick);
+}
+
+/* Button hover states */
+button:hover {
+    opacity: 0.9;
+    transition: opacity var(--transition-quick);
+}
+
+/* ========== Section 7: Page-Specific Styles ========== */
+/* Chat page: Assistant avatar blue background */
+div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from assistant"]) > div:first-child {
+    background-color: var(--primary-blue) !important;
+    border-radius: 0.5rem;
+}
+
+/* Tasks page: Compact task list styling */
+/* Tighten spacing between task rows */
+div[data-testid="stVerticalBlock"] > div[data-testid="stVerticalBlockBorderWrapper"] {
+    margin-bottom: 0px;
+}
+div[data-testid="stVerticalBlock"] > div:has(> div > button[kind]) {
+    margin-bottom: -8px;
+}
+/* Detail column visual separator */
+div[data-testid="stColumn"]:last-child {
+    border-left: 2px solid rgba(128, 128, 128, 0.25);
+    padding-left: 1.5rem !important;
+}
+/* Left-align task buttons and remove border for clean row look */
+div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid^="stBaseButton"] {
+    display: flex !important;
+    justify-content: flex-start !important;
+    text-align: left !important;
+    padding-left: 0.75rem !important;
+    border: none !important;
+    background: transparent !important;
+    border-radius: 0.5rem !important;
+}
+div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid^="stBaseButton"] > div {
+    justify-content: flex-start !important;
+}
+div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid^="stBaseButton"]:hover {
+    background: rgba(128, 128, 128, 0.15) !important;
+}
+div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid="stBaseButton-primary"] {
+    background: rgba(128, 128, 128, 0.2) !important;
+}
+
+/* Calendar page: Weekly grid layout */
+.calendar-grid {
+    display: grid;
+    grid-template-columns: 60px repeat(5, 1fr);
+    gap: 1px;
+    background-color: rgba(128, 128, 128, 0.3);
+    border: 1px solid rgba(128, 128, 128, 0.3);
+    border-radius: 4px;
+    overflow: hidden;
+}
+.time-slot {
+    background: var(--background-color, #1a1a2e);
+    padding: 8px 4px;
+    font-size: 0.8em;
+    color: rgba(128, 128, 128, 0.8);
+    text-align: right;
+    min-height: 60px;
+    border-right: 2px solid rgba(128, 128, 128, 0.3);
+}
+.day-header {
+    background: var(--primary-blue);
+    color: white;
+    padding: 12px 8px;
+    font-weight: bold;
+    text-align: center;
+    font-size: 0.9em;
+}
+.day-header.today {
+    background: var(--accent-teal);
+    border-bottom: 3px solid #fbbc04;
+}
+.event-cell {
+    background: var(--background-color, #1a1a2e);
+    padding: 2px;
+    min-height: 60px;
+    position: relative;
+    vertical-align: top;
+}
+.event-block {
+    background: rgba(59, 107, 165, 0.15);
+    border-left: 3px solid var(--primary-blue);
+    padding: 4px 6px;
+    margin: 2px;
+    font-size: 0.82em;
+    border-radius: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.event-block a {
+    color: var(--accent-teal);
+    text-decoration: none;
+}
+.event-block a:hover {
+    text-decoration: underline;
+}
+.event-block small {
+    color: rgba(128, 128, 128, 0.8);
+    font-size: 0.85em;
+}
+.corner-cell {
+    background: var(--background-color, #1a1a2e);
+    border-right: 2px solid rgba(128, 128, 128, 0.3);
+}
+@media (max-width: 768px) {
+    .calendar-grid {
+        grid-template-columns: 50px repeat(5, 1fr);
+    }
+    .event-block { font-size: 0.75em; padding: 2px 4px; }
+    .day-header { padding: 8px 4px; font-size: 0.8em; }
+}
+
+/* Home page: Task buttons left-aligned, past event styling */
+[data-testid='stLayoutWrapper'] > [data-testid='stVerticalBlock'] > [data-testid='stElementContainer'] [data-testid='stButton'] button[kind='tertiary'],
+[data-testid='stLayoutWrapper'] > [data-testid='stVerticalBlock'] > [data-testid='stElementContainer'] [data-testid='stButton'] button[kind='tertiary'] > div {
+    text-align: left;
+    justify-content: flex-start;
+}
+[data-testid='stColumn']:last-child > [data-testid='stVerticalBlock'] > [data-testid='stElementContainer'] {
+    align-self: flex-end;
+}
+.past-event {
+    opacity: 0.35;
+}
+.past-event a {
+    color: rgba(128, 128, 128, 0.8) !important;
+}
+
+/* ========== Section 8: Skeleton Loaders ========== */
+.skeleton {
+    background: linear-gradient(90deg, rgba(200, 200, 200, 0.15) 0%, rgba(200, 200, 200, 0.25) 50%, rgba(200, 200, 200, 0.15) 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s ease-in-out infinite;
+    border-radius: 4px;
+}
+
+@keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+.skeleton-tile {
+    height: 120px;
+    margin-bottom: 1rem;
+}
+
+.skeleton-task {
+    height: 40px;
+    margin-bottom: 0.5rem;
+}
+
+.skeleton-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 0.5rem;
+}
+
+.skeleton-calendar-cell {
+    height: 60px;
+}
+
+.skeleton-chat {
+    width: 60%;
+    height: 60px;
+    margin-bottom: 1rem;
+}
+
+/* ========== Section 9: Error/Empty States ========== */
+.error-banner {
+    background: rgba(244, 67, 54, 0.1);
+    border-left: 4px solid var(--error-red);
+    padding: 1rem 1.25rem;
+    margin: 1rem 0;
+    border-radius: 4px;
+    color: var(--text-primary);
+}
+
+.error-banner strong {
+    color: #d32f2f;
+    font-weight: 600;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 2rem 1rem;
+    color: rgba(128, 128, 128, 0.7);
+}
+
+/* ========== Section 10: Brand Elements ========== */
+.brand-logo {
+    font-family: 'Work Sans', sans-serif;
+    font-size: 2rem;
+    font-weight: 600;
+    color: var(--primary-blue);
+    letter-spacing: -0.02em;
+    transition: color var(--transition-quick);
+}
+
+.brand-logo:hover {
+    color: var(--accent-teal);
+}
+
+.rosie-mascot {
+    position: fixed;
+    bottom: 0.5rem;
+    right: 0.5rem;
+    z-index: 1;
+    opacity: 0.75;
+    pointer-events: none;
+    transition: opacity var(--transition-smooth), transform var(--transition-smooth);
+}
+
+.rosie-mascot:hover {
+    opacity: 1;
+    transform: scale(1.05);
+    pointer-events: auto;
+}
+</style>
+"""
