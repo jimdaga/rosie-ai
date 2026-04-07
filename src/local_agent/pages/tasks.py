@@ -5,8 +5,10 @@ import humanize
 from local_agent.storage.models import (
     get_todo_counts, list_todos as db_list_todos,
     create_todo as db_create_todo, update_todo_status, delete_todo,
-    add_note, list_notes, update_todo, get_todo_by_id, get_source_url
+    add_note, list_notes, update_todo, get_todo_by_id, get_source_url,
+    clear_event_link
 )
+from local_agent.calendar.client import fetch_upcoming_events, get_event_by_id, format_event_time
 
 # Compact task list styling: tighter rows, left-aligned priority badges
 _TASK_LIST_CSS = """
@@ -219,3 +221,88 @@ def _render_detail_panel(conn, task: dict):
         if submitted and note_content:
             add_note(conn, task['id'], note_content, author="user")
             st.rerun()
+
+    # --- Linked Event section ---
+    st.divider()
+    st.subheader("Linked Event")
+
+    calendar_service = st.session_state.get('_calendar_service')
+    calendar_available = st.session_state.get('calendar_available', False)
+
+    if not calendar_available:
+        st.caption("Calendar not connected. Go to Settings to authorize.")
+    elif task.get('event_id'):
+        # Show linked event info
+        linked_event = None
+        try:
+            linked_event = get_event_by_id(calendar_service, task['event_id'])
+        except Exception:
+            pass
+
+        if linked_event:
+            event_summary = linked_event.get('summary', 'Unknown event')
+            event_time = format_event_time(linked_event)
+            event_url = linked_event.get('htmlLink', '')
+
+            if event_url:
+                st.markdown(
+                    f":material/calendar_month: Linked event: "
+                    f"<a href='{event_url}' target='_blank' rel='noopener noreferrer'>"
+                    f"{event_summary}</a> -- {event_time}",
+                    unsafe_allow_html=True
+                )
+            else:
+                st.write(f":material/calendar_month: Linked event: {event_summary} -- {event_time}")
+
+            # Show attendees if available
+            attendees = linked_event.get('attendees', [])
+            if attendees:
+                attendee_emails = [a.get('email', '') for a in attendees[:5]]
+                st.caption(f"Attendees: {', '.join(attendee_emails)}")
+
+            # Unlink button with confirmation popover
+            with st.popover("Unlink event", use_container_width=True):
+                st.warning("Unlink event from task? This will remove the meeting context but won't delete the task.")
+                if st.button("Yes, unlink", key="confirm_unlink_btn", type="primary", use_container_width=True):
+                    clear_event_link(conn, task['id'])
+                    st.rerun()
+        else:
+            # Event was deleted or not found
+            st.caption(f"Linked event (ID: {task['event_id']}) no longer exists.")
+            if st.button("Remove stale link", key="remove_stale_link"):
+                clear_event_link(conn, task['id'])
+                st.rerun()
+    else:
+        # No event linked — show linking UI
+        if st.button(":material/link: Link to event", key="show_link_dropdown"):
+            st.session_state['_show_event_link'] = True
+
+        if st.session_state.get('_show_event_link', False):
+            try:
+                upcoming = fetch_upcoming_events(calendar_service, days_ahead=7, max_results=20)
+                if upcoming:
+                    # Build options: "Time - Title (event_id)"
+                    event_options = {}
+                    for ev in upcoming:
+                        time_str = format_event_time(ev)
+                        summary = ev.get('summary', 'No title')
+                        label = f"{time_str} - {summary}"
+                        event_options[label] = ev.get('id')
+
+                    selected_label = st.selectbox(
+                        "Select an event",
+                        options=list(event_options.keys()),
+                        key="event_link_select",
+                        label_visibility="collapsed",
+                        placeholder="Choose an upcoming event..."
+                    )
+
+                    if selected_label and st.button("Link", key="confirm_link_btn", type="primary"):
+                        selected_event_id = event_options[selected_label]
+                        update_todo(conn, task['id'], event_id=selected_event_id)
+                        st.session_state['_show_event_link'] = False
+                        st.rerun()
+                else:
+                    st.caption("No upcoming events in the next 7 days.")
+            except Exception as e:
+                st.warning(f"Could not load events: {e}")
