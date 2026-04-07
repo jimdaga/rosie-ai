@@ -55,7 +55,7 @@
 - [x] **CALC-01**: Agent syncs Google Calendar events into local storage
 - [ ] **CALC-02**: Homepage displays upcoming events in a calendar tile (next 3-5 events)
 - [x] **CALC-03**: Tasks can be linked to calendar events showing meeting context (attendees, notes)
-- [ ] **CALC-04**: Calendar events are searchable via RAG queries ("what meetings do I have this week?")
+- [x] **CALC-04**: Calendar events are searchable via RAG queries ("what meetings do I have this week?")
 
 ### Agentic Behavior
 
@@ -103,7 +103,7 @@
 | CALC-01 | Phase 7 | Complete |
 | CALC-02 | Phase 7 | Pending |
 | CALC-03 | Phase 7 | Complete |
-| CALC-04 | Phase 7 | Pending |
+| CALC-04 | Phase 7 | Complete |
 | AGNT-01 | Phase 8 | Pending |
 | AGNT-02 | Phase 8 | Pending |
 | AGNT-03 | Phase 8 | Pending |
