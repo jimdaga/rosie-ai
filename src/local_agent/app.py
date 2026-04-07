@@ -77,13 +77,6 @@ else:
 _text_color = (240, 240, 240) if _is_dark else (10, 10, 10)
 st.logo(_make_logo(_text_color), icon_image=_make_icon(_text_color), size="large")
 
-# Sidebar emoji logo — replaces Pillow-generated image (hidden via CSS)
-st.sidebar.markdown(
-    '<div style="font-size:1.5rem;font-weight:700;margin-bottom:0.5rem;">'
-    '\U0001f916 Rosie</div>',
-    unsafe_allow_html=True,
-)
-
 # Rosie mascot pinned to bottom-right of page
 import base64
 _rosie_b64 = base64.b64encode((_ASSETS_DIR / "rosie.webp").read_bytes()).decode()
@@ -148,21 +141,8 @@ st.markdown("""
 [data-testid="stSidebarNavItems"] > div:last-child > header {
     display: none;
 }
-/* Show sidebar user content (emoji logo) at top via flexbox order */
 [data-testid="stSidebarUserContent"] {
-    order: -1 !important;
-    padding: 1rem 1rem 0.5rem 1rem;
-    border-bottom: 1px solid rgba(49, 51, 63, 0.15);
-}
-[data-testid="stSidebarUserContent"] > div:not(:first-child) {
     display: none;
-}
-/* Hide Pillow-generated logo image */
-[data-testid="stSidebarLogo"] {
-    display: none !important;
-}
-[data-testid="stSidebarHeader"] {
-    border-bottom: none !important;
 }
 
 /* --- Tighter card padding --- */
