@@ -10,7 +10,10 @@ logger = structlog.get_logger()
 SCOPES = [
     'https://www.googleapis.com/auth/gmail.readonly',
     'https://www.googleapis.com/auth/documents.readonly',
+    'https://www.googleapis.com/auth/calendar.readonly',
 ]
+
+CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly'
 
 
 def get_credentials(
@@ -70,3 +73,8 @@ def get_credentials(
                 hint="Delete token.json and re-authenticate to get a refresh token")
 
     return creds
+
+
+def check_calendar_scope(credentials) -> bool:
+    """Check if credentials include calendar.readonly scope."""
+    return CALENDAR_SCOPE in (credentials.scopes or [])
