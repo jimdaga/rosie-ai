@@ -123,11 +123,13 @@ Plans:
   3. User can link tasks to calendar events showing meeting context (attendees, notes)
   4. User can ask calendar questions via chat ("what meetings this week?")
   5. Calendar sync handles token invalidation gracefully with automatic full re-sync
-**Plans**: TBD
+**Plans**: 4 plans
 
 Plans:
-- [ ] 07-01: TBD
-- [ ] 07-02: TBD
+- [ ] 07-01-PLAN.md — Calendar API client, OAuth scope upgrade, schema migration v2->v3 (event_id)
+- [ ] 07-02-PLAN.md — Calendar RAG sync (syncToken incremental), 4 chat tools (query_calendar, link_task_to_event, daily_summary, meeting_prep)
+- [ ] 07-03-PLAN.md — Homepage restructure (full-width Quick Ask, Calendar 2/3 + Tasks 1/3), calendar page with weekly grid view
+- [ ] 07-04-PLAN.md — Task-event linking UI in task detail panel (link/unlink events)
 
 ### Phase 8: Agentic Behavior
 **Goal**: Proactive task suggestions and enhanced tool use with calendar awareness
@@ -172,7 +174,7 @@ Phases execute in numeric order: 5 → 6 → 7 → 8 → 9
 | 4. Production Ready | v1.0 | 2/2 | Complete | 2026-04-06 |
 | 5. Multi-Page Foundation + Tile Homepage | v2.0 | 1/2 | In Progress | - |
 | 6. Enhanced Task Management | v2.0 | 3/4 | In Progress | - |
-| 7. Calendar Integration | v2.0 | 0/? | Not started | - |
+| 7. Calendar Integration | v2.0 | 0/4 | Planned | - |
 | 8. Agentic Behavior | v2.0 | 0/? | Not started | - |
 | 9. Visual Polish | v2.0 | 0/? | Not started | - |
 
