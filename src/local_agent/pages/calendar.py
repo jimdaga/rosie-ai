@@ -6,83 +6,6 @@ from local_agent.calendar.client import (
     format_event_time, get_event_duration_minutes
 )
 
-# CSS for weekly calendar grid — dark mode aware
-_CALENDAR_CSS = """
-<style>
-.calendar-grid {
-    display: grid;
-    grid-template-columns: 60px repeat(5, 1fr);
-    gap: 1px;
-    background-color: rgba(128, 128, 128, 0.3);
-    border: 1px solid rgba(128, 128, 128, 0.3);
-    border-radius: 4px;
-    overflow: hidden;
-}
-.time-slot {
-    background: var(--background-color, #1a1a2e);
-    padding: 8px 4px;
-    font-size: 0.8em;
-    color: rgba(128, 128, 128, 0.8);
-    text-align: right;
-    min-height: 60px;
-    border-right: 2px solid rgba(128, 128, 128, 0.3);
-}
-.day-header {
-    background: #4285f4;
-    color: white;
-    padding: 12px 8px;
-    font-weight: bold;
-    text-align: center;
-    font-size: 0.9em;
-}
-.day-header.today {
-    background: #1a73e8;
-    border-bottom: 3px solid #fbbc04;
-}
-.event-cell {
-    background: var(--background-color, #1a1a2e);
-    padding: 2px;
-    min-height: 60px;
-    position: relative;
-    vertical-align: top;
-}
-.event-block {
-    background: rgba(66, 133, 244, 0.15);
-    border-left: 3px solid #4285f4;
-    padding: 4px 6px;
-    margin: 2px;
-    font-size: 0.82em;
-    border-radius: 2px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.event-block a {
-    color: #8ab4f8;
-    text-decoration: none;
-}
-.event-block a:hover {
-    text-decoration: underline;
-}
-.event-block small {
-    color: rgba(128, 128, 128, 0.8);
-    font-size: 0.85em;
-}
-.corner-cell {
-    background: var(--background-color, #1a1a2e);
-    border-right: 2px solid rgba(128, 128, 128, 0.3);
-}
-@media (max-width: 768px) {
-    .calendar-grid {
-        grid-template-columns: 50px repeat(5, 1fr);
-    }
-    .event-block { font-size: 0.75em; padding: 2px 4px; }
-    .day-header { padding: 8px 4px; font-size: 0.8em; }
-}
-</style>
-"""
-
-
 def calendar_page():
     """Render weekly calendar grid view."""
     calendar_service = st.session_state.get('_calendar_service')
@@ -170,8 +93,6 @@ def calendar_page():
             continue
 
     # Render grid with custom HTML
-    st.markdown(_CALENDAR_CSS, unsafe_allow_html=True)
-
     grid_html = '<div class="calendar-grid">'
 
     # Corner cell + day headers

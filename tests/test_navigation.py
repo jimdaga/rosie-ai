@@ -37,12 +37,12 @@ def test_all_page_functions_importable():
 
 
 def test_sidebar_has_branding():
-    """app.py sidebar has Rosie branding via st.logo."""
+    """app.py sidebar has Rosie branding via HTML brand logo."""
     from pathlib import Path
 
     source = Path("src/local_agent/app.py").read_text()
 
-    assert "st.logo" in source, "Sidebar must use st.logo for branding"
+    assert "brand-logo" in source, "Sidebar must use brand-logo CSS class for branding"
     assert "Rosie" in source, "Sidebar must show Rosie name"
 
 

@@ -5,17 +5,6 @@ import humanize
 from local_agent.query import QueryEngine
 from local_agent.storage.models import get_sync_state, get_todo_counts
 
-# Blue background for assistant avatar, subtle style for user
-_CHAT_CSS = """
-<style>
-/* Assistant avatar — blue background */
-div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from assistant"]) > div:first-child {
-    background-color: #4A90D9 !important;
-    border-radius: 0.5rem;
-}
-</style>
-"""
-
 _ASSISTANT_AVATAR = "🤖"
 
 
@@ -27,7 +16,6 @@ def _get_user_avatar():
 
 def chat_page():
     """Render chat page with assistant interface and stale data warning."""
-    st.markdown(_CHAT_CSS, unsafe_allow_html=True)
     st.title("Chat")
 
     # Import shared resources (cached, no circular import)

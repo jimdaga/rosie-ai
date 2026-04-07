@@ -29,20 +29,6 @@ def home_page():
     vector_store = get_vector_store()
     conn = get_services()[0]
 
-    # Task buttons left-aligned; header nav buttons right-aligned; past event styling
-    st.markdown(
-        "<style>"
-        "[data-testid='stLayoutWrapper'] > [data-testid='stVerticalBlock'] > [data-testid='stElementContainer'] [data-testid='stButton'] button[kind='tertiary'],"
-        " [data-testid='stLayoutWrapper'] > [data-testid='stVerticalBlock'] > [data-testid='stElementContainer'] [data-testid='stButton'] button[kind='tertiary'] > div"
-        " { text-align: left; justify-content: flex-start; }"
-        " [data-testid='stColumn']:last-child > [data-testid='stVerticalBlock'] > [data-testid='stElementContainer']"
-        " { align-self: flex-end; }"
-        " .past-event { opacity: 0.35; }"
-        " .past-event a { color: rgba(128,128,128,0.8) !important; }"
-        "</style>",
-        unsafe_allow_html=True,
-    )
-
     # --- Header row ---
     st.title("Dashboard")
     st.caption("Overview of your knowledge base and tasks")
@@ -98,7 +84,7 @@ def home_page():
         with col:
             with st.container(border=True):
                 st.caption(label)
-                st.markdown(f"<span style='font-size:1.5rem;font-weight:600;color:var(--text-color);'>{value}</span>",
+                st.markdown(f"<span style='font-size:var(--text-display);font-weight:600;color:var(--text-primary);'>{value}</span>",
                             unsafe_allow_html=True)
 
     st.write("")
@@ -145,7 +131,7 @@ def home_page():
                 except Exception:
                     pending_count = 0
                 if pending_count > 0:
-                    st.markdown(f"<strong>Recent Tasks</strong> &nbsp;<span style='background:#4A90D9;color:white;padding:2px 8px;border-radius:12px;font-size:12px;'>{pending_count} new</span>", unsafe_allow_html=True)
+                    st.markdown(f"<strong>Recent Tasks</strong> &nbsp;<span style='background:var(--primary-blue);color:white;padding:2px 8px;border-radius:12px;font-size:var(--text-label);'>{pending_count} new</span>", unsafe_allow_html=True)
                 else:
                     st.markdown("**Recent Tasks**")
             with _rt_r:
@@ -165,8 +151,7 @@ def home_page():
                         st.switch_page(st.session_state["_page_tasks"])
             else:
                 st.markdown(
-                    "<div style='text-align: center; opacity: 0.5; padding: 1rem 0;'>"
-                    "No tasks yet.</div>",
+                    "<div class='empty-state'>No tasks yet</div>",
                     unsafe_allow_html=True,
                 )
 
@@ -240,7 +225,7 @@ def _render_calendar_tile(conn):
 
                 css_class = "past-event" if is_past else ""
                 time_weight = "" if is_past else "font-weight:600;"
-                dur_str = f"<span style='font-size:0.85em;color:rgba(128,128,128,0.8);'>{duration}min</span>" if duration > 0 and time_str != "All day" else ""
+                dur_str = f"<span style='font-size:0.85em;color:var(--text-secondary);'>{duration}min</span>" if duration > 0 and time_str != "All day" else ""
                 title_html = f"<a href='{html_link}' target='_blank' rel='noopener noreferrer'>{summary}</a>" if html_link else summary
 
                 st.markdown(
@@ -253,8 +238,7 @@ def _render_calendar_tile(conn):
                 )
         else:
             st.markdown(
-                "<div style='text-align:center; opacity:0.5; padding:1rem 0;'>"
-                "No Events Today</div>",
+                "<div class='empty-state'>No upcoming events</div>",
                 unsafe_allow_html=True
             )
 

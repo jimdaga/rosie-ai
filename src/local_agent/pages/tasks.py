@@ -53,50 +53,10 @@ def _render_suggestions_section(conn):
     st.divider()
 
 
-# Compact task list styling: tighter rows, left-aligned priority badges
-_TASK_LIST_CSS = """
-<style>
-/* Tighten spacing between task rows */
-div[data-testid="stVerticalBlock"] > div[data-testid="stVerticalBlockBorderWrapper"] {
-    margin-bottom: 0px;
-}
-div[data-testid="stVerticalBlock"] > div:has(> div > button[kind]) {
-    margin-bottom: -8px;
-}
-/* Detail column visual separator */
-div[data-testid="stColumn"]:last-child {
-    border-left: 2px solid rgba(128, 128, 128, 0.25);
-    padding-left: 1.5rem !important;
-}
-/* Left-align task buttons and remove border for clean row look */
-div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid^="stBaseButton"] {
-    display: flex !important;
-    justify-content: flex-start !important;
-    text-align: left !important;
-    padding-left: 0.75rem !important;
-    border: none !important;
-    background: transparent !important;
-    border-radius: 0.5rem !important;
-}
-div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid^="stBaseButton"] > div {
-    justify-content: flex-start !important;
-}
-div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid^="stBaseButton"]:hover {
-    background: rgba(128, 128, 128, 0.15) !important;
-}
-div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid="stBaseButton-primary"] {
-    background: rgba(128, 128, 128, 0.2) !important;
-}
-</style>
-"""
-
-
 def tasks_page():
     """Render enhanced tasks page with side-panel layout, filter tabs, detail view, and notes."""
     from local_agent.resources import get_services
     conn = get_services()[0]
-
-    st.markdown(_TASK_LIST_CSS, unsafe_allow_html=True)
 
     # Initialize session state — default to no selection
     if "selected_task_id" not in st.session_state:
