@@ -175,7 +175,7 @@ st.markdown("""
 }
 [data-testid="stSidebarUserContent"] {
     flex-shrink: 0;
-    padding: 0.5rem 1rem;
+    padding: 0.5rem 1rem 1.5rem;
     border-top: 1px solid rgba(49, 51, 63, 0.15);
 }
 
