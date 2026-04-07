@@ -9,6 +9,7 @@ from local_agent.storage.models import (
     get_sync_state, get_todo_counts,
     list_todos as db_list_todos,
     create_todo as db_create_todo,
+    get_suggestion_count,
 )
 from local_agent.calendar.client import (
     fetch_today_events, fetch_upcoming_events,
@@ -105,9 +106,13 @@ def home_page():
 
     with col_tasks:
         with st.container(border=True):
-            _rt_l, _rt_r = st.columns([3, 2], vertical_alignment="center")
+            _rt_l, _rt_badge, _rt_r = st.columns([3, 1, 1], vertical_alignment="center")
             with _rt_l:
                 st.markdown("**Recent Tasks**")
+            with _rt_badge:
+                pending_count = get_suggestion_count(conn, status='pending')
+                if pending_count > 0:
+                    st.markdown(f"<span style='background:#4A90D9;color:white;padding:2px 8px;border-radius:12px;font-size:12px;'>{pending_count} new</span>", unsafe_allow_html=True)
             with _rt_r:
                 if st.button("View all →", key="nav_tasks", type="tertiary"):
                     st.session_state.selected_task_id = None
