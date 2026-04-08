@@ -1,347 +1,502 @@
 # Pitfalls Research
 
-**Domain:** Adding tile-based UI, calendar integration, and agentic features to existing Streamlit + SQLite RAG chatbot
-**Researched:** 2026-04-03
+**Domain:** v3.0 Integrations - Adding Jira Cloud, GitHub, Settings, Scheduled Agents, and Repo Publishing
+**Researched:** 2026-04-08
 **Confidence:** HIGH
+
+This document focuses on pitfalls specific to v3.0 features. For v1.0-v2.0 pitfalls (UI, calendar, agentic behavior foundations), see git history.
 
 ## Critical Pitfalls
 
-### Pitfall 1: Widget State Loss Between Multi-Page Navigation
+### Pitfall 1: Jira Cloud vs Data Center Authentication Confusion
 
 **What goes wrong:**
-When users navigate between Streamlit pages (e.g., from chat to tasks page and back), widget values and form inputs are lost. Session state is overridden when you leave a page and return, causing users to lose their work-in-progress.
+Developers attempt to use Personal Access Tokens (PATs) with Jira Cloud REST API, causing authentication to fail with 401 errors. Jira Cloud requires API tokens with Basic auth (email + token), while PATs only work with Data Center/Server deployments using Bearer auth.
 
 **Why it happens:**
-Streamlit deletes data for any widgets that were not rendered at the end of an app run. Widget-bound state (using a `key` parameter) is tied to the widget's presence on the page. When you navigate away, the widget disappears, and Streamlit clears its state.
+Documentation often conflates "Jira API" without distinguishing Cloud vs Data Center, and the term "Personal Access Token" appears in both contexts with completely different authentication flows.
 
 **How to avoid:**
-Use separate storage keys in `st.session_state` to save values independently from widgets. Use a temporary key pattern with underscore prefix (like `_my_key`) for the widget itself, then copy the value to a persistent key without the underscore. For critical widgets that must persist across pages, consider placing them in the entrypoint file which executes on every rerun.
+- Verify you're using Jira Cloud (not Data Center/Server) before implementation
+- For Jira Cloud: use API tokens (created from Atlassian account settings) with Basic auth: `base64(email:api_token)`
+- Never use Bearer auth with Jira Cloud - it will fail
+- Store API tokens immediately upon creation - Jira won't display them again
 
 **Warning signs:**
-- Users complain about losing typed text when switching pages
-- Task notes disappear when navigating to chat and back
-- Form fields reset unexpectedly
-- Inconsistent state between what's displayed and what's stored
+- 401 errors despite "correct" credentials
+- Authorization headers with "Bearer" prefix for Jira Cloud
+- CAPTCHA triggering after multiple failed auth attempts (blocks all API access until resolved)
 
 **Phase to address:**
-Phase 1 (Tile UI Redesign) - Establish session state management patterns before building multi-page features.
+Phase 1 (Jira Integration Setup) - establish correct auth pattern before building features on top
 
 ---
 
-### Pitfall 2: Streamlit Rerun Performance Degradation with Large Session State
+### Pitfall 2: Jira Cloud Username/Email Deprecation
 
 **What goes wrong:**
-As session state grows (chat history, task lists, calendar events), every Streamlit rerun becomes slower. The entire script re-executes on every interaction, and large session state objects (especially if they contain 10-15 GB of data or extensive message histories) cause noticeable lag and slowdown.
+Code attempts to identify users by email or username, but Jira Cloud API only returns `accountId` fields. Email fields return empty/null unless the user has explicitly made their email public in profile settings.
 
 **Why it happens:**
-Streamlit's reactive model re-executes the entire script on every user interaction. Large objects in session state are held in memory and processed on each rerun. Without caching, expensive operations (like database queries or LLM calls) are repeated unnecessarily.
+This change happened in April 2019 for GDPR compliance, but many tutorials and examples still reference the old username/email patterns.
 
 **How to avoid:**
-1. Use `@st.cache_data` and `@st.cache_resource` aggressively for expensive operations
-2. Limit the size of session state - paginate chat history, don't store entire datasets
-3. Store large objects in SQLite/ChromaDB, not session state - only cache lightweight references
-4. Implement lazy loading - fetch data only when needed, not on every rerun
-5. Consider using callbacks instead of manual `st.rerun()` calls for better performance
-6. Use containers as an alternative to excessive reruns
+- Always use `accountId` as the user identifier (not email, username, or userKey)
+- For JQL queries filtering by user, use `accountId` not email
+- If displaying user info, fetch full user objects via `/rest/api/3/user?accountId=X` to get display names
+- Never assume email addresses are available from assignee/reporter fields
 
 **Warning signs:**
-- Noticeable delay when clicking buttons or switching pages
-- UI feels sluggish or unresponsive
-- Browser tab consumes excessive memory
-- Streamlit shows "Running..." status for several seconds on simple interactions
+- Empty/null email fields in API responses
+- JQL queries by email returning no results
+- User identification logic breaks when users change their privacy settings
 
 **Phase to address:**
-Phase 1 (Tile UI Redesign) and Phase 2 (Task Management) - Implement caching and lazy loading patterns early to prevent accumulation of performance debt.
+Phase 1 (Jira Integration Data Model) - design schema around accountId from the start to avoid migration
 
 ---
 
-### Pitfall 3: Memory Leak from Unclosed Streamlit Sessions
+### Pitfall 3: GitHub REST API Rate Limit Exhaustion from Polling
 
 **What goes wrong:**
-Session state persists in memory even after users close their browser tabs, causing memory usage to increase over time until the application becomes unstable or crashes.
+Polling multiple repositories every 1-5 minutes quickly exhausts the 5,000 requests/hour limit (authenticated), causing 429 errors and stale data. Teams monitoring 1500+ repos hit limits in minutes.
 
 **Why it happens:**
-Streamlit (as of September 2025) has a confirmed bug where session state is never cleaned up after tabs are closed. Each user session allocates memory that is never released, leading to unbounded memory growth.
+Each repo check requires multiple endpoints (commits, PRs, issues), and developers underestimate the multiplication factor (10 repos × 3 endpoints × 12 checks/hour = 360 requests/hour minimum).
 
 **How to avoid:**
-1. Restart the Streamlit server periodically (daily cron job)
-2. Monitor memory usage and set up alerts
-3. Implement session timeout mechanisms at the application level
-4. Keep session state as small as possible (minimize what's stored)
-5. Consider running Streamlit in a containerized environment with memory limits
-6. Follow the bug tracker for official fixes: GitHub issue #12506
+- Use webhooks instead of polling for real-time events (webhooks don't count against rate limits)
+- If polling is required: use conditional requests with ETags - 304 responses don't count against primary rate limit
+- Implement differentiated polling intervals: active PRs every 5 min, stale repos every 30+ min
+- Always check `X-RateLimit-Remaining` and `X-RateLimit-Reset` headers before making requests
+- Make requests serially (not concurrent) with 1+ second gaps for write operations
+- Consider GraphQL API for complex queries - can fetch multiple repos' data in a single request
 
 **Warning signs:**
-- Streamlit process memory usage grows continuously
-- Out of memory errors after days of uptime
-- Performance degrades over time, improving after restart
-- `top` or `htop` shows Streamlit process consuming multiple GB of RAM
+- 429 "Rate limit exceeded" responses
+- `X-RateLimit-Remaining` header approaching 0
+- Monitoring gaps/stale data during peak hours
 
 **Phase to address:**
-Phase 0 (Infrastructure Setup) - Implement monitoring and automatic restarts before launch.
+Phase 1 (GitHub Integration Architecture) - choose webhook vs polling strategy before implementation
 
 ---
 
-### Pitfall 4: Claude API Cost Explosion from Runaway Agentic Loops
+### Pitfall 4: Streamlit secrets.toml Committed to Git
 
 **What goes wrong:**
-Agentic tool use creates infinite loops or excessively long execution chains, consuming 10x to 100x more tokens than typical chat. A single uncapped agentic task can burn through daily budgets in minutes. Users have reported burning through entire 5-hour session limits in under 90 minutes since March 2026.
+`.streamlit/secrets.toml` containing API tokens, database credentials, and OAuth secrets gets committed to version control, exposing credentials in git history.
 
 **Why it happens:**
-Agentic loops read files, generate edits, execute commands, and re-read files to verify results. Each turn accumulates more context, making subsequent turns heavier. Without explicit stopping conditions or turn limits, the agent continues indefinitely. Long single-thread sessions are the most expensive way to work with Claude.
+The file is created in the project directory during development, and developers forget to add it to `.gitignore` before the first commit. It's stored as plain text for developer convenience.
 
 **How to avoid:**
-1. Configure hard limits in agent settings: maximum turns per session, maximum tokens per request, timeout duration
-2. Implement observer loop prevention with multi-layer guards (5-layer guard recommended)
-3. Add hooks that can short-circuit the loop by rejecting tool calls before execution
-4. Set budget caps in `~/.claude/settings.json` to prevent runaway loops - any cap beats having none
-5. For CI/CD pipelines, this is non-negotiable - never run uncapped headless agents triggered on every commit
-6. Implement memory throttling and tail sampling to prevent context explosion
-7. Monitor token usage in real-time and alert when thresholds are exceeded
+- Add `.streamlit/secrets.toml` to `.gitignore` BEFORE creating the file
+- Use `git status` before every commit to verify no secrets are staged
+- Enable GitHub secret scanning and push protection in repository settings
+- Set up pre-commit hooks with tools like `gitleaks` or `git-secrets` to block commits containing credentials
+- For local development, maintain a `secrets.toml.example` with placeholder values in the repo
 
 **Warning signs:**
-- Claude API costs spike unexpectedly
-- Single conversations consume thousands of API calls
-- Agent appears to repeat similar actions multiple times
-- Execution time far exceeds expectations
-- Rate limit errors (429) or quota exhaustion
+- `.streamlit/secrets.toml` appears in `git status` untracked files
+- Pre-commit hooks fail with "potential secret detected"
+- GitHub sends email alert about exposed token
 
 **Phase to address:**
-Phase 3 (Agentic Behavior) - Implement cost controls and loop prevention BEFORE enabling autonomous actions.
+Phase 0 (Repo Cleanup & Publish Prep) - verify `.gitignore` is correct before any credential creation
 
 ---
 
-### Pitfall 5: Google Calendar API Sync Token Invalidation Without Fallback
+### Pitfall 5: Git History Contains Secrets Even After Deletion
 
 **What goes wrong:**
-Your incremental sync breaks with a 410 error ("Sync token is no longer valid"), but the application doesn't handle it, causing calendar integration to stop working silently. Users don't see calendar data and aren't notified of the failure.
+After discovering committed secrets, developers delete the file and commit the deletion, assuming the secret is removed. However, the secret remains in git history forever, accessible via any past commit.
 
 **Why it happens:**
-Sync tokens can be invalidated by the server for various reasons: token expiration, ACL changes, or internal Google changes. This is a normal part of the API lifecycle. The API returns a 410 ("Gone") status code when this happens, indicating a full sync is required.
+Git is a version control system that preserves all history. Deleting a file only adds a new commit removing it from the current state - old commits still contain the secret.
 
 **How to avoid:**
-1. Implement explicit 410 error handling: catch the error, wipe local sync state, and perform a full re-sync
-2. Store the sync token persistently in SQLite, not just in memory
-3. Implement a periodic full sync (e.g., once per week) as a safety mechanism, independent of incremental sync
-4. Log sync token invalidation events for monitoring
-5. Show user-visible status when re-syncing ("Re-syncing calendar...")
-6. Test token invalidation scenarios: delete and regenerate sync tokens manually
+- Assume any secret committed is permanently compromised - rotate it immediately
+- Use `git-filter-repo` (not `git filter-branch`, which is deprecated due to pitfalls) to rewrite history and remove secrets
+- Take a full backup before running `git-filter-repo` - history rewrites are dangerous
+- Coordinate with all collaborators before force-pushing - they'll need to re-clone
+- After history rewrite, force-push with `--force-with-lease` (safer than `--force`)
+- High risk of recontamination - ensure the secret source (like hardcoded values) is removed before rewriting history
 
 **Warning signs:**
-- Calendar events stop appearing in the UI
-- No new events show up even though they exist in Google Calendar
-- Logs show 410 errors
-- Last successful sync timestamp is old (hours or days)
-- Sync token is present but sync isn't working
+- GitHub secret scanning alerts persist after "deleting" the file
+- Old commits accessible via commit hash still show secrets
+- Collaborators have divergent history after force-push
 
 **Phase to address:**
-Phase 4 (Calendar Integration) - Build sync token management and error handling from the start, not as an afterthought.
+Phase 0 (Repo Cleanup & Publish Prep) - audit full git history BEFORE publishing repository
 
 ---
 
-### Pitfall 6: Google OAuth Refresh Token Expiration Without Re-authentication Flow
+### Pitfall 6: Streamlit Background Thread Context Loss
 
 **What goes wrong:**
-After adding calendar scope to an existing app that only had Gmail/Docs access, the refresh token expires or is revoked, but the app doesn't prompt users to re-authenticate. Calendar features silently fail while other features continue working.
+Background threads (e.g., APScheduler jobs, daemon sync threads) raise "Thread 'X': missing ScriptContext" errors and cannot access `st.session_state` or call Streamlit functions, causing scheduled agents to fail silently or crash.
 
 **Why it happens:**
-Refresh tokens expire if unused for 6 months, or when users change their password (for Gmail scopes). Adding new OAuth scopes to an existing token doesn't automatically grant those scopes - users must re-authenticate. There's also a limit of 50 refresh tokens per user per client; creating a new token invalidates the oldest without warning. If your OAuth consent screen is in "Testing" status, refresh tokens expire in 7 days.
+Streamlit's architecture relies on a synchronous, top-to-bottom script execution model with a ScriptContext that tracks the current request/session. Background threads don't inherit this context automatically.
 
 **How to avoid:**
-1. Detect expired/invalid refresh tokens: catch OAuth errors (401, invalid_grant) and trigger re-authentication
-2. When adding new scopes, implement incremental authorization: request the new scope when needed, not upfront
-3. Upgrade OAuth consent screen from "Testing" to "Production" status to prevent 7-day expiration
-4. Implement a graceful re-authentication flow: detect the error, explain to the user, redirect to OAuth consent
-5. Store and monitor refresh token age - proactively warn users before expiration
-6. Test scope addition scenarios: add calendar scope to existing app and verify it triggers re-auth
+- Use `from streamlit.runtime.scriptrunner import add_script_run_ctx` to attach context to threads
+- Call `add_script_run_ctx(thread)` immediately after creating the thread, before `.start()`
+- For APScheduler: wrap job functions to re-establish context on each execution
+- Use thread-safe data structures (like `queue.Queue`) to pass results from background threads to main thread
+- For SQLite in background threads: create separate connections (SQLite objects can't cross thread boundaries)
+- Consider fragments with `st.fragment(run_every="10s")` for simpler use cases instead of custom threading
+- Note: Streamlit 1.55.0 (2026) introduced `st.App` with ASGI support, enabling better integration patterns
 
 **Warning signs:**
-- Calendar features don't work but Gmail/Docs ingestion continues
-- OAuth errors in logs: "Token has been expired or revoked"
-- User sees no prompt to authorize calendar access
-- Different features have different authentication states
-- Testing environment works but production fails (due to Testing vs Production consent screen status)
+- "Missing ScriptContext" errors in logs
+- Background threads run but don't update UI
+- `st.session_state` raises KeyError from background threads
+- App freezes or becomes unresponsive
 
 **Phase to address:**
-Phase 4 (Calendar Integration) - Implement incremental authorization and refresh token monitoring before launching calendar features.
+Phase 2 (AI Scheduled Agents) - establish thread context pattern during agent infrastructure setup
 
 ---
 
-### Pitfall 7: SQLite Write Conflicts from Concurrent Calendar and Email Ingestion
+### Pitfall 7: APScheduler Multiple Instance Proliferation
 
 **What goes wrong:**
-Background processes for email ingestion and calendar sync both try to write to SQLite simultaneously, causing "database is locked" errors. One or both processes fail silently, leading to missing data.
+In multi-process deployments (e.g., gunicorn with workers, or accidental duplicate processes), each process starts its own APScheduler instance, causing duplicate job execution - scheduled agents run 2x, 3x, or more times.
 
 **Why it happens:**
-SQLite only supports one writer at a time per database file. Without WAL (Write-Ahead Logging) mode, readers block writers and vice versa. With WAL mode, you get concurrent reads but still only one concurrent writer. If calendar sync and email ingestion both write at the same instant, one will fail with SQLITE_BUSY.
+Streamlit apps restart on code changes, and if cleanup isn't handled properly, old scheduler instances persist. Multi-worker deployments spawn separate schedulers in each worker process.
 
 **How to avoid:**
-1. Enable WAL mode immediately: `PRAGMA journal_mode=WAL` - this allows concurrent reads during writes
-2. Implement retry logic with exponential backoff for write operations
-3. Use connection pooling with appropriate timeout settings
-4. Batch writes where possible to reduce lock contention
-5. Consider using a task queue (like Python's `queue.Queue`) to serialize writes
-6. Set `busy_timeout` to a reasonable value (e.g., 5000ms) to allow automatic retry
-7. Monitor for SQLITE_BUSY errors and alert if frequency is high
+- Use singleton pattern for scheduler initialization - check if scheduler already exists before creating
+- Store scheduler state outside the main script (e.g., in a module imported once)
+- For production: use `BackgroundScheduler` with job persistence (e.g., SQLAlchemy jobstore)
+- Set `max_instances=1` on job definitions to prevent concurrent runs
+- Add `misfire_grace_time` to handle jobs that miss their scheduled time
+- Monitor scheduler health - APScheduler jobs cannot recover from database connection loss automatically
+
+**Warning signs:**
+- Duplicate notifications or API calls at scheduled times
+- Multiple "job started" log entries for single scheduled event
+- Database lock errors from concurrent job execution
+- Jobs execute during code reload/restart
+
+**Phase to address:**
+Phase 2 (AI Scheduled Agents Infrastructure) - implement singleton scheduler before adding jobs
+
+---
+
+### Pitfall 8: Streamlit Session State Lost on Page Reload
+
+**What goes wrong:**
+Background tasks complete successfully and update `st.session_state`, but when the user refreshes the browser, all state is lost and task results disappear. Users must re-run long-running tasks.
+
+**Why it happens:**
+Streamlit's `st.session_state` is session-scoped and memory-only - browser refresh creates a new session ID, discarding all state. Session State is explicitly not persisted across server crashes or page reloads.
+
+**How to avoid:**
+- Persist critical data (task results, agent outputs) to SQLite, not just session_state
+- Use `st.cache_data` with TTL for task results that should survive refreshes
+- Display "task completed" notifications from database records, not session state
+- For scheduled agents: store outputs in `agent_results` table with timestamps
+- Consider fragments for displaying persisted results: `st.fragment()` can query DB on each render
+- Never rely on session_state for anything that must survive >1 session
+
+**Warning signs:**
+- Users report "lost work" after browser refresh
+- Background task results vanish on page navigation
+- Settings/config lost when user returns later
+- Scheduled agent outputs only visible during the session they ran
+
+**Phase to address:**
+Phase 2 (AI Scheduled Agents) - design persistent storage for agent results from the start
+
+---
+
+### Pitfall 9: SQLite Database Lock Errors from Concurrent Integration Writes
+
+**What goes wrong:**
+Multiple integrations (Gmail sync, Jira sync, GitHub sync) writing to SQLite concurrently causes `sqlite3.OperationalError: database is locked` errors. Writes fail, data is lost, and sync becomes unreliable.
+
+**Why it happens:**
+SQLite uses database-level locking - only one writer at a time. Default journal mode serializes writes strictly, causing timeouts when multiple threads/integrations attempt simultaneous writes.
+
+**How to avoid:**
+- Enable Write-Ahead Logging (WAL) mode: `cursor.execute('PRAGMA journal_mode = WAL')` - allows concurrent reads and doesn't block readers during writes
+- Increase timeout from default 5 seconds: `sqlite3.connect(db_path, timeout=30.0)`
+- Use thread-local connections: each integration thread should have its own `sqlite3.connect()` instance
+- Implement retry logic with exponential backoff for `SQLITE_BUSY` errors
+- For scheduled agents: stagger execution times to reduce write concurrency (e.g., Jira every 5 min, GitHub every 7 min, Gmail every 3 min)
+- Consider queue-based architecture (SQLite Worker pattern) where a single thread handles all writes
 
 **Warning signs:**
 - "Database is locked" errors in logs
-- Sporadic missing emails or calendar events
-- Higher failure rate when both ingestion processes run simultaneously
-- SQLITE_BUSY errors correlate with concurrent operations
-- Data appears in Google but not in local database
+- Integration sync failures under concurrent load
+- Missing records after sync completes
+- Performance degradation as integration count increases
 
 **Phase to address:**
-Phase 0 (Infrastructure Setup) - Enable WAL mode and implement retry logic before adding calendar sync.
+Phase 1 (Multi-Integration Foundation) - configure WAL mode and connection strategy before adding 2nd integration
 
 ---
 
-### Pitfall 8: ChromaDB Performance Degradation Under Concurrent Queries
+### Pitfall 10: Expired API Token Crashes Without Graceful Recovery
 
 **What goes wrong:**
-When multiple users query the RAG system simultaneously (or when background ingestion runs during user queries), ChromaDB response times spike and become inconsistent. The tile-based UI feels slow and unresponsive when multiple tiles load data concurrently.
+API tokens expire (Jira/GitHub tokens can be revoked or expire based on org policy), causing 401 errors that crash sync loops, leaving the app in a broken state with no clear recovery path for users.
 
 **Why it happens:**
-ChromaDB's underlying SQLite database has single-writer limitations, and concurrent queries can exhaust temporary disk space. When concurrency increases (many tiles loading simultaneously), performance drops sharply due to SQLite's file-level locking.
+Token expiration is treated as a fatal error rather than a recoverable state. No proactive refresh logic exists, and error handling doesn't distinguish "expired token" from other auth failures.
 
 **How to avoid:**
-1. Ensure WAL mode is enabled for ChromaDB's SQLite backend
-2. Limit concurrent tile data fetches - load tiles sequentially or in small batches, not all at once
-3. Cache ChromaDB query results aggressively using `@st.cache_data`
-4. Implement query timeout limits to prevent long-running queries from blocking others
-5. Consider pre-computing common queries during ingestion rather than at query time
-6. Monitor disk space usage, especially temporary storage during queries
-7. For production with heavy concurrency, consider migrating to ChromaDB with an external database backend
+- Implement custom exception hierarchy: `TokenExpiredError`, `TokenInvalidError`, `TokenRefreshError`
+- Check token validity proactively before critical operations (if API supports introspection)
+- Handle 401 responses distinctly: log to UI-visible error state, prompt user to re-enter token
+- Store token creation timestamp and warn users X days before typical expiration
+- Never crash on auth errors - degrade gracefully (show stale data + error banner)
+- Provide in-app token rotation UI: "Token expired - click here to update"
+- For background agents: disable agent and create notification rather than infinite retry loops
 
 **Warning signs:**
-- Tile loading times vary wildly (sometimes fast, sometimes slow)
-- Performance degrades when multiple users access the app
-- Temporary disk space fills up during queries
-- ChromaDB query latency spikes during background ingestion
-- Users see stale data because queries timeout
+- 401 errors causing app crashes or infinite error loops
+- No user-facing indication of auth problems
+- Background sync stops silently without notification
+- Token refresh requires app restart or code changes
 
 **Phase to address:**
-Phase 1 (Tile UI Redesign) - Implement query caching and concurrent request limiting before building multi-tile dashboard.
+Phase 1 (Settings Page - Credential Management) - build token lifecycle handling into settings UI
 
 ---
 
-### Pitfall 9: Streamlit Tile Layout Breaks on Mobile/Responsive Breakpoints
+### Pitfall 11: Jira JQL Pagination Defaults Fetch Only First 50 Issues
 
 **What goes wrong:**
-The carefully designed tile-based dashboard looks great on desktop but breaks on mobile or different screen sizes. Tiles stack vertically in an unusable way, CSS-customized layouts misalign, or tiles overlap.
+JQL queries return incomplete results because pagination isn't implemented. Only first 50 issues appear in the app (Jira's default `maxResults`), causing "missing sprint items" and incorrect metrics.
 
 **Why it happens:**
-Streamlit columns automatically stack vertically on mobile, which breaks grid-based layouts. There's no native control over mobile breakpoints for columns. Custom CSS that works on desktop can cause layouts to break on different screen sizes because Streamlit's responsive behavior is opinionated and hard to override.
+The Jira Cloud REST API enforces pagination, but developers treat `GET /rest/api/3/search?jql=...` as a single-call operation without checking `total` vs `maxResults` in the response.
 
 **How to avoid:**
-1. Test on multiple screen sizes early and often (don't wait until the end)
-2. Accept Streamlit's vertical stacking on mobile - design tiles to work well in vertical layout
-3. Use percentage-based column widths (`st.columns([3, 1])` ratios) rather than fixed widths
-4. Avoid deep nesting of columns (max 1 level) - Streamlit recommends not nesting more than once
-5. Use `layout="wide"` and column ratios to control desktop layout without breaking mobile
-6. If custom CSS is necessary, test breakpoints explicitly and use media queries
-7. Consider progressive enhancement: basic tiles for mobile, enhanced layout for desktop
-8. Avoid relying on third-party components like `streamlit-elements` unless mobile support is verified
+- Always implement pagination: use `startAt` and `maxResults` parameters in a loop
+- Check response `total` field - if `total > maxResults`, more pages exist
+- Legacy approach: increment `startAt` by `maxResults` until all results fetched
+- Enhanced approach (v3 API): use `nextPageToken` for cursor-based pagination (supports up to 5,000 issues)
+- Set reasonable `maxResults` (50-100) to balance API rate limits vs number of requests
+- Use field filtering (`fields=summary,status,assignee`) to reduce payload size and rate limit points consumed
 
 **Warning signs:**
-- Desktop looks good but mobile is unusable
-- Tiles overlap or misalign on window resize
-- Custom CSS works on your laptop but breaks on different screen sizes
-- Column ratios change unexpectedly at certain breakpoints
-- Users on smaller screens can't access all features
+- Sprint view shows exactly 50 issues when sprint has more
+- "Where's my issue?" user reports for items beyond page 1
+- Response JSON has `total: 127` but only 50 issues in results
+- Pagination implemented but stops at arbitrary page limit
 
 **Phase to address:**
-Phase 1 (Tile UI Redesign) - Design mobile-first or test mobile early, don't retrofit responsive design later.
+Phase 1 (Jira Integration - Data Fetching) - implement pagination in initial sync logic
 
 ---
 
-### Pitfall 10: Hallucinated Tool Calls from Claude Without API Verification
+### Pitfall 12: Jira Cloud Rate Limit Points System Misunderstanding
 
 **What goes wrong:**
-When implementing agentic features, Claude invents tool calls or API methods that don't exist in your codebase, causing runtime errors. The agent confidently calls `get_all_tasks(filter="incomplete")` when your actual function is `list_tasks(status="pending")`.
+Integration exceeds Jira Cloud's new points-based rate limits (enforced March 2026) despite making "fewer requests," causing 429 errors and service degradation.
 
 **Why it happens:**
-Claude operates on training data patterns rather than real-time documentation. When asked to implement a feature, it generates what a typical function might look like based on millions of codebases, not your actual API. Without explicit API signatures provided in the prompt, Claude fills in the gaps with plausible-sounding but incorrect code.
+Jira Cloud moved from simple request counting to a points-based model where each API call consumes points based on complexity - large payloads and complex queries cost more points. Developers optimize for "fewer requests" but ignore per-request point costs.
 
 **How to avoid:**
-1. Provide explicit API signatures in the system prompt before requesting tool use
-2. Explicitly state: "Only use these exact methods, do not invent or assume any other methods exist"
-3. Implement strict tool validation: verify tool calls against a schema before execution
-4. Use Claude's structured output features to enforce tool call schemas
-5. Allow Claude to say "I don't know" or "this tool doesn't exist" rather than hallucinating
-6. Ask Claude to cite which tools it's using and why before executing
-7. Implement a dry-run mode: show what the agent would do before doing it
-8. Use Context7 or similar tools to provide real-time documentation if available
+- Understand the points model: data returned, operation complexity, and server resources consumed determine cost
+- Use field filtering aggressively: `fields=summary,status` costs fewer points than fetching all fields
+- Leverage webhooks for events instead of polling (webhooks don't consume API points)
+- Cache responses using ETags and conditional headers (304 responses save points)
+- Monitor rate limit headers: `X-RateLimit-Remaining`, `X-RateLimit-Reset`
+- Handle 429 responses gracefully: respect `Retry-After` header, implement exponential backoff
+- Bulk operations are more efficient than individual calls (fewer round trips, better point efficiency)
+- JQL filters reduce points by limiting server-side processing
 
 **Warning signs:**
-- Runtime errors: `AttributeError: 'module' object has no attribute 'function_name'`
-- Tool calls with parameters that don't match your function signatures
-- Agent claims to have completed actions that didn't actually execute
-- Inconsistent tool call patterns (works sometimes, fails other times with same request)
-- Logs show attempts to call non-existent endpoints or methods
+- 429 errors despite "only" making 100 requests/hour
+- Rate limit headers show rapid point depletion
+- Complex queries (fetching all fields, no JQL filters) in tight loops
+- No caching or conditional request logic
 
 **Phase to address:**
-Phase 3 (Agentic Behavior) - Define strict tool schemas and validation before enabling autonomous actions.
+Phase 1 (Jira Integration Architecture) - design API usage pattern with points in mind
 
 ---
 
-### Pitfall 11: Google Calendar API Rate Limit Exceeded Without Exponential Backoff
+### Pitfall 13: GitHub GraphQL vs REST Misalignment
 
 **What goes wrong:**
-Calendar sync hits Google's per-minute quota limits (especially when syncing recurring events or large calendars), receives 403/429 errors, and fails completely instead of retrying gracefully. Users see incomplete calendar data or sync failures.
+Project starts with REST API for simplicity, but as monitoring scales (10+ repos, fetching PRs + commits + reviews), rate limits are exhausted. Switching to GraphQL mid-project requires significant refactoring.
 
 **Why it happens:**
-Google Calendar API has shifted to per-minute rate limiting (as of May 2021). Recurring events can generate many API calls when expanded. Pagination of large calendars requires multiple requests. Without exponential backoff, failed requests are not retried, and the sync process gives up.
+REST API is easier to start with (simpler authentication, better documentation examples), but doesn't scale well for complex data aggregation. GraphQL requires upfront learning but pays off at scale.
 
 **How to avoid:**
-1. Implement exponential backoff for all Calendar API calls - this is required for proper rate limiting handling
-2. Handle both 403 and 429 error codes as rate limit signals
-3. Batch operations where possible to reduce total API calls
-4. Use incremental sync (`syncToken`) instead of full sync to minimize API calls
-5. For recurring events, fetch unexpanded events and expand locally if possible
-6. Monitor API quota usage in Google Cloud Console to understand patterns
-7. Implement request throttling client-side to stay under limits proactively
-8. Set reasonable pagination limits (don't fetch 1000 events at once)
+- Choose API approach based on monitoring scope at project start:
+  - **Use REST** for: webhooks, simple queries (1-5 repos), file uploads, operations with good caching
+  - **Use GraphQL** for: monitoring 10+ repos, complex nested queries (PR + reviews + commits), need for precise field control
+- GraphQL advantages: multiple REST calls → single GraphQL request, reduces rate limit pressure
+- REST advantages: better HTTP caching, simpler for webhooks, easier debugging
+- 2026 best practice: hybrid approach - webhooks (REST) for events, GraphQL for data fetching
+- If monitoring orgs with 1500+ repos, GraphQL is essential to stay within limits
 
 **Warning signs:**
-- 403 or 429 errors in logs with "Calendar limits exceeded" or "Rate limit exceeded"
-- Incomplete calendar data (some events missing)
-- Sync succeeds for small calendars but fails for large ones
-- Sync works when run manually but fails during automated runs (concurrent usage)
-- Google Cloud Console shows quota violations
+- Monitoring 10+ repos with REST and hitting rate limits frequently
+- Complex data joins requiring 5+ sequential REST calls
+- Considering "just make more requests" as scaling strategy
+- Rate limit exhaustion despite conditional requests
 
 **Phase to address:**
-Phase 4 (Calendar Integration) - Implement rate limiting handling from day one, not after hitting limits in production.
+Phase 1 (GitHub Integration Architecture) - decide GraphQL vs REST before writing fetching logic
 
 ---
 
-### Pitfall 12: SQLite WAL Checkpoint Starvation from Long-Running Read Queries
+### Pitfall 14: Hardcoded Configuration in Streamlit App
 
 **What goes wrong:**
-The SQLite WAL (Write-Ahead Log) file grows without bound, consuming disk space and degrading read performance. Database operations become slower over time, and eventually the disk fills up.
+JQL filters, repo lists, sync intervals, and agent prompts are hardcoded in Python files. Users cannot customize behavior without editing code, and each user preference requires a code change + restart.
 
 **Why it happens:**
-If there's always at least one active read transaction, checkpoints cannot complete, and the WAL file grows indefinitely. The most common cause is long-running read transactions - when a prepared SELECT statement remains open without being reset or finalized. Streamlit's caching can inadvertently hold connections open across reruns.
+Settings UI is deferred as "nice to have," and developers hardcode values to "get it working first." Configuration grows organically in scattered constants across multiple files.
 
 **How to avoid:**
-1. Always close database connections and cursors explicitly
-2. Use context managers (`with` statements) for database operations to ensure cleanup
-3. Avoid holding cursors open across Streamlit reruns
-4. Set `PRAGMA wal_autocheckpoint` to a reasonable threshold (default is 1000 pages)
-5. Implement manual checkpointing on a schedule (e.g., hourly)
-6. Monitor WAL file size and alert if it exceeds thresholds
-7. Use connection pooling with maximum connection lifetime limits
-8. Test with realistic concurrency patterns to detect checkpoint starvation
+- Build settings page FIRST (before adding 2nd/3rd integration) to establish config pattern
+- Store all user preferences in SQLite `settings` table, not code constants
+- Provide sensible defaults but allow UI overrides for:
+  - JQL filters for sprint queries
+  - GitHub repo watch list
+  - Sync intervals per integration
+  - Agent schedules and prompts
+  - Notification preferences
+- Use `st.session_state` + database pattern: settings load once per session, writes persist to DB
+- Validate settings on save: test JQL syntax, verify repo access, validate cron expressions
+- Never require app restart for settings changes - re-initialize integrations on config save
 
 **Warning signs:**
-- `-wal` file size grows continuously
-- Read performance degrades over time
-- Disk space consumed by SQLite files increases unexpectedly
-- Checkpoints visible in logs but not completing
-- Database operations slow down as uptime increases
+- Constants like `JIRA_PROJECT = "PROJ"` scattered across files
+- "How do I change X?" user questions requiring code explanations
+- Each team member needs a fork with different hardcoded values
+- Settings changes require developer intervention
 
 **Phase to address:**
-Phase 0 (Infrastructure Setup) - Configure WAL properly and implement monitoring before adding concurrent operations.
+Phase 1 (Settings Page Foundation) - build settings infrastructure before integration complexity grows
+
+---
+
+### Pitfall 15: Repo Publishing Checklist Incompleteness
+
+**What goes wrong:**
+Repository is published to GitHub but contains embarrassing or problematic content: temp files, API tokens in old commits, internal company references, poor documentation, or missing LICENSE file.
+
+**Why it happens:**
+Publishing checklist is rushed or incomplete. Developers focus on "does it run?" and overlook "is it ready for public consumption?"
+
+**How to avoid:**
+Pre-publish checklist (Phase 0 - Repo Cleanup):
+- [ ] Audit full git history for secrets (use `gitleaks` or GitHub secret scanning)
+- [ ] Add comprehensive `.gitignore`: `*.pyc`, `__pycache__/`, `.env`, `.streamlit/secrets.toml`, `*.db`, `.vscode/`, `.DS_Store`
+- [ ] Remove internal references: company names, internal URLs, employee names (unless public contributors)
+- [ ] Review README: clear project description, installation steps, usage examples, screenshot/demo
+- [ ] Add LICENSE file (e.g., MIT, Apache 2.0) - required for open source
+- [ ] Add CONTRIBUTING.md if accepting contributions
+- [ ] Clean temp files: `*.tmp`, `test_*.db`, `scratch/`, `notes.txt`
+- [ ] Document environment variables needed: provide `.env.example` with placeholders
+- [ ] Test installation from scratch in fresh virtualenv
+- [ ] Set up GitHub Actions CI (optional but professional): linting, tests
+- [ ] Configure GitHub settings: description, topics, disable wiki if unused
+- [ ] Create initial GitHub release/tag if versioning
+
+**Warning signs:**
+- "How do I run this?" issues immediately after publishing
+- GitHub secret scanning alerts on first push
+- Embarrassing files discovered in public repo
+- No clear installation instructions
+
+**Phase to address:**
+Phase 0 (Repo Cleanup & Publish) - complete full checklist before `git push --force`
+
+---
+
+### Pitfall 16: Integration Data Inconsistency from Bidirectional Sync Conflicts
+
+**What goes wrong:**
+When Jira and GitHub both reference the same work item (e.g., Jira issue linked to GitHub PR), data updates in one system don't propagate to the other, causing stale/conflicting information displayed in the app.
+
+**Why it happens:**
+Bidirectional sync is significantly more complex than unidirectional polling. Requires conflict resolution logic, field mapping, and handling cases where the same data is modified in both systems simultaneously.
+
+**How to avoid:**
+- For v3.0: implement read-only integration - display data from each system separately, no write-back
+- If bidirectional sync needed later: implement conflict resolution mechanism (last-write-wins, user-prompted resolution, etc.)
+- Standardize error handling with normalization layer - application logic shouldn't depend on API-specific error formats
+- Display timestamps for all synced data: "Last updated from Jira: 2 min ago"
+- When displaying related items (Jira issue + GitHub PR), clearly indicate they're separate data sources
+- Implement "refresh" button per integration to manually trigger sync when data looks stale
+
+**Warning signs:**
+- Users report "data doesn't match" between app and Jira/GitHub
+- Stale data persists despite syncs completing
+- Conflicting status shown for same work item
+- No indication of when data was last synced
+
+**Phase to address:**
+Phase 1 (Integration Architecture) - decide sync direction and conflict handling strategy upfront
+
+---
+
+### Pitfall 17: Streamlit Server Restart Clears Background Task State
+
+**What goes wrong:**
+Scheduled agents are configured and running, but when Streamlit restarts (code change, manual restart, crash), all scheduled jobs are lost and don't resume automatically. Users must manually re-configure agents.
+
+**Why it happens:**
+APScheduler stores job definitions in memory by default. When the Python process terminates, all job state is lost. Streamlit's hot-reload on code changes kills the process.
+
+**How to avoid:**
+- Persist scheduler configuration to SQLite: store job definitions (schedule, prompt, enabled status) in `scheduled_agents` table
+- On app startup, check database for configured agents and re-register them with APScheduler
+- Use jobstore with persistence (e.g., SQLAlchemyJobStore) for APScheduler to survive restarts
+- Implement "Auto-start on launch" toggle for each agent in settings
+- Display agent status in UI: "Running", "Stopped", "Last run: X min ago"
+- Test restart scenarios: modify code, verify agents resume automatically
+
+**Warning signs:**
+- Agents stop running after code changes
+- "Why did my daily summary stop?" user questions
+- No jobs in APScheduler after restart despite database having configurations
+- Manual intervention needed to restart agents
+
+**Phase to address:**
+Phase 2 (AI Scheduled Agents) - implement persistence for job definitions from the start
+
+---
+
+### Pitfall 18: Missing No-Admin Jira Workarounds for End-User-Only Access
+
+**What goes wrong:**
+Features assume Jira admin privileges (creating webhooks, custom fields, automation rules), but user only has end-user access, causing "403 Forbidden" errors on setup attempts.
+
+**Why it happens:**
+Many Jira integration tutorials assume admin access. PAT auth doesn't automatically grant admin privileges - it inherits the creating user's permissions.
+
+**How to avoid:**
+- Design for end-user permissions only: use JQL queries, read issue data, no webhooks/automation
+- Test with a non-admin Jira account during development
+- For features requiring admin access, provide clear error: "This feature requires Jira admin privileges - contact your Jira administrator"
+- Document required permissions in README and settings page
+- Implement permission check on first sync: attempt to read user's permissions via `/rest/api/3/mypermissions`
+- Provide alternative approaches: polling instead of webhooks (since user can't create webhooks)
+
+**Warning signs:**
+- 403 errors when attempting to create webhooks or custom fields
+- User reports "I can see this in Jira but not in the app"
+- Features work for some users (admins) but not others (end-users)
+
+**Phase to address:**
+Phase 1 (Jira Integration Design) - verify all features work with end-user-only permissions
 
 ---
 
@@ -351,16 +506,18 @@ Shortcuts that seem reasonable but create long-term problems.
 
 | Shortcut | Immediate Benefit | Long-term Cost | When Acceptable |
 |----------|-------------------|----------------|-----------------|
-| Storing entire chat history in session state | Quick to implement, no DB queries | Memory bloat, slow reruns, memory leak exacerbation | MVP only - migrate to DB storage by Phase 2 |
-| Using st.rerun() instead of callbacks | Simpler logic flow | Performance degradation, harder to debug | Never for production - refactor to callbacks |
-| Skipping sync token persistence | Faster initial implementation | Full re-sync on every restart, API quota waste | Testing only - implement persistence before launch |
-| Polling Calendar API instead of incremental sync | Simpler code, no token management | Excessive API usage, rate limiting, slower sync | Never - incremental sync is required for production |
-| Single database connection shared across features | Avoids connection overhead | Write conflicts, deadlocks, hard to debug concurrency issues | Never - use connection pooling from the start |
-| Hardcoding OAuth scopes as "all Calendar access" | Works for everything | Fails verification, privacy concerns, users hesitate to authorize | Testing only - use minimal scopes in production |
-| Disabling WAL mode for "simplicity" | Easier to understand | Concurrency failures, poor performance | Never - enable WAL mode from day one |
-| Storing calendar events in session state only | No database schema needed | Lost on session restart, no historical queries possible | MVP prototype only - persist to DB by Phase 4 |
-| Using st.columns() without planning mobile layout | Faster desktop development | Broken mobile experience, hard to retrofit | Never - design mobile-first or test mobile early |
-| No rate limiting on agentic tool calls | Simpler agent code | Cost explosion, runaway loops, production disasters | Never - implement limits before enabling autonomy |
+| Polling instead of webhooks | Easier to implement, no server setup | Rate limit exhaustion, stale data, poor scalability | MVP with <5 repos, <10 min intervals |
+| Hardcoded JQL/repo lists | Faster initial development | Code changes for every user preference, scattered config | Never - settings UI should be phase 1 |
+| Single SQLite connection shared across threads | Simpler code, fewer objects | Database lock errors, data loss, scaling limits | Never with concurrent integrations |
+| No token expiration handling | Simpler auth logic | Silent failures, poor UX, no recovery path | Never - auth failures are inevitable |
+| Storing agent results only in session_state | Easy state management | Data loss on refresh, no history, no debugging | Never - always persist task results |
+| Using REST for 50+ repo monitoring | Familiar API, easier debugging | Rate limit exhaustion, slow queries | Use GraphQL for >10 repos |
+| Skipping WAL mode for SQLite | Default configuration | Write conflicts with 2+ integrations | Never with concurrent writes |
+| No pagination for Jira queries | Simpler code, fewer requests | Missing data, incorrect metrics | Never - always paginate |
+| Background threads without add_script_run_ctx | Works in simple cases | ScriptContext errors, unreliable state access | Never - always add context |
+| In-memory only APScheduler | Easier setup | Jobs lost on restart, manual reconfiguration | Never - persist job definitions |
+
+---
 
 ## Integration Gotchas
 
@@ -368,17 +525,22 @@ Common mistakes when connecting to external services.
 
 | Integration | Common Mistake | Correct Approach |
 |-------------|----------------|------------------|
-| Google Calendar API | Assuming sync tokens never expire | Implement 410 error handling with automatic full re-sync fallback |
-| Google Calendar API | Fetching recurring events without pagination | Use pagination, handle `nextPageToken`, implement rate limit backoff |
-| Google OAuth | Adding new scopes without re-authentication | Implement incremental authorization flow and detect scope mismatches |
-| Google OAuth | Testing-status consent screen in production | Upgrade to Production status to avoid 7-day token expiration |
-| Claude API (tool_use) | Letting Claude invent tool signatures | Provide explicit schemas in system prompt, validate before execution |
-| Claude API (tool_use) | No turn limits or timeout on agentic loops | Configure hard limits, implement circuit breakers, monitor token usage |
-| Claude via Vertex AI | Assuming same rate limits as direct API | Check Vertex AI specific quotas, which may differ from Anthropic's direct API |
-| ChromaDB | Assuming unlimited concurrent queries | Enable WAL mode, implement query caching, limit concurrent requests |
-| SQLite (general) | Opening connections without closing them | Use context managers, set connection timeouts, implement pooling |
-| Streamlit session state | Treating it like a persistent database | Store only lightweight references, persist data to SQLite/ChromaDB |
-| Streamlit multi-page | Assuming widget state persists across navigation | Use separate storage keys, decouple widget keys from data keys |
+| Jira Cloud | Using PAT auth or Bearer tokens | Use API tokens with Basic auth: `base64(email:api_token)` |
+| Jira Cloud | Identifying users by email | Always use `accountId` - email may be private/null |
+| Jira Cloud | Fetching all JQL results in one call | Implement pagination with `startAt`/`maxResults` or `nextPageToken` |
+| Jira Cloud | Ignoring points-based rate limits | Use field filtering, caching, webhooks to reduce point consumption |
+| Jira Cloud | Assuming admin access for webhooks | Design for end-user permissions - use polling, not webhooks |
+| GitHub | Polling for every update | Use webhooks for events, save polling for data aggregation |
+| GitHub | Using REST for 50+ repo monitoring | Switch to GraphQL for multi-repo queries to reduce requests |
+| GitHub | Ignoring ETag headers | Implement conditional requests - 304 responses don't count against limits |
+| Streamlit | Storing secrets in session_state | Use `st.secrets` from `.streamlit/secrets.toml` (and .gitignore it) |
+| Streamlit | Background threads without context | Always call `add_script_run_ctx(thread)` before `thread.start()` |
+| APScheduler | Creating scheduler in main script | Use singleton pattern, module-level scheduler to prevent duplicates |
+| APScheduler | No job persistence | Store job definitions in DB, re-register on startup |
+| SQLite | Default journal mode with concurrent writes | Enable WAL mode: `PRAGMA journal_mode = WAL` |
+| All APIs | Treating 401 as fatal error | Implement graceful degradation, prompt for token refresh |
+
+---
 
 ## Performance Traps
 
@@ -386,14 +548,17 @@ Patterns that work at small scale but fail as usage grows.
 
 | Trap | Symptoms | Prevention | When It Breaks |
 |------|----------|------------|----------------|
-| Loading entire chat history on every page load | Slow page loads, high memory usage | Paginate history (last 50 messages), lazy load older messages | >500 messages in history |
-| Running ChromaDB queries on every tile render without caching | Slow dashboard load, inconsistent tile timing | Use `@st.cache_data` with TTL, pre-compute common queries | >3 concurrent users or >10k documents |
-| Syncing full calendar every time instead of incremental | API quota exhaustion, slow sync times | Use `syncToken` for incremental sync, full sync only on 410 error | >100 calendar events |
-| Storing embeddings in session state | Memory leak amplification, MB per session | Store in ChromaDB only, cache query results not raw embeddings | Any production use |
-| No connection pooling for SQLite | Write conflicts, SQLITE_BUSY errors | Implement connection pool with timeouts and retry logic | >2 concurrent write processes |
-| Uncontrolled agentic loop depth | Token explosion, API cost spike, timeout | Hard limit of 10-20 turns, timeout at 2-5 minutes | First autonomous task |
-| Rendering all tiles simultaneously | Slow initial load, API burst | Lazy load tiles, progressive rendering, stagger data fetches | >4 tiles on dashboard |
-| No WAL checkpoint management | Disk space exhaustion, read degradation | Auto-checkpoint at 1000 pages, manual checkpoint hourly | >1 week uptime with write-heavy workload |
+| Polling GitHub REST API | Initial queries fast, then 429 errors | Use webhooks + GraphQL for data fetching | >10 repos or <10 min intervals |
+| Fetching all Jira fields | First page loads fine, then slow/429s | Use field filtering: `fields=summary,status,assignee` | >100 issues or frequent syncs |
+| No JQL pagination | "Where's my 51st issue?" | Always paginate - loop until `startAt + maxResults >= total` | Sprints with >50 issues |
+| SQLite default journal mode | Works with 1 integration, fails with 3+ | Enable WAL mode from the start | 2+ concurrent write threads |
+| Session state for all data | Fast initially, then lost on refresh | Persist critical data to SQLite, cache with TTL | User expectations for persistence |
+| No rate limit monitoring | Works until it doesn't | Check `X-RateLimit-Remaining`, implement backoff | Production with multiple users |
+| Sync all repos on every poll | Fast with 5 repos, timeout with 50 | Differentiated intervals: active repos every 5 min, stale every 30 min | >20 repos monitored |
+| Serial API calls in loop | Fine for 10 items, slow for 100+ | Use batch endpoints, GraphQL for aggregation | >50 items per sync |
+| No APScheduler misfire handling | Works with regular executions | Set `misfire_grace_time`, handle missed executions | Jobs that run during restarts |
+
+---
 
 ## Security Mistakes
 
@@ -401,14 +566,17 @@ Domain-specific security issues beyond general web security.
 
 | Mistake | Risk | Prevention |
 |---------|------|------------|
-| Storing OAuth refresh tokens in session state only | Tokens lost on restart, exposed in logs/dumps | Persist tokens encrypted in SQLite, use OS keychain for encryption key |
-| Granting excessive Calendar API scopes | Users hesitate to authorize, verification delays | Use minimal scopes (.events.readonly if read-only), incremental authorization |
-| No validation of Claude tool call parameters | SQL injection via agent-generated queries | Validate all parameters against schema, use parameterized queries, whitelist allowed values |
-| Storing user email content unencrypted | Data exposure if disk is compromised | Encrypt sensitive fields at rest, consider full disk encryption |
-| Sharing SQLite database file via network mount | Corruption risk, security exposure | Keep database local only, use API layer for remote access if needed |
-| No rate limiting on user-initiated agent tasks | Cost attack vector (malicious user triggers expensive loops) | Per-user rate limits, budget caps, audit logging of agent invocations |
-| Logging full OAuth tokens or API keys | Credential exposure in log files | Redact tokens in logs, use structured logging with secret filtering |
-| No authentication on Streamlit app | Anyone with URL can access user's email/calendar data | Implement authentication (Streamlit's built-in auth or OAuth), not just obscurity |
+| Committing `.streamlit/secrets.toml` | All API tokens exposed in git history | Add to `.gitignore` BEFORE creating, use pre-commit hooks |
+| Deleting secrets without history rewrite | Secrets remain in old commits forever | Use `git-filter-repo` to rewrite history, rotate tokens immediately |
+| Storing tokens in session_state | Tokens logged/cached, visible in browser dev tools | Use `st.secrets` exclusively, never put tokens in session state |
+| No token expiration detection | Silent failures, no user notification | Custom exception handling for 401, prompt for token refresh |
+| Hardcoded tokens in code | Tokens in git, visible in logs/errors | Always load from `st.secrets` or environment variables |
+| Sharing single token across team | No audit trail, token revocation affects all | Each user should use their own Jira/GitHub PAT |
+| No secret scanning before publish | Tokens exposed publicly on first push | Run `gitleaks`, enable GitHub secret scanning BEFORE publishing |
+| Plain-text token storage in SQLite | Database file contains credentials | Use `st.secrets` for tokens, only store metadata in DB |
+| Force-push without backup | Permanent data loss if history rewrite fails | Always take full backup before `git-filter-repo` |
+
+---
 
 ## UX Pitfalls
 
@@ -416,33 +584,41 @@ Common user experience mistakes in this domain.
 
 | Pitfall | User Impact | Better Approach |
 |---------|-------------|-----------------|
-| No loading indicators during slow operations | User doesn't know if app is working or frozen | Use `st.spinner()`, progress bars, or skeleton loaders for all >1s operations |
-| Sync failures that fail silently | Users see stale data without knowing why | Show sync status prominently, toast notifications for failures, retry UI |
-| Lost form data when switching pages | Frustration, wasted effort | Persist form data to session state with separate keys, warn before navigation |
-| Tiles that load at different speeds without indication | Dashboard feels broken or incomplete | Show loading state per tile, progressive loading with placeholder content |
-| Error messages that don't explain how to fix | User stuck when OAuth expires or sync fails | Actionable errors: "Calendar sync failed - click here to re-authorize" with button |
-| No indication when agent is running autonomously | User doesn't know if their request is being processed | Real-time status updates, show which tools are being executed, progress indication |
-| Calendar events without context of source data | User can't trust or verify information | Link calendar events to source emails/docs, show RAG sources |
-| No way to interrupt runaway agent tasks | User watches as costs pile up | Prominent "Stop" button, show token usage in real-time, confirm expensive operations |
-| Chat history that scrolls unexpectedly when new tiles load | Disorienting, breaks user's focus | Lock scroll position when user is reading, scroll to bottom only on new message |
-| Mobile-broken layouts without graceful degradation | Mobile users can't use the app | Detect mobile, show simplified UI or mobile-specific message |
+| No feedback when token expires | Silent failures, "why isn't it syncing?" | Show banner: "GitHub token expired - click to update" |
+| Background agent runs silently | Users don't know if agent is working | Store results in DB, show "last run" timestamp in UI |
+| All settings in secrets.toml | Non-technical users can't configure | Settings page for preferences, secrets.toml only for tokens |
+| Session state for task results | Work lost on refresh, frustration | Persist results to DB, display from permanent storage |
+| No sync status indicators | "Is it broken or just slow?" | Show "Last synced: 2 min ago" for each integration |
+| Error messages show raw API responses | "422 Unprocessable Entity" confuses users | Translate to user-friendly: "Invalid JQL syntax in sprint filter" |
+| Concurrent sync blocks UI | App freezes during Jira/GitHub sync | Run syncs in background threads, show progress indicators |
+| No validation on settings save | Users enter bad JQL, sync fails silently | Validate JQL/repo access on save, show immediate feedback |
+| Agent outputs only in logs | Users must check terminal/files | Create notifications table, show in-app notification feed |
+| No indication of required permissions | 403 errors without explanation | Check permissions on setup, explain "requires admin" clearly |
+
+---
 
 ## "Looks Done But Isn't" Checklist
 
 Things that appear complete but are missing critical pieces.
 
-- [ ] **Calendar Sync:** Often missing 410 error handling - verify token invalidation scenario is tested and recovers automatically
-- [ ] **OAuth Integration:** Often missing incremental authorization flow - verify adding new scopes triggers re-auth, not silent failure
-- [ ] **Agentic Tool Use:** Often missing turn limits and cost caps - verify agent stops after N turns and enforces budget limits
-- [ ] **Multi-Page Navigation:** Often missing widget state persistence - verify form data survives navigation across all page combinations
-- [ ] **SQLite Database:** Often missing WAL mode enablement - verify `PRAGMA journal_mode` returns 'wal', not 'delete'
-- [ ] **ChromaDB Queries:** Often missing caching - verify query results are cached with appropriate TTL, not re-computed every render
-- [ ] **Tile Dashboard:** Often missing mobile testing - verify layout works on 320px, 768px, and 1024px+ widths
-- [ ] **Background Sync:** Often missing write conflict handling - verify email and calendar sync can run concurrently without SQLITE_BUSY errors
-- [ ] **Session State:** Often missing size monitoring - verify session state stays under reasonable size (measure MB), doesn't grow unbounded
-- [ ] **Error Handling:** Often missing user-actionable errors - verify OAuth/sync failures show how to fix, not just technical error messages
-- [ ] **Rate Limiting:** Often missing exponential backoff - verify Calendar API 429 errors trigger retry with increasing delays
-- [ ] **Memory Leaks:** Often missing session cleanup - verify memory usage after 10+ browser tab open/close cycles
+- [ ] **Jira integration:** Often missing pagination - verify JQL queries handle >50 issues
+- [ ] **Jira integration:** Often using wrong auth - verify Basic auth with API token, not Bearer/PAT
+- [ ] **Jira integration:** Often using email for users - verify all user references use `accountId`
+- [ ] **GitHub integration:** Often missing rate limit handling - verify 429 response logic exists
+- [ ] **GitHub integration:** Often missing ETag caching - verify conditional requests implemented
+- [ ] **Settings page:** Often missing validation - verify invalid JQL/repo names are caught
+- [ ] **Settings page:** Often missing token expiration UI - verify 401 errors prompt token refresh
+- [ ] **Background agents:** Often missing ScriptContext - verify `add_script_run_ctx()` is called
+- [ ] **Background agents:** Often missing persistence - verify jobs resume after restart
+- [ ] **Token auth:** Often missing expiration handling - verify 401 errors prompt token refresh
+- [ ] **SQLite writes:** Often missing WAL mode - verify `PRAGMA journal_mode = WAL` is set
+- [ ] **API responses:** Often missing pagination - verify all list endpoints loop until complete
+- [ ] **Repo publishing:** Often missing .gitignore - verify secrets.toml and .env are excluded
+- [ ] **Repo publishing:** Often missing history audit - verify `gitleaks` scan shows no secrets
+- [ ] **Scheduled tasks:** Often missing singleton pattern - verify scheduler isn't created per-request
+- [ ] **Session data:** Often using session_state only - verify critical data persists to DB
+
+---
 
 ## Recovery Strategies
 
@@ -450,18 +626,19 @@ When pitfalls occur despite prevention, how to recover.
 
 | Pitfall | Recovery Cost | Recovery Steps |
 |---------|---------------|----------------|
-| Widget state lost across pages | LOW | Implement separate session state keys for critical widgets, migrate data preservation pattern |
-| Session state bloat causing slowness | MEDIUM | Add pagination to chat history, move large objects to database, implement session state size monitoring |
-| Memory leak from unclosed sessions | LOW | Restart Streamlit server, implement automatic daily restart, add memory monitoring |
-| Runaway agent loop cost explosion | HIGH | Immediately cancel API session, implement turn limits and timeout, review and refund costs |
-| Sync token invalidation (410 error) | LOW | Wipe sync token, trigger full re-sync automatically, no user action needed if implemented correctly |
-| OAuth refresh token expiration | MEDIUM | Detect and trigger re-authentication flow, explain to user what happened and why |
-| SQLite write conflicts (SQLITE_BUSY) | LOW | Enable WAL mode if not already, add retry logic with backoff, investigate concurrent write patterns |
-| ChromaDB performance degradation | MEDIUM | Enable WAL mode, reduce concurrent queries, add caching, consider query optimization or external DB |
-| Mobile layout broken | HIGH | Requires UI redesign - test mobile early to avoid this recovery scenario |
-| Hallucinated tool calls | MEDIUM | Add tool call validation, update system prompt with explicit schemas, implement dry-run mode |
-| Calendar API rate limiting | LOW | Implement exponential backoff, reduce sync frequency temporarily, use incremental sync |
-| WAL file unbounded growth | LOW | Manually checkpoint, close long-running connections, implement automatic checkpointing |
+| Secrets committed to git | HIGH | 1. Rotate all exposed tokens immediately, 2. `git-filter-repo` to rewrite history, 3. Force-push with `--force-with-lease`, 4. All collaborators re-clone, 5. Enable secret scanning |
+| Wrong Jira auth (PAT vs API token) | LOW | 1. Create API token from Atlassian account settings, 2. Update secrets.toml with `email:token`, 3. Change auth to Basic (not Bearer), 4. Test with single API call |
+| GitHub rate limit exhausted | MEDIUM | 1. Wait for reset (check `X-RateLimit-Reset` header), 2. Implement conditional requests with ETags, 3. Add differentiated polling intervals, 4. Consider webhooks, 5. Switch to GraphQL for multi-repo |
+| Database locked errors | MEDIUM | 1. Enable WAL mode: `PRAGMA journal_mode = WAL`, 2. Increase timeout to 30s, 3. Ensure thread-local connections, 4. Add retry logic with exponential backoff |
+| Missing ScriptContext in threads | LOW | 1. Import `add_script_run_ctx` from `streamlit.runtime.scriptrunner`, 2. Call on thread before `.start()`, 3. Restart app to clear old threads |
+| Token expired, sync broken | LOW | 1. Add UI to settings page for token refresh, 2. User enters new token, 3. Update secrets.toml, 4. Restart background sync |
+| Duplicate APScheduler instances | MEDIUM | 1. Implement singleton: module-level scheduler, 2. Add startup check for existing scheduler, 3. Set `max_instances=1` on jobs, 4. Restart app cleanly |
+| Session state lost, work gone | MEDIUM | 1. Migrate critical data to SQLite tables, 2. Change UI to load from DB not session_state, 3. Add "restore previous session" feature |
+| Published repo has secrets | HIGH | 1. Rotate tokens immediately, 2. Make repo private temporarily, 3. `git-filter-repo` to clean history, 4. Force-push, 5. Re-publish with clean history |
+| Incomplete Jira results (no pagination) | LOW | 1. Implement pagination loop with `startAt`/`maxResults`, 2. Re-sync affected data, 3. Add test for >50 items |
+| Agents lost on restart | LOW | 1. Create `scheduled_agents` table, 2. Store job configs in DB, 3. Re-register jobs on startup from DB, 4. Test restart scenario |
+
+---
 
 ## Pitfall-to-Phase Mapping
 
@@ -469,45 +646,75 @@ How roadmap phases should address these pitfalls.
 
 | Pitfall | Prevention Phase | Verification |
 |---------|------------------|--------------|
-| Widget state loss | Phase 1: Tile UI Redesign | Navigate between all page pairs, verify form data persists |
-| Rerun performance degradation | Phase 1: Tile UI Redesign | Load dashboard with 100+ chat messages, measure render time <2s |
-| Memory leak from unclosed sessions | Phase 0: Infrastructure Setup | Monitor memory over 24h with 20+ session cycles, verify no unbounded growth |
-| Agent cost explosion | Phase 3: Agentic Behavior | Trigger intentional infinite loop scenario, verify stops at configured limit |
-| Sync token invalidation | Phase 4: Calendar Integration | Manually invalidate token, verify automatic full re-sync without user action |
-| OAuth token expiration | Phase 4: Calendar Integration | Expire token manually, verify re-auth flow triggers with clear messaging |
-| SQLite write conflicts | Phase 0: Infrastructure Setup | Run concurrent email + calendar sync, verify no SQLITE_BUSY errors |
-| ChromaDB concurrency issues | Phase 1: Tile UI Redesign | Load 4+ tiles concurrently, verify consistent <1s query times |
-| Mobile layout breakage | Phase 1: Tile UI Redesign | Test on 320px, 768px, 1024px+ viewports throughout development |
-| Hallucinated tool calls | Phase 3: Agentic Behavior | Request agent to use non-existent tool, verify validation rejects it |
-| Calendar rate limiting | Phase 4: Calendar Integration | Sync large calendar (500+ events), verify exponential backoff on 429 |
-| WAL checkpoint starvation | Phase 0: Infrastructure Setup | Run write-heavy workload for 48h, verify WAL file stays <50MB |
+| Secrets in git | Phase 0 (Repo Cleanup) | Run `gitleaks`, verify `.gitignore` has secrets.toml, check git history |
+| Jira auth confusion | Phase 1 (Jira Setup) | Test auth with `/rest/api/3/myself` endpoint, verify 200 response |
+| accountId vs email | Phase 1 (Jira Data Model) | Schema uses accountId columns, JQL uses accountId filters |
+| GitHub rate limits | Phase 1 (GitHub Architecture) | Test with 20 repos, verify no 429s, check header monitoring logic |
+| secrets.toml committed | Phase 0 (Pre-publish) | `.streamlit/secrets.toml` in .gitignore, pre-commit hook blocks it |
+| Thread context missing | Phase 2 (Agent Infrastructure) | Test agent execution, verify no ScriptContext errors in logs |
+| APScheduler duplicates | Phase 2 (Scheduler Setup) | Restart app 3x, verify single job execution each time |
+| Session state loss | Phase 2 (Agent Results Storage) | Refresh browser, verify agent outputs still visible |
+| SQLite locks | Phase 1 (Multi-Integration) | Run all integrations concurrently, verify no lock errors |
+| Token expiration | Phase 1 (Settings Page) | Expire token manually, verify UI prompts refresh |
+| Jira pagination | Phase 1 (Jira Sync) | Create test sprint with 75 issues, verify all appear |
+| Rate limit points | Phase 1 (Jira API Usage) | Monitor X-RateLimit headers during sync, verify point efficiency |
+| GraphQL vs REST | Phase 1 (GitHub Design) | Document choice, test at target scale (10+ repos) |
+| Hardcoded config | Phase 1 (Settings Page) | All configs in DB, no code changes needed for user preferences |
+| Publish checklist | Phase 0 (Cleanup) | Complete all checklist items, fresh install test |
+| No-admin workarounds | Phase 1 (Jira Design) | Test with non-admin account, verify all features work |
+| Agent persistence | Phase 2 (Scheduler Setup) | Restart app, verify agents resume from DB config |
+| Sync conflicts | Phase 1 (Integration Architecture) | Document read-only design, display source timestamps |
+
+---
 
 ## Sources
 
-### Official Documentation
-- [Streamlit Session State](https://docs.streamlit.io/develop/concepts/architecture/session-state)
-- [Streamlit Multi-Page Apps Widgets](https://docs.streamlit.io/develop/concepts/multipage-apps/widgets)
-- [Google Calendar API Sync](https://developers.google.com/workspace/calendar/api/guides/sync)
-- [Google Calendar API Error Handling](https://developers.google.com/workspace/calendar/api/guides/errors)
-- [Google OAuth 2.0](https://developers.google.com/identity/protocols/oauth2)
-- [Claude API Rate Limits](https://platform.claude.com/docs/en/api/rate-limits)
-- [SQLite WAL Mode](https://www.sqlite.org/wal.html)
-- [ChromaDB Troubleshooting](https://docs.trychroma.com/troubleshooting)
+### Jira Cloud API
+- [Basic auth for REST APIs - Atlassian](https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/)
+- [Rate limiting - Jira Cloud platform](https://developer.atlassian.com/cloud/jira/platform/rate-limiting/)
+- [REST API migration guide - username/userkey deprecation](https://developer.atlassian.com/cloud/jira/platform/deprecation-notice-user-privacy-api-migration-guide/)
+- [Master Jira API GET Issue: The Complete 2026 Integration Guide | Airbyte](https://airbyte.com/data-engineering-resources/jira-api-get-issue)
+- [Optimizing Data Retrieval with /rest/api/3/search/jql Pagination](https://community.atlassian.com/forums/Jira-questions/Optimizing-Data-Retrieval-with-rest-api-3-search-jql-Pagination/qaq-p/2957628)
 
-### Community Discussions & Known Issues
-- [Streamlit Session State Multi-Page Preservation](https://discuss.streamlit.io/t/preserving-page-state-in-streamlit-app-with-multiple-pages/50097)
-- [Streamlit Widget State Issue #5813](https://github.com/streamlit/streamlit/issues/5813)
-- [Streamlit Memory Leak Issue #12506](https://github.com/streamlit/streamlit/issues/12506)
-- [ChromaDB Performance](https://www.altexsoft.com/blog/chroma-pros-and-cons/)
-- [SQLite Concurrency Patterns](https://medium.com/@gwendal.roue/four-different-ways-to-handle-sqlite-concurrency-db3bcc74d00e)
+### GitHub API
+- [Best practices for using the REST API - GitHub Docs](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api)
+- [Rate limits for the REST API - GitHub Docs](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
+- [Comparing GitHub's REST API and GraphQL API - GitHub Docs](https://docs.github.com/en/rest/about-the-rest-api/comparing-githubs-rest-api-and-graphql-api)
+- [Best practices for handling rate limits when using the REST API](https://github.com/orgs/community/discussions/156480)
+- [GraphQL vs REST vs gRPC in 2026](https://devstarsj.github.io/2026/03/17/graphql-vs-rest-vs-grpc-comparison-2026/)
 
-### Recent Updates & Reports (2026)
-- [Claude Code Cost Issues March 2026](https://medium.com/@0xmega/claude-code-is-eating-your-budget-7-fixes-that-cut-costs-without-killing-output-f8dbb3b8a04d)
-- [Anthropic Admits Claude Quotas Running Out Fast](https://www.theregister.com/2026/03/31/anthropic_claude_code_limits/)
-- [Claude API Hallucination Prevention](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations)
-- [Agentic AI Autonomous Decision Making 2026](https://www.ibm.com/think/topics/agentic-ai)
-- [SQLite in Production 2026](https://dev.to/pockit_tools/the-sqlite-renaissance-why-the-worlds-most-deployed-database-is-taking-over-production-in-2026-3jcc)
+### Streamlit & Python
+- [Secrets management - Streamlit Docs](https://docs.streamlit.io/develop/concepts/connections/secrets-management)
+- [Threading in Streamlit - Streamlit Docs](https://docs.streamlit.io/develop/concepts/design/multithreading)
+- [Session State - Streamlit Docs](https://docs.streamlit.io/develop/api-reference/caching-and-state/st.session_state)
+- [Issue with Handling Background Tasks in Streamlit](https://discuss.streamlit.io/t/issue-with-handling-background-tasks-in-streamlit/49431)
+- [Common mistakes with using APScheduler](https://sepgh.medium.com/common-mistakes-with-using-apscheduler-in-your-python-and-django-applications-100b289b812c)
+- [Streamlit 2026 release notes](https://docs.streamlit.io/develop/quick-reference/release-notes/2026)
+
+### API Security & Token Management
+- [How to Fix 'Expired Token' Errors in OAuth2](https://oneuptime.com/blog/post/2026-01-24-oauth2-expired-token-errors/view)
+- [Refresh Token Rotation | CodeSignal Learn](https://codesignal.com/learn/courses/preventing-refresh-token-abuse-in-your-python-rest-api/lessons/refresh-token-rotation)
+- [Hardening OAuth Tokens in API Security](https://www.clutchevents.co/resources/hardening-oauth-tokens-in-api-security-token-expiry-rotation-and-revocation-best-practices)
+
+### Database Concurrency
+- [SQLite Worker: Supercharge Your SQLite Performance](https://medium.com/@roshanlamichhane/sqlite-worker-supercharge-your-sqlite-performance-in-multi-threaded-python-applications-01e2e43cc406)
+- [Parallel read and write in SQLite - skoumal](https://www.skoumal.com/en/parallel-read-and-write-in-sqlite/)
+- [File Locking And Concurrency In SQLite Version 3](https://sqlite.org/lockingv3.html)
+- [Using multiprocessing and sqlite3 together - Ethan Typing](https://emmatyping.dev/concurrent-sqlite/)
+
+### Git Security
+- [Removing sensitive data from a repository - GitHub Docs](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)
+- [How to Remove Secrets from Git History Safely](https://techcommunity.microsoft.com/blog/azureinfrastructureblog/how-to-safely-remove-secrets-from-your-git-history-the-right-way/4464722)
+- [git-filter-repo: Remove Sensitive Information from Git History](https://nimbusintelligence.com/2024/02/git-filter-repo-remove-sensitive-information-from-git-history-with/)
+- [GitHub Secret Scanning 2026: New Patterns, Push Protection](https://www.buildmvpfast.com/blog/github-secret-scanning-pattern-updates-devops-2026)
+
+### Integration Patterns
+- [Managing Multiple API Integrations: 6 Challenges & How to Solve Them | Theneo Blog](https://www.theneo.io/blog/managing-multiple-api-integrations-challenges-solutions)
+- [What is a bidirectional sync? Here's what you should know](https://www.merge.dev/blog/bidirectional-synchronization)
+- [How to Manage Multiple API Integrations Efficiently](https://apidog.com/blog/manage-multiple-api-integrations/)
 
 ---
-*Pitfalls research for: Adding tile UI, calendar integration, and agentic features to Streamlit + SQLite RAG chatbot*
-*Researched: 2026-04-03*
+
+*Pitfalls research for: v3.0 Integration Features (Jira, GitHub, Settings, Agents, Repo Publishing)*
+*Researched: 2026-04-08*
+*Confidence: HIGH - All findings verified with official documentation and 2026 sources*
