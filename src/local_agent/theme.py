@@ -109,7 +109,7 @@ body, h1, h2, h3, h4, h5, h6 {
     display: flex;
     flex-direction: column;
     min-height: 0;
-    padding-top: 3.5rem;
+    padding-top: 4rem;
 }
 [data-testid="stSidebarNavItems"] {
     flex: 1;
@@ -124,7 +124,7 @@ body, h1, h2, h3, h4, h5, h6 {
 [data-testid="stSidebarNavItems"] > div:last-child {
     margin-top: auto;
     padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
+    padding-bottom: 0;
 }
 /* User content split: greeting goes to top, logo stays at bottom */
 [data-testid="stSidebarUserContent"] {
