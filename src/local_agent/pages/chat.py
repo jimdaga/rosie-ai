@@ -7,6 +7,20 @@ from local_agent.storage.models import get_sync_state, get_todo_counts
 
 _ASSISTANT_AVATAR = "🤖"
 
+_THINKING_HTML = """<div class="thinking-dots"><span>.</span><span>.</span><span>.</span></div>
+<style>
+.thinking-dots span {
+    font-size: 1.5rem; font-weight: bold; opacity: 0;
+    animation: dot-fade 1.4s infinite;
+}
+.thinking-dots span:nth-child(2) { animation-delay: 0.2s; }
+.thinking-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes dot-fade {
+    0%, 80%, 100% { opacity: 0; }
+    40% { opacity: 1; }
+}
+</style>"""
+
 
 def _get_user_avatar():
     """Get user avatar — Google profile photo if available, fallback to emoji."""
@@ -77,7 +91,10 @@ def chat_page():
                     import structlog
                     logger = structlog.get_logger()
                     old_counts = get_todo_counts(conn)
+                    thinking = st.empty()
+                    thinking.markdown(_THINKING_HTML, unsafe_allow_html=True)
                     response_text = st.write_stream(engine.query(pending))
+                    thinking.empty()
                     st.session_state.messages.append({"role": "assistant", "content": response_text})
                     if get_todo_counts(conn) != old_counts:
                         st.rerun()
@@ -96,7 +113,10 @@ def chat_page():
                     import structlog
                     logger = structlog.get_logger()
                     old_counts = get_todo_counts(conn)
+                    thinking = st.empty()
+                    thinking.markdown(_THINKING_HTML, unsafe_allow_html=True)
                     response_text = st.write_stream(engine.query(prompt))
+                    thinking.empty()
                     st.session_state.messages.append({"role": "assistant", "content": response_text})
                     if get_todo_counts(conn) != old_counts:
                         st.rerun()
