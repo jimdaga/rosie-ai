@@ -104,8 +104,9 @@ def tasks_page():
                     add_note(conn, new_id, new_notes.strip(), author="user")
                 st.rerun()
 
-    # RIGHT COLUMN: Detail panel
+    # RIGHT COLUMN: Detail panel (marker for CSS border-left scoping)
     with detail_col:
+        st.markdown('<span class="task-detail-marker"></span>', unsafe_allow_html=True)
         if st.session_state.selected_task_id is None:
             st.info("Select a task to view details")
         else:

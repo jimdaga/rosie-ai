@@ -17,7 +17,7 @@ def settings_page():
 
     # Sync Now button (moved from sidebar per user decision)
     st.subheader("Data Sync")
-    if st.button("Sync Now", use_container_width=False):
+    if st.button(":material/sync: Sync Now", type="primary"):
         if daemon.is_sync_in_progress():
             st.warning("Sync already in progress")
         else:

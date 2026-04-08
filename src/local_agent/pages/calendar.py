@@ -23,29 +23,37 @@ def calendar_page():
     week_start = today - timedelta(days=today.weekday())  # Monday
 
     # Week navigation
-    nav_col1, nav_col2, nav_col3, nav_col4 = st.columns([1, 1, 3, 1], vertical_alignment="center")
+    offset = st.session_state.get('_cal_week_offset', 0)
+    adjusted_start = week_start + timedelta(weeks=offset)
+    adjusted_friday = adjusted_start + timedelta(days=4)
+
+    nav_col1, nav_col2, nav_col3 = st.columns([1, 4, 1], vertical_alignment="center")
     with nav_col1:
         if st.button(":material/chevron_left: Prev", key="prev_week", use_container_width=True):
-            st.session_state['_cal_week_offset'] = st.session_state.get('_cal_week_offset', 0) - 1
+            st.session_state['_cal_week_offset'] = offset - 1
             st.rerun()
     with nav_col2:
-        offset = st.session_state.get('_cal_week_offset', 0)
+        date_label = f"{adjusted_start.strftime('%b %d')} - {adjusted_friday.strftime('%b %d, %Y')}"
         if offset != 0:
-            if st.button("Today", key="today_btn", use_container_width=True):
-                st.session_state['_cal_week_offset'] = 0
-                st.rerun()
+            # Show date with Today button inline
+            _date_col, _today_col = st.columns([3, 1], vertical_alignment="center")
+            with _date_col:
+                st.markdown(
+                    f"<div style='text-align: center; font-weight: 600;'>{date_label}</div>",
+                    unsafe_allow_html=True
+                )
+            with _today_col:
+                if st.button("Today", key="today_btn", type="tertiary"):
+                    st.session_state['_cal_week_offset'] = 0
+                    st.rerun()
+        else:
+            st.markdown(
+                f"<div style='text-align: center; font-weight: 600;'>{date_label}</div>",
+                unsafe_allow_html=True
+            )
     with nav_col3:
-        offset = st.session_state.get('_cal_week_offset', 0)
-        adjusted_start = week_start + timedelta(weeks=offset)
-        adjusted_friday = adjusted_start + timedelta(days=4)
-        st.markdown(
-            f"<div style='text-align: center; font-weight: 600;'>"
-            f"{adjusted_start.strftime('%b %d')} - {adjusted_friday.strftime('%b %d, %Y')}</div>",
-            unsafe_allow_html=True
-        )
-    with nav_col4:
         if st.button("Next :material/chevron_right:", key="next_week", use_container_width=True):
-            st.session_state['_cal_week_offset'] = st.session_state.get('_cal_week_offset', 0) + 1
+            st.session_state['_cal_week_offset'] = offset + 1
             st.rerun()
 
     # Compute displayed days (Mon-Fri only)

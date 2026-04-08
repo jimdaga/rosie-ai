@@ -120,14 +120,15 @@ body, h1, h2, h3, h4, h5, h6 {
     display: flex;
     flex-direction: column;
 }
+/* Hide all section headers/separators in sidebar nav */
+[data-testid="stSidebarNavItems"] > div > header {
+    display: none;
+}
+/* Push Settings section to bottom */
 [data-testid="stSidebarNavItems"] > div:last-child {
     margin-top: auto;
-    border-top: 1px solid rgba(49, 51, 63, 0.15);
     padding-top: 0.5rem;
     padding-bottom: 0.5rem;
-}
-[data-testid="stSidebarNavItems"] > div:last-child > header {
-    display: none;
 }
 [data-testid="stSidebarUserContent"] {
     flex-shrink: 0;
@@ -193,9 +194,9 @@ button:hover {
 }
 
 /* ========== Section 7: Page-Specific Styles ========== */
-/* Chat page: Assistant avatar blue background */
+/* Chat page: Assistant avatar — subtle contrast background */
 div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from assistant"]) > div:first-child {
-    background-color: var(--primary-blue) !important;
+    background-color: rgba(128, 128, 128, 0.15) !important;
     border-radius: 0.5rem;
 }
 
@@ -207,9 +208,9 @@ div[data-testid="stVerticalBlock"] > div[data-testid="stVerticalBlockBorderWrapp
 div[data-testid="stVerticalBlock"] > div:has(> div > button[kind]) {
     margin-bottom: -8px;
 }
-/* Detail column visual separator */
-div[data-testid="stColumn"]:last-child {
-    border-left: 2px solid rgba(128, 128, 128, 0.25);
+/* Task detail column visual separator — scoped via marker class */
+div[data-testid="stColumn"]:has(.task-detail-marker) {
+    border-left: 2px solid rgba(128, 128, 128, 0.25) !important;
     padding-left: 1.5rem !important;
 }
 /* Left-align task buttons and remove border for clean row look */

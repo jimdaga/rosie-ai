@@ -84,7 +84,7 @@ def home_page():
         with col:
             with st.container(border=True):
                 st.caption(label)
-                st.markdown(f"<span style='font-size:var(--text-display);font-weight:600;color:var(--text-primary);'>{value}</span>",
+                st.markdown(f"<span style='font-size:var(--text-display);font-weight:600;color:var(--text-color);'>{value}</span>",
                             unsafe_allow_html=True)
 
     st.write("")
