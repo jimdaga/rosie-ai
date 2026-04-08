@@ -2,7 +2,7 @@
 
 ## What This Is
 
-A personal AI assistant that runs locally and continuously ingests email and meeting notes from Google Workspace, building a queryable knowledge base about what you and your small team (3-8 people) are working on. Interact via CLI or a browser-based chat UI, with cloud AI (Claude/GPT) handling the reasoning.
+A personal AI assistant ("Rosie") that runs locally and continuously ingests email, meeting notes, and calendar events from Google Workspace, building a queryable knowledge base about what you and your small team (3-8 people) are working on. Features a tile-based dashboard with dedicated task management, Google Calendar integration, and proactive task suggestions extracted from emails. Interact via CLI or a polished browser-based chat UI with a distinctive blue-slate visual design.
 
 ## Core Value
 
@@ -12,23 +12,24 @@ Ask a natural language question about your team's work — like "What is Bob wor
 
 ### Validated
 
-- [x] Local agent code with all data stored locally — Validated in Phase 1: Foundation & Data Access
-- [x] Ingest Gmail messages continuously (near real-time) — Validated in Phase 1: Foundation & Data Access
-- [x] Ingest Google Meet auto-generated meeting summaries (emailed) — Validated in Phase 2: Knowledge Base & RAG
-- [x] Ingest linked Google Docs from meeting notes — Validated in Phase 2: Knowledge Base & RAG
-- [x] Build and maintain a knowledge base of team members and their work — Validated in Phase 2: Knowledge Base & RAG
-- [x] Answer natural language questions about team members' activities — Validated in Phase 3: Query Interfaces
-- [x] CLI interface for querying the agent — Validated in Phase 3: Query Interfaces
-- [x] Browser-based chat UI for querying the agent — Validated in Phase 3: Query Interfaces
-- [x] Cloud AI integration (Claude or GPT) for reasoning over ingested data — Validated in Phase 3: Query Interfaces
+- ✓ Local agent code with all data stored locally — v1.0
+- ✓ Ingest Gmail messages continuously (near real-time) — v1.0
+- ✓ Ingest Google Meet auto-generated meeting summaries (emailed) — v1.0
+- ✓ Ingest linked Google Docs from meeting notes — v1.0
+- ✓ Build and maintain a knowledge base of team members and their work — v1.0
+- ✓ Answer natural language questions about team members' activities — v1.0
+- ✓ CLI interface for querying the agent — v1.0
+- ✓ Browser-based chat UI for querying the agent — v1.0
+- ✓ Cloud AI integration (Claude) for reasoning over ingested data — v1.0
+- ✓ Tile-based homepage redesign (chat + tasks as primary tiles) — v2.0
+- ✓ Dedicated tasks page with notes field and detail view — v2.0
+- ✓ Visual polish — distinctive blue-slate CSS theme — v2.0
+- ✓ Agentic behavior — proactive task suggestions, safety guardrails — v2.0
+- ✓ Google Calendar integration — sync, weekly view, chat tools, task-event linking — v2.0
 
 ### Active
 
-- [ ] Tile-based homepage redesign (chat + tasks as primary tiles)
-- [ ] Dedicated tasks page with notes field and detail view
-- [ ] Visual polish — distinctive, non-generic design
-- [x] More agentic behavior — autonomous actions, richer tool use — Validated in Phase 8: Agentic Behavior
-- [ ] Google Calendar integration
+(None yet — define in next milestone)
 
 ### Out of Scope
 
@@ -36,16 +37,20 @@ Ask a natural language question about your team's work — like "What is Bob wor
 - Slack integration — deferred to future milestone (may have corporate access limitations)
 - Todoist sync — deferred, local todos sufficient for now
 - Fully local LLM — cloud AI is acceptable
-- Mobile app — desktop only for now
+- Mobile app — desktop only for now, responsive grid preps for later
 
 ## Context
 
-- User is on Google Workspace (Gmail, Google Meet, Google Docs) through their company
+- User is on Google Workspace (Gmail, Google Meet, Google Docs, Google Calendar) through their company
 - Team is small (3-8 people), so data volume is manageable
 - User is new to agent development — this is a learning project as much as a product
 - Cloud AI APIs are acceptable for processing work data (no strict privacy constraints)
 - Python is the implementation language
-- Future extensibility to other tools (calendar, Jira, Slack) is a design consideration but not v1 scope
+- Shipped v2.0 with 10,228 LOC Python across 91 files
+- Tech stack: Python 3.13, Streamlit, ChromaDB, SQLite, sentence-transformers, AnthropicVertex
+- Schema at v4 (SQLite migrations: users, emails, docs, todos, task_notes, calendar_events, task_suggestions)
+- Calendar integrated via Google Calendar API with incremental syncToken sync
+- Future extensibility to other tools (Jira, Slack) is a design consideration
 
 ## Constraints
 
@@ -61,24 +66,23 @@ Ask a natural language question about your team's work — like "What is Bob wor
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Claude API only | Only paid resource available; no OpenAI budget | AnthropicVertex, claude-sonnet-4-6 — Validated Phase 3 |
-| Local embeddings (sentence-transformers) | Free; avoids paid embedding API costs | all-MiniLM-L6-v2, 384-dim — Validated Phase 2 |
-| ChromaDB + SQLite | Free, open-source, runs locally | ChromaDB persistent + SQLite — Validated Phase 2 |
-| Python | Best ecosystem for AI/agent tooling | — Pending |
-| Both CLI and chat UI | User wants flexibility in interaction mode | Rich REPL + Streamlit — Validated Phase 3 |
-| Near real-time sync | User wants current answers, not stale data | — Pending |
+| Claude API only | Only paid resource available; no OpenAI budget | ✓ AnthropicVertex, claude-sonnet-4-6 — Validated Phase 3 |
+| Local embeddings (sentence-transformers) | Free; avoids paid embedding API costs | ✓ all-MiniLM-L6-v2, 384-dim — Validated Phase 2 |
+| ChromaDB + SQLite | Free, open-source, runs locally | ✓ ChromaDB persistent + SQLite — Validated Phase 2 |
+| Python | Best ecosystem for AI/agent tooling | ✓ Python 3.13, uv — Validated Phase 1 |
+| Both CLI and chat UI | User wants flexibility in interaction mode | ✓ Rich REPL + Streamlit — Validated Phase 3 |
+| Near real-time sync | User wants current answers, not stale data | ✓ SyncDaemon with exponential backoff — Validated Phase 4 |
+| st.navigation multi-page | Cleaner sidebar nav than manual routing | ✓ Good — Validated Phase 5 |
+| Schema versioning with PRAGMA user_version | Idempotent migrations across restarts | ✓ Good — v1→v4 chain validated Phase 6-8 |
+| OAuth scope upgrade pattern | Calendar scope added without breaking existing users | ✓ Good — graceful fallback Phase 7 |
+| MAX_TOOL_TURNS=5, MAX_TOKENS=50K | Prevent runaway agentic loops and cost overruns | ✓ Good — Validated Phase 8 |
+| CSS-styled HTML logo | More flexible than PIL generation | ✓ Good — Validated Phase 9 |
 
 ---
-## Current Milestone: v2.0 Agentic UI
+## Shipped Milestones
 
-**Goal:** Transform Rosie from a RAG chatbot into an agentic assistant with a polished tile-based UI, dedicated task management, and calendar awareness.
-
-**Target features:**
-- Tile-based homepage (chat + tasks as primary tiles)
-- Dedicated tasks page with notes and detail view
-- Visual design overhaul
-- More agentic behavior (autonomous actions, richer tool use)
-- Google Calendar integration
+- **v1.0 MVP** (2026-04-06) — Core RAG pipeline: Gmail/Docs ingestion, knowledge base, CLI + Streamlit chat
+- **v2.0 Agentic UI** (2026-04-08) — Tile-based dashboard, task management, calendar integration, proactive suggestions, visual polish
 
 ---
-*Last updated: 2026-04-08 — Phase 8 (Agentic Behavior) complete*
+*Last updated: 2026-04-08 after v2.0 milestone*
