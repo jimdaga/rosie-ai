@@ -27,29 +27,28 @@ def calendar_page():
     adjusted_start = week_start + timedelta(weeks=offset)
     adjusted_friday = adjusted_start + timedelta(days=4)
 
-    nav_col1, nav_col2, nav_col3 = st.columns([1, 4, 1], vertical_alignment="center")
-    with nav_col1:
+    # Row 1: centered date
+    date_label = f"{adjusted_start.strftime('%b %d')} - {adjusted_friday.strftime('%b %d, %Y')}"
+    st.markdown(
+        f"<div style='text-align: center; font-weight: 600; font-size: 1.1rem;'>{date_label}</div>",
+        unsafe_allow_html=True
+    )
+
+    # Row 2: prev / today / next (today column always same width, button hidden when on current week)
+    nav_prev, nav_today, nav_next = st.columns([1, 1, 1], vertical_alignment="center")
+    with nav_prev:
         if st.button(":material/chevron_left: Prev", key="prev_week", use_container_width=True):
             st.session_state['_cal_week_offset'] = offset - 1
             st.rerun()
-    with nav_col2:
-        date_label = f"{adjusted_start.strftime('%b %d')} - {adjusted_friday.strftime('%b %d, %Y')}"
-        st.markdown(
-            f"<div style='text-align: center; font-weight: 600;'>{date_label}</div>",
-            unsafe_allow_html=True
-        )
-    with nav_col3:
+    with nav_today:
+        if offset != 0:
+            if st.button(":material/today: Today", key="today_btn", use_container_width=True, type="primary"):
+                st.session_state['_cal_week_offset'] = 0
+                st.rerun()
+    with nav_next:
         if st.button("Next :material/chevron_right:", key="next_week", use_container_width=True):
             st.session_state['_cal_week_offset'] = offset + 1
             st.rerun()
-
-    # "Back to today" button — only shown when navigated away from current week
-    if offset != 0:
-        _, center_col, _ = st.columns([2, 1, 2])
-        with center_col:
-            if st.button(":material/today: Back to today", key="today_btn", use_container_width=True, type="primary"):
-                st.session_state['_cal_week_offset'] = 0
-                st.rerun()
 
     # Compute displayed days (Mon-Fri only)
     offset = st.session_state.get('_cal_week_offset', 0)
