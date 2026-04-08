@@ -383,16 +383,15 @@ div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid=
 
 /* ========== Section 10: Brand Elements ========== */
 .brand-logo {
-    font-family: 'Work Sans', sans-serif;
-    font-size: 2rem;
-    font-weight: 600;
-    color: var(--primary-blue);
-    letter-spacing: -0.02em;
-    transition: color var(--transition-quick);
+    padding: 0.25rem 0;
+    transition: opacity var(--transition-quick);
 }
-
+.brand-logo svg {
+    height: 64px;
+    width: auto;
+}
 .brand-logo:hover {
-    color: var(--accent-teal);
+    opacity: 0.8;
 }
 
 .rosie-mascot {
