@@ -5,7 +5,8 @@ import humanize
 from local_agent.query import QueryEngine
 from local_agent.storage.models import get_sync_state, get_todo_counts
 
-_ASSISTANT_AVATAR = "🤖"
+from pathlib import Path as _Path
+_ASSISTANT_AVATAR = str(_Path(__file__).parents[1] / "assets" / "rosie.webp")
 
 
 def _get_user_avatar():
