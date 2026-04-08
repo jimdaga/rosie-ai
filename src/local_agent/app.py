@@ -44,16 +44,6 @@ from local_agent.pages.tasks import tasks_page
 from local_agent.pages.calendar import calendar_page
 from local_agent.pages.settings import settings_page
 
-# Sidebar branding — PNG logo
-import base64 as _b64
-_logo_b64 = _b64.b64encode((_ASSETS_DIR / "rosie_logo.png").read_bytes()).decode()
-st.sidebar.markdown(
-    f'<div class="brand-logo">'
-    f'<img src="data:image/png;base64,{_logo_b64}" alt="Rosie">'
-    f'</div>',
-    unsafe_allow_html=True,
-)
-
 # Rosie mascot pinned to bottom-right of page
 import base64
 _rosie_b64 = base64.b64encode((_ASSETS_DIR / "rosie.webp").read_bytes()).decode()
@@ -63,30 +53,6 @@ st.markdown(
     f'</div>',
     unsafe_allow_html=True,
 )
-
-# User profile in sidebar (above Settings)
-if user_info.get('given_name'):
-    from datetime import datetime as _dt
-    _hour = _dt.now().hour
-    if _hour < 12:
-        _time_greeting = "Good morning"
-    elif _hour < 17:
-        _time_greeting = "Good afternoon"
-    else:
-        _time_greeting = "Good evening"
-    _name = user_info['given_name']
-    _photo_url = user_info.get('picture', '')
-    if _photo_url:
-        st.sidebar.markdown(
-            f'<div style="display:flex; align-items:center; gap:0.6rem; padding:0.5rem 0;">'
-            f'<img src="{_photo_url}" width="32" height="32" '
-            f'style="border-radius:50%; border:2px solid rgba(59,107,165,0.6);">'
-            f'<span style="font-size:0.9rem;">{_time_greeting}, {_name}!</span>'
-            f'</div>',
-            unsafe_allow_html=True
-        )
-    else:
-        st.sidebar.markdown(f"{_time_greeting}, {_name}!")
 
 # Inject centralized theme CSS
 st.markdown(get_theme_css(), unsafe_allow_html=True)
@@ -109,4 +75,41 @@ st.session_state["_page_tasks"] = tasks_pg
 st.session_state["_page_calendar"] = calendar_pg
 
 pg = st.navigation(pages, position="sidebar")
+
+# Sidebar user content: greeting + logo
+if user_info.get('given_name'):
+    from datetime import datetime as _dt
+    _hour = _dt.now().hour
+    if _hour < 12:
+        _time_greeting = "Good morning"
+    elif _hour < 17:
+        _time_greeting = "Good afternoon"
+    else:
+        _time_greeting = "Good evening"
+    _name = user_info['given_name']
+    _photo_url = user_info.get('picture', '')
+    if _photo_url:
+        st.sidebar.markdown(
+            f'<div class="user-greeting">'
+            f'<img src="{_photo_url}" width="32" height="32" '
+            f'style="border-radius:50%; border:2px solid rgba(59,107,165,0.6);">'
+            f'<span>{_time_greeting}, {_name}!</span>'
+            f'</div>',
+            unsafe_allow_html=True
+        )
+    else:
+        st.sidebar.markdown(
+            f'<div class="user-greeting"><span>{_time_greeting}, {_name}!</span></div>',
+            unsafe_allow_html=True,
+        )
+
+import base64 as _b64
+_logo_b64 = _b64.b64encode((_ASSETS_DIR / "rosie_logo.png").read_bytes()).decode()
+st.sidebar.markdown(
+    f'<div class="brand-logo">'
+    f'<img src="data:image/png;base64,{_logo_b64}" alt="Rosie">'
+    f'</div>',
+    unsafe_allow_html=True,
+)
+
 pg.run()

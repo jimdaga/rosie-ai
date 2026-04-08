@@ -77,14 +77,9 @@ body, h1, h2, h3, h4, h5, h6 {
 }
 
 /* ========== Section 5: Sidebar Layout (from app.py) ========== */
-/* Sidebar logo sizing + top padding */
+/* Hide empty sidebar header */
 [data-testid="stSidebarHeader"] {
-    padding-top: 1.25rem;
-    padding-bottom: 0.75rem;
-}
-[data-testid="stSidebarLogo"] {
-    height: 44px !important;
-    width: auto !important;
+    display: none;
 }
 
 /* Reduce whitespace above main content */
@@ -114,6 +109,7 @@ body, h1, h2, h3, h4, h5, h6 {
     display: flex;
     flex-direction: column;
     min-height: 0;
+    padding-top: 3rem;
 }
 [data-testid="stSidebarNavItems"] {
     flex: 1;
@@ -130,10 +126,27 @@ body, h1, h2, h3, h4, h5, h6 {
     padding-top: 0.5rem;
     padding-bottom: 0.5rem;
 }
+/* User content split: greeting goes to top, logo stays at bottom */
 [data-testid="stSidebarUserContent"] {
     flex-shrink: 0;
-    padding: 0.5rem 1rem 1.5rem;
-    border-top: 1px solid rgba(49, 51, 63, 0.15);
+    padding: 0 1rem 1rem;
+}
+
+/* Move greeting to top of sidebar via fixed position */
+.user-greeting {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.75rem 0;
+    font-size: 0.9rem;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: var(--sidebar-width, 245px);
+    padding-left: 1.25rem;
+    z-index: 10;
+    background: var(--background-color);
+    border-bottom: 1px solid rgba(49, 51, 63, 0.15);
 }
 
 /* Tighter card padding */
