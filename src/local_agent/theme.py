@@ -129,7 +129,7 @@ body, h1, h2, h3, h4, h5, h6 {
 /* User content split: greeting goes to top, logo stays at bottom */
 [data-testid="stSidebarUserContent"] {
     flex-shrink: 0;
-    padding: 0 1rem 1rem;
+    padding: 0 1rem 0.25rem;
     border-top: none !important;
 }
 
