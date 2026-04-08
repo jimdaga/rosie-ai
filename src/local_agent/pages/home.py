@@ -144,7 +144,7 @@ def home_page():
                 for todo in pending_todos:
                     priority_colors = {"high": "red", "medium": "orange", "low": "gray"}
                     color = priority_colors.get(todo['priority'], 'gray')
-                    source_icon = ":blue[:material/smart_toy:] " if todo['source'] == 'ai' else ""
+                    source_icon = "🤖 " if todo['source'] == 'ai' else ""
                     label = f":{color}[**{todo['priority'][0].upper()}**] &nbsp; {source_icon}{todo['title']}"
                     if st.button(label, key=f"task_{todo['id']}", use_container_width=True, type="tertiary"):
                         st.session_state.selected_task_id = todo['id']
