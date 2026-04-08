@@ -397,7 +397,7 @@ div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid=
 
 /* ========== Section 10: Brand Elements ========== */
 .brand-logo {
-    padding: 0.25rem 0;
+    padding: 0.25rem 0 1rem;
     transition: opacity var(--transition-quick);
 }
 .brand-logo img {
