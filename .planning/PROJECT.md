@@ -27,7 +27,7 @@ Ask a natural language question about your team's work — like "What is Bob wor
 - [ ] Tile-based homepage redesign (chat + tasks as primary tiles)
 - [ ] Dedicated tasks page with notes field and detail view
 - [ ] Visual polish — distinctive, non-generic design
-- [ ] More agentic behavior — autonomous actions, richer tool use
+- [x] More agentic behavior — autonomous actions, richer tool use — Validated in Phase 8: Agentic Behavior
 - [ ] Google Calendar integration
 
 ### Out of Scope
@@ -81,4 +81,4 @@ Ask a natural language question about your team's work — like "What is Bob wor
 - Google Calendar integration
 
 ---
-*Last updated: 2026-04-06 after v2.0 milestone start*
+*Last updated: 2026-04-08 — Phase 8 (Agentic Behavior) complete*
