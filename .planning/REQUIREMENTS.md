@@ -90,36 +90,36 @@ Deferred to v4.0+.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| REPO-01 | TBD | Pending |
-| REPO-02 | TBD | Pending |
-| REPO-03 | TBD | Pending |
-| REPO-04 | TBD | Pending |
-| SETT-01 | TBD | Pending |
-| SETT-02 | TBD | Pending |
-| SETT-03 | TBD | Pending |
-| SETT-04 | TBD | Pending |
-| SETT-05 | TBD | Pending |
-| JIRA-01 | TBD | Pending |
-| JIRA-02 | TBD | Pending |
-| JIRA-03 | TBD | Pending |
-| JIRA-04 | TBD | Pending |
-| JIRA-05 | TBD | Pending |
-| GH-01 | TBD | Pending |
-| GH-02 | TBD | Pending |
-| GH-03 | TBD | Pending |
-| GH-04 | TBD | Pending |
-| GH-05 | TBD | Pending |
-| AGNT-01 | TBD | Pending |
-| AGNT-02 | TBD | Pending |
-| AGNT-03 | TBD | Pending |
-| AGNT-04 | TBD | Pending |
-| AGNT-05 | TBD | Pending |
+| REPO-01 | Phase 14 | Pending |
+| REPO-02 | Phase 10 | Pending |
+| REPO-03 | Phase 14 | Pending |
+| REPO-04 | Phase 14 | Pending |
+| SETT-01 | Phase 10 | Pending |
+| SETT-02 | Phase 10 | Pending |
+| SETT-03 | Phase 10 | Pending |
+| SETT-04 | Phase 10 | Pending |
+| SETT-05 | Phase 10 | Pending |
+| JIRA-01 | Phase 11 | Pending |
+| JIRA-02 | Phase 11 | Pending |
+| JIRA-03 | Phase 11 | Pending |
+| JIRA-04 | Phase 11 | Pending |
+| JIRA-05 | Phase 13 | Pending |
+| GH-01 | Phase 12 | Pending |
+| GH-02 | Phase 12 | Pending |
+| GH-03 | Phase 12 | Pending |
+| GH-04 | Phase 12 | Pending |
+| GH-05 | Phase 13 | Pending |
+| AGNT-01 | Phase 13 | Pending |
+| AGNT-02 | Phase 13 | Pending |
+| AGNT-03 | Phase 13 | Pending |
+| AGNT-04 | Phase 13 | Pending |
+| AGNT-05 | Phase 13 | Pending |
 
 **Coverage:**
 - v3.0 requirements: 24 total
-- Mapped to phases: 0
-- Unmapped: 24 ⚠️
+- Mapped to phases: 24 (100%)
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-04-08*
-*Last updated: 2026-04-08 after initial definition*
+*Last updated: 2026-04-08 after v3.0 roadmap creation*
