@@ -38,8 +38,8 @@
 
 ### UI Redesign
 
-- [ ] **UIDN-01**: Homepage uses tile-based layout with chat and tasks as primary tiles
-- [ ] **UIDN-02**: Tile layout adapts responsively to window size
+- [x] **UIDN-01**: Homepage uses tile-based layout with chat and tasks as primary tiles
+- [x] **UIDN-02**: Tile layout adapts responsively to window size
 - [x] **UIDN-03**: App uses multi-page navigation (homepage, tasks page)
 - [x] **UIDN-04**: App has distinctive visual design with custom CSS (not default Streamlit theme)
 
@@ -53,7 +53,7 @@
 ### Calendar Integration
 
 - [x] **CALC-01**: Agent syncs Google Calendar events into local storage
-- [ ] **CALC-02**: Homepage displays upcoming events in a calendar tile (next 3-5 events)
+- [x] **CALC-02**: Homepage displays upcoming events in a calendar tile (next 3-5 events)
 - [x] **CALC-03**: Tasks can be linked to calendar events showing meeting context (attendees, notes)
 - [x] **CALC-04**: Calendar events are searchable via RAG queries ("what meetings do I have this week?")
 
@@ -92,8 +92,8 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| UIDN-01 | Phase 5 | Pending |
-| UIDN-02 | Phase 5 | Pending |
+| UIDN-01 | Phase 5 | Complete |
+| UIDN-02 | Phase 5 | Complete |
 | UIDN-03 | Phase 5 | Complete |
 | UIDN-04 | Phase 9 | Complete |
 | TASK-01 | Phase 6 | Complete |
@@ -101,7 +101,7 @@
 | TASK-03 | Phase 6 | Complete |
 | TASK-04 | Phase 6 | Complete |
 | CALC-01 | Phase 7 | Complete |
-| CALC-02 | Phase 7 | Pending |
+| CALC-02 | Phase 7 | Complete |
 | CALC-03 | Phase 7 | Complete |
 | CALC-04 | Phase 7 | Complete |
 | AGNT-01 | Phase 8 | Complete |
