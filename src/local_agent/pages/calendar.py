@@ -34,27 +34,22 @@ def calendar_page():
             st.rerun()
     with nav_col2:
         date_label = f"{adjusted_start.strftime('%b %d')} - {adjusted_friday.strftime('%b %d, %Y')}"
-        if offset != 0:
-            # Show date with Today button inline
-            _date_col, _today_col = st.columns([3, 1], vertical_alignment="center")
-            with _date_col:
-                st.markdown(
-                    f"<div style='text-align: center; font-weight: 600;'>{date_label}</div>",
-                    unsafe_allow_html=True
-                )
-            with _today_col:
-                if st.button("Today", key="today_btn", type="tertiary"):
-                    st.session_state['_cal_week_offset'] = 0
-                    st.rerun()
-        else:
-            st.markdown(
-                f"<div style='text-align: center; font-weight: 600;'>{date_label}</div>",
-                unsafe_allow_html=True
-            )
+        st.markdown(
+            f"<div style='text-align: center; font-weight: 600;'>{date_label}</div>",
+            unsafe_allow_html=True
+        )
     with nav_col3:
         if st.button("Next :material/chevron_right:", key="next_week", use_container_width=True):
             st.session_state['_cal_week_offset'] = offset + 1
             st.rerun()
+
+    # "Back to today" button — only shown when navigated away from current week
+    if offset != 0:
+        _, center_col, _ = st.columns([2, 1, 2])
+        with center_col:
+            if st.button(":material/today: Back to today", key="today_btn", use_container_width=True, type="primary"):
+                st.session_state['_cal_week_offset'] = 0
+                st.rerun()
 
     # Compute displayed days (Mon-Fri only)
     offset = st.session_state.get('_cal_week_offset', 0)
