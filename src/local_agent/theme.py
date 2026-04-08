@@ -120,11 +120,12 @@ body, h1, h2, h3, h4, h5, h6 {
 [data-testid="stSidebarNavItems"] > div > header {
     display: none;
 }
-/* Push Settings section to bottom */
+/* Push Settings section to bottom with divider */
 [data-testid="stSidebarNavItems"] > div:last-child {
     margin-top: auto;
     padding-top: 0.5rem;
     padding-bottom: 0.5rem;
+    border-top: 1px solid rgba(128, 128, 128, 0.25);
 }
 /* User content split: greeting goes to top, logo stays at bottom */
 [data-testid="stSidebarUserContent"] {
@@ -146,7 +147,7 @@ body, h1, h2, h3, h4, h5, h6 {
     padding-left: 1.25rem;
     z-index: 10;
     background: var(--background-color);
-    border-bottom: 1px solid rgba(49, 51, 63, 0.15);
+    border-bottom: 1px solid rgba(128, 128, 128, 0.25);
 }
 
 /* Tighter card padding */
