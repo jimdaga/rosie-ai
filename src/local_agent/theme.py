@@ -386,9 +386,10 @@ div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid=
     padding: 0.25rem 0;
     transition: opacity var(--transition-quick);
 }
-.brand-logo svg {
+.brand-logo img {
     height: 64px;
     width: auto;
+    mix-blend-mode: screen;
 }
 .brand-logo:hover {
     opacity: 0.8;

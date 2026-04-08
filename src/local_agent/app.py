@@ -44,9 +44,15 @@ from local_agent.pages.tasks import tasks_page
 from local_agent.pages.calendar import calendar_page
 from local_agent.pages.settings import settings_page
 
-# Sidebar branding — SVG logo
-_logo_svg = (_ASSETS_DIR / "rosie_logo.svg").read_text()
-st.sidebar.markdown(f'<div class="brand-logo">{_logo_svg}</div>', unsafe_allow_html=True)
+# Sidebar branding — PNG logo
+import base64 as _b64
+_logo_b64 = _b64.b64encode((_ASSETS_DIR / "rosie_logo.png").read_bytes()).decode()
+st.sidebar.markdown(
+    f'<div class="brand-logo">'
+    f'<img src="data:image/png;base64,{_logo_b64}" alt="Rosie">'
+    f'</div>',
+    unsafe_allow_html=True,
+)
 
 # Rosie mascot pinned to bottom-right of page
 import base64
