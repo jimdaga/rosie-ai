@@ -1,15 +1,15 @@
 ---
 gsd_state_version: 1.0
-milestone: v2.0
-milestone_name: Agentic UI
-status: complete
-stopped_at: Milestone v2.0 complete
-last_updated: "2026-04-08T14:00:00.000Z"
+milestone: v3.0
+milestone_name: Integrations & Agents
+status: defining_requirements
+stopped_at: Milestone v3.0 started — defining requirements
+last_updated: "2026-04-08T15:00:00.000Z"
 progress:
-  total_phases: 5
-  completed_phases: 5
-  total_plans: 15
-  completed_plans: 15
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
 ---
 
 # Project State
@@ -19,12 +19,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-08)
 
 **Core value:** Ask a natural language question about your team's work and get an accurate, current answer drawn from emails and meeting notes.
-**Current focus:** Planning next milestone
+**Current focus:** Defining requirements for v3.0 Integrations & Agents
 
 ## Current Position
 
-Milestone v2.0 Agentic UI — SHIPPED 2026-04-08
-Next: `/gsd:new-milestone` to define v2.1 or v3.0
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-04-08 — Milestone v3.0 started
 
 ## Accumulated Context
 
@@ -38,12 +40,12 @@ None.
 
 ### Blockers/Concerns
 
-None — milestone complete.
+- Repo has temp files (Playwright MCP artifacts) that need cleanup before GitHub publish.
 
 ## Session Continuity
 
 Last session: 2026-04-08
-Stopped at: Milestone v2.0 complete
+Stopped at: Milestone v3.0 started — defining requirements
 Resume file: None
 
 ---

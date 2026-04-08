@@ -4,6 +4,17 @@
 
 A personal AI assistant ("Rosie") that runs locally and continuously ingests email, meeting notes, and calendar events from Google Workspace, building a queryable knowledge base about what you and your small team (3-8 people) are working on. Features a tile-based dashboard with dedicated task management, Google Calendar integration, and proactive task suggestions extracted from emails. Interact via CLI or a polished browser-based chat UI with a distinctive blue-slate visual design.
 
+## Current Milestone: v3.0 Integrations & Agents
+
+**Goal:** Connect external developer tools (Jira, GitHub) and add autonomous scheduled agents to evolve from a personal email/calendar assistant into a full developer productivity hub.
+
+**Target features:**
+- Repo cleanup and publish to GitHub (README, .gitignore, LICENSE, Docker, CI)
+- Settings page overhaul (per-integration config pages, user preferences, chat personality)
+- Jira integration (sprint cards on tasks page, Jira Cloud PAT auth, configurable filters)
+- GitHub integration (repo monitoring, PR tracking with AI summaries, activity feed, PAT auth)
+- AI agents with schedules (server-side scheduled prompts, in-app notifications, daily summaries)
+
 ## Core Value
 
 Ask a natural language question about your team's work — like "What is Bob working on?" — and get an accurate, current answer drawn from emails and meeting notes, without manually reading everything yourself.
@@ -29,11 +40,15 @@ Ask a natural language question about your team's work — like "What is Bob wor
 
 ### Active
 
-(None yet — define in next milestone)
+- [ ] Repo cleanup, best-practice structure, and publish to GitHub
+- [ ] Settings page overhaul with per-integration config pages and user preferences
+- [ ] Jira Cloud integration — sprint cards on tasks page with PAT auth
+- [ ] GitHub integration — repo monitoring, PR tracking, AI summaries with PAT auth
+- [ ] AI agents with server-side scheduled prompts and in-app notifications
 
 ### Out of Scope
 
-- Jira integration — deferred to future milestone
+- Jira integration — moved to Active (v3.0)
 - Slack integration — deferred to future milestone (may have corporate access limitations)
 - Todoist sync — deferred, local todos sufficient for now
 - Fully local LLM — cloud AI is acceptable
@@ -46,11 +61,12 @@ Ask a natural language question about your team's work — like "What is Bob wor
 - User is new to agent development — this is a learning project as much as a product
 - Cloud AI APIs are acceptable for processing work data (no strict privacy constraints)
 - Python is the implementation language
-- Shipped v2.0 with 10,228 LOC Python across 91 files
+- Shipped v2.0 with 10,228 LOC Python across 91 files (as of 2026-04-08)
 - Tech stack: Python 3.13, Streamlit, ChromaDB, SQLite, sentence-transformers, AnthropicVertex
 - Schema at v4 (SQLite migrations: users, emails, docs, todos, task_notes, calendar_events, task_suggestions)
 - Calendar integrated via Google Calendar API with incremental syncToken sync
-- Future extensibility to other tools (Jira, Slack) is a design consideration
+- v3.0 adds Jira Cloud and GitHub integrations (both via PAT auth, user has no admin access)
+- v3.0 adds server-side scheduled agents (run while app is running, no external cron)
 
 ## Constraints
 
@@ -85,4 +101,4 @@ Ask a natural language question about your team's work — like "What is Bob wor
 - **v2.0 Agentic UI** (2026-04-08) — Tile-based dashboard, task management, calendar integration, proactive suggestions, visual polish
 
 ---
-*Last updated: 2026-04-08 after v2.0 milestone*
+*Last updated: 2026-04-08 after v3.0 milestone start*
