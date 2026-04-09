@@ -195,3 +195,22 @@ def _format_context(results: dict) -> str:
         context_parts.append(f"{source_line}\n{doc}\n")
 
     return "\n".join(context_parts)
+
+
+if __name__ == "__main__":
+    import os
+    from pathlib import Path
+    from dotenv import load_dotenv
+    from local_agent.embeddings.vectorstore import VectorStore
+    from local_agent.storage.database import get_db_connection, init_schema
+
+    load_dotenv()
+    data_dir = Path(os.getenv('LOCAL_AGENT_DATA_DIR', '~/.local-agent/data')).expanduser()
+
+    conn = get_db_connection(data_dir / 'emails.db')
+    init_schema(conn)
+
+    vector_store = VectorStore(persist_path=str(data_dir / 'chroma_db'))
+
+    server = create_server(conn, vector_store)
+    server.run(transport="stdio")
