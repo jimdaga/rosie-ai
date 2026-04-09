@@ -199,8 +199,29 @@ def _format_context(results: dict) -> str:
 
 if __name__ == "__main__":
     import os
+    import sys
+    import logging
+    import warnings
     from pathlib import Path
     from dotenv import load_dotenv
+
+    # MCP stdio uses stdout for JSON-RPC. Redirect all logging/warnings to stderr
+    # so structlog, sentence-transformers, and HuggingFace output don't corrupt the protocol.
+    os.environ.setdefault("TRANSFORMERS_VERBOSITY", "error")
+    os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+    os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+    warnings.filterwarnings("ignore")
+    logging.basicConfig(stream=sys.stderr, level=logging.WARNING)
+
+    import structlog
+    structlog.configure(
+        processors=[
+            structlog.dev.ConsoleRenderer(),
+        ],
+        wrapper_class=structlog.make_filtering_bound_logger(logging.WARNING),
+        logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
+    )
+
     from local_agent.embeddings.vectorstore import VectorStore
     from local_agent.storage.database import get_db_connection, init_schema
 
