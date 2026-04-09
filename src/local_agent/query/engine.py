@@ -45,7 +45,7 @@ class QueryEngine:
         self.client = AnthropicVertex(project_id=project_id, region=region)
         self.mcp_client = mcp_client
         self.conversation_history: list[tuple[str, str]] = []
-        self.model = os.getenv("CLAUDE_MODEL", "claude-3-5-haiku@20241022")
+        self.model = os.getenv("CLAUDE_MODEL", "claude-haiku-4-5-20251001")
         self.system_prompt = SYSTEM_PROMPT
         if user_name:
             self.system_prompt = f"The current user is {user_name}.\n\n{SYSTEM_PROMPT}"
