@@ -1,6 +1,8 @@
 """Query engine combining ChromaDB retrieval with Claude reasoning via Vertex AI."""
 import os
 import json
+import time
+from datetime import datetime, timedelta
 from typing import Generator
 from anthropic import AnthropicVertex
 import structlog
@@ -27,13 +29,18 @@ MAX_TOKENS_PER_QUERY = 50000  # Total input+output token budget per query
 TOOLS = [
     {
         "name": "search_knowledge",
-        "description": "Search the knowledge base (emails and meeting notes) for information. Use this when the user asks about their work, team, projects, or any factual question about past communications.",
+        "description": "Search the knowledge base (emails and meeting notes) for information. Use this when the user asks about their work, team, projects, or any factual question about past communications. Use time_filter when the user mentions a time frame like 'today', 'this week', etc.",
         "input_schema": {
             "type": "object",
             "properties": {
                 "query": {
                     "type": "string",
                     "description": "The search query to find relevant information in emails and documents"
+                },
+                "time_filter": {
+                    "type": "string",
+                    "enum": ["today", "yesterday", "this_week", "this_month"],
+                    "description": "Filter results by recency. Use when the user mentions a time frame. 'today' = since midnight, 'yesterday' = past 24-48h, 'this_week' = past 7 days, 'this_month' = past 30 days. Note: only filters emails (docs lack date metadata)."
                 }
             },
             "required": ["query"]
@@ -228,7 +235,8 @@ class QueryEngine:
         conn,
         calendar_service=None,
         project_id: str = None,
-        region: str = None
+        region: str = None,
+        user_name: str = None,
     ):
         """
         Initialize QueryEngine with AnthropicVertex client.
@@ -239,6 +247,7 @@ class QueryEngine:
             calendar_service: Google Calendar API service object (optional)
             project_id: GCP project ID (defaults to ANTHROPIC_VERTEX_PROJECT_ID env var)
             region: GCP region (defaults to CLOUD_ML_REGION env var)
+            user_name: Logged-in user's display name (injected into system prompt)
         """
         project_id = project_id or os.getenv("ANTHROPIC_VERTEX_PROJECT_ID", "itpc-gcp-hcm-pe-eng-claude")
         region = region or os.getenv("CLOUD_ML_REGION", "us-east5")
@@ -249,6 +258,9 @@ class QueryEngine:
         self.calendar_service = calendar_service
         self.conversation_history: list[tuple[str, str]] = []
         self.model = os.getenv("CLAUDE_MODEL", "claude-3-5-haiku@20241022")
+        self.system_prompt = SYSTEM_PROMPT
+        if user_name:
+            self.system_prompt = f"The current user is {user_name}.\n\n{SYSTEM_PROMPT}"
 
         logger.info("query_engine_initialized", project_id=project_id, region=region, model=self.model)
 
@@ -280,7 +292,7 @@ class QueryEngine:
                 model=self.model,
                 max_tokens=4096,
                 messages=messages,
-                system=SYSTEM_PROMPT,
+                system=self.system_prompt,
                 tools=TOOLS
             )
 
@@ -358,9 +370,14 @@ class QueryEngine:
         """
         if tool_name == "search_knowledge":
             query = tool_input["query"]
-            results = self.vector_store.query(query, n_results=5)
+            time_filter = tool_input.get("time_filter")
+
+            where = self._build_time_filter(time_filter) if time_filter else None
+            results = self.vector_store.query(query, n_results=10, where=where)
 
             if not results['documents']:
+                if time_filter:
+                    return f"No results found for time filter '{time_filter}'. Try a broader search without the time filter."
                 return "No relevant information found in the knowledge base."
 
             # Format context with citations
@@ -517,6 +534,32 @@ class QueryEngine:
             logger.error("unknown_tool", tool_name=tool_name)
             return json.dumps({"error": f"Unknown tool: {tool_name}"})
 
+    @staticmethod
+    def _build_time_filter(time_filter: str) -> dict | None:
+        """
+        Convert a time_filter string into a ChromaDB where clause.
+
+        Args:
+            time_filter: One of "today", "yesterday", "this_week", "this_month"
+
+        Returns:
+            ChromaDB where dict filtering on the date metadata field, or None
+        """
+        now = datetime.now()
+
+        if time_filter == "today":
+            start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        elif time_filter == "yesterday":
+            start = (now - timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        elif time_filter == "this_week":
+            start = now - timedelta(days=7)
+        elif time_filter == "this_month":
+            start = now - timedelta(days=30)
+        else:
+            return None
+
+        return {"date": {"$gte": str(int(start.timestamp()))}}
+
     def _format_context(self, results: dict) -> str:
         """
         Format retrieval results into numbered context entries.
@@ -536,9 +579,10 @@ class QueryEngine:
                 subject = metadata.get('subject', 'No Subject')
                 date = metadata.get('date', 'Unknown Date')
                 source_line = f'[{i}] Email: "{subject}" ({date})'
-            elif source_type == 'gdoc':
-                title = metadata.get('title', 'Untitled Document')
-                source_line = f'[{i}] Doc: "{title}"'
+            elif source_type in ('gdoc_summary', 'gdoc_transcript'):
+                title = metadata.get('doc_title', 'Untitled Document')
+                label = "Transcript" if source_type == 'gdoc_transcript' else "Doc"
+                source_line = f'[{i}] {label}: "{title}"'
             else:
                 source_line = f'[{i}] Unknown Source'
 

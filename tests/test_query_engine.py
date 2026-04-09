@@ -19,7 +19,7 @@ def test_query_with_tool_use_search(mock_vector_store, mock_db_conn):
         'metadatas': [
             {'source_type': 'email', 'subject': 'Test Email', 'date': '2026-04-01'},
             {'source_type': 'email', 'subject': 'Another Email', 'date': '2026-04-02'},
-            {'source_type': 'gdoc', 'title': 'Test Doc'}
+            {'source_type': 'gdoc_summary', 'doc_title': 'Test Doc'}
         ],
         'distances': [0.1, 0.2, 0.3],
         'ids': ['id1', 'id2', 'id3']
@@ -64,7 +64,7 @@ def test_query_with_tool_use_search(mock_vector_store, mock_db_conn):
         chunks = list(engine.query("What is Bob working on?"))
 
         # Verify retrieval called via tool execution
-        mock_vector_store.query.assert_called_once_with("What is Bob working on?", n_results=5)
+        mock_vector_store.query.assert_called_once_with("What is Bob working on?", n_results=10, where=None)
 
         # Verify final output
         assert chunks == ["Hello world"]
@@ -167,7 +167,7 @@ def test_format_context_gdoc(mock_vector_store, mock_db_conn):
         results = {
             'documents': ['Doc content'],
             'metadatas': [
-                {'source_type': 'gdoc', 'title': 'Team Roadmap'}
+                {'source_type': 'gdoc_summary', 'doc_title': 'Team Roadmap'}
             ],
             'distances': [0.1],
             'ids': ['id1']

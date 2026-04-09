@@ -166,7 +166,7 @@ class TestExecuteTool:
             ],
             'metadatas': [
                 {'source_type': 'email', 'subject': 'Q2 Planning', 'date': '2026-03-15'},
-                {'source_type': 'gdoc', 'title': 'Team Assignments'}
+                {'source_type': 'gdoc_summary', 'doc_title': 'Team Assignments'}
             ]
         }
 
@@ -179,7 +179,7 @@ class TestExecuteTool:
         result = engine._execute_tool("search_knowledge", tool_input)
 
         # Verify vector store was called with correct query
-        mock_vector_store.query.assert_called_once_with("What is Alice working on?", n_results=5)
+        mock_vector_store.query.assert_called_once_with("What is Alice working on?", n_results=10, where=None)
 
         # Verify result contains formatted context with citations
         assert "[1] Email: \"Q2 Planning\" (2026-03-15)" in result

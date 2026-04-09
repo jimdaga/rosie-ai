@@ -69,21 +69,26 @@ class VectorStore:
         logger.info("chunks_added", count=len(chunks))
         return len(chunks)
 
-    def query(self, query_text: str, n_results: int = 10) -> dict:
+    def query(self, query_text: str, n_results: int = 10, where: dict | None = None) -> dict:
         """
         Query for similar chunks.
 
         Args:
             query_text: Natural language query
             n_results: Number of results to return
+            where: Optional ChromaDB metadata filter (e.g., {"date": {"$gte": "1712620800"}})
 
         Returns:
             Dict with keys: documents, metadatas, distances, ids
         """
-        results = self.collection.query(
-            query_texts=[query_text],
-            n_results=n_results
-        )
+        kwargs = {
+            "query_texts": [query_text],
+            "n_results": n_results,
+        }
+        if where:
+            kwargs["where"] = where
+
+        results = self.collection.query(**kwargs)
         return {
             'documents': results['documents'][0] if results['documents'] else [],
             'metadatas': results['metadatas'][0] if results['metadatas'] else [],
