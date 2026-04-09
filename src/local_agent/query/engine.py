@@ -5,7 +5,7 @@ from typing import Generator
 from anthropic import AnthropicVertex
 import structlog
 
-from local_agent.mcp.client import MCPClientManager
+from local_agent.mcp_layer.client import MCPClientManager
 from local_agent.query.prompts import SYSTEM_PROMPT
 
 logger = structlog.get_logger()

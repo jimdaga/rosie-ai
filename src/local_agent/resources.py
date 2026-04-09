@@ -10,8 +10,8 @@ from local_agent.embeddings.vectorstore import VectorStore
 from local_agent.storage.database import get_db_connection, init_schema
 from local_agent.auth.oauth import get_credentials, check_calendar_scope, get_user_profile
 from local_agent.calendar.client import build_calendar_service
-from local_agent.mcp.client import MCPClientManager
-from local_agent.mcp.config import load_mcp_config
+from local_agent.mcp_layer.client import MCPClientManager
+from local_agent.mcp_layer.config import load_mcp_config
 
 
 @st.cache_resource

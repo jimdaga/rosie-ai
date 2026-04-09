@@ -3,8 +3,8 @@ import json
 import pytest
 from pathlib import Path
 from unittest.mock import MagicMock, AsyncMock
-from local_agent.mcp.config import get_default_config, load_mcp_config
-from local_agent.mcp.client import MCPClientManager
+from local_agent.mcp_layer.config import get_default_config, load_mcp_config
+from local_agent.mcp_layer.client import MCPClientManager
 
 
 class TestConfigLoading:
@@ -24,7 +24,7 @@ class TestConfigLoading:
 
         # Should launch the rosie_server module
         assert "-m" in config["rosie-tools"]["args"]
-        assert "local_agent.mcp.rosie_server" in config["rosie-tools"]["args"]
+        assert "local_agent.mcp_layer.rosie_server" in config["rosie-tools"]["args"]
 
     def test_load_mcp_config_from_file(self, tmp_path):
         """Load config from existing JSON file."""

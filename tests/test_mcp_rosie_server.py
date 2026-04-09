@@ -25,7 +25,7 @@ def mock_vector_store():
 @pytest.fixture
 def server(db_conn, mock_vector_store):
     """Create a Rosie MCP server with test database."""
-    from local_agent.mcp.rosie_server import create_server
+    from local_agent.mcp_layer.rosie_server import create_server
     return create_server(db_conn, mock_vector_store)
 
 

@@ -17,7 +17,7 @@ def get_default_config() -> dict:
     return {
         "rosie-tools": {
             "command": sys.executable,
-            "args": ["-m", "local_agent.mcp.rosie_server"],
+            "args": ["-m", "local_agent.mcp_layer.rosie_server"],
             "env": {}
         }
     }
