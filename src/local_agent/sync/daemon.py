@@ -35,6 +35,11 @@ class SyncDaemon:
         self._lock = threading.Lock()
         self._backoff = BackoffState(initial=30, max_delay=300)
         self._post_sync_hooks = post_sync_hooks or []
+        # Manual sync state
+        self._manual_status = "idle"  # idle | running | success | error
+        self._manual_result = None
+        self._manual_error = None
+        self._manual_started_at = None
 
     def start(self):
         if self._thread is not None and self._thread.is_alive():
@@ -58,6 +63,73 @@ class SyncDaemon:
 
     def is_sync_in_progress(self):
         return self._lock.locked()
+
+    @property
+    def manual_sync_status(self):
+        """Get the current manual sync status: idle, running, success, or error."""
+        return self._manual_status
+
+    @property
+    def manual_sync_result(self):
+        """Get the result dict from the last manual sync (if success)."""
+        return self._manual_result
+
+    @property
+    def manual_sync_error(self):
+        """Get the error string from the last manual sync (if error)."""
+        return self._manual_error
+
+    @property
+    def manual_sync_started_at(self):
+        """Get the timestamp when the manual sync started."""
+        return self._manual_started_at
+
+    def trigger_manual_sync(self, manual_sync_fn):
+        """Run a manual sync in the background using the shared lock.
+
+        Args:
+            manual_sync_fn: Callable that performs the sync and returns a result dict.
+                            Must raise on error.
+
+        Returns:
+            True if sync was started, False if one is already in progress.
+        """
+        if self._lock.locked():
+            return False
+
+        self._manual_status = "running"
+        self._manual_result = None
+        self._manual_error = None
+        self._manual_started_at = time.time()
+
+        thread = threading.Thread(target=self._run_manual, args=(manual_sync_fn,), daemon=True, name="manual-sync")
+        thread.start()
+        return True
+
+    def _run_manual(self, manual_sync_fn):
+        """Execute the manual sync function under the shared lock."""
+        if not self._lock.acquire(blocking=False):
+            self._manual_status = "error"
+            self._manual_error = "Another sync is already running."
+            return
+        try:
+            result = manual_sync_fn()
+            self._manual_result = result
+            self._manual_status = "success"
+            logger.info("manual_sync_complete", result=result)
+        except Exception as e:
+            self._manual_error = str(e)
+            self._manual_status = "error"
+            logger.error("manual_sync_failed", error=str(e))
+        finally:
+            self._lock.release()
+
+    def clear_manual_status(self):
+        """Reset manual sync status back to idle."""
+        self._manual_status = "idle"
+        self._manual_result = None
+        self._manual_error = None
+        self._manual_started_at = None
 
     def _run(self):
         while not self._stop_event.is_set():
