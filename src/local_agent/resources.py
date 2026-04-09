@@ -57,17 +57,21 @@ def get_user_info():
 
 @st.cache_resource
 def get_mcp_client(_conn, _vector_store):
-    """Create MCPClientManager and connect to configured servers."""
+    """Create MCPClientManager and connect to configured servers.
+
+    Returns (client, loop) — the loop must be reused for all MCP calls
+    because the client sessions are bound to it.
+    """
     config = load_mcp_config()
     client = MCPClientManager()
     loop = asyncio.new_event_loop()
     loop.run_until_complete(client.connect(config))
-    return client
+    return client, loop
 
 
 def init_resources():
     """Initialize all shared resources. Call once from app.py."""
     vector_store = get_vector_store()
     conn, calendar_service = get_services()
-    mcp_client = get_mcp_client(conn, vector_store)
-    return vector_store, conn, calendar_service, mcp_client
+    mcp_client, mcp_loop = get_mcp_client(conn, vector_store)
+    return vector_store, conn, calendar_service, mcp_client, mcp_loop

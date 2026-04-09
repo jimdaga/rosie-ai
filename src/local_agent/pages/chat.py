@@ -33,10 +33,10 @@ def chat_page():
     from local_agent.resources import get_vector_store, get_services, get_mcp_client
     vector_store = get_vector_store()
     conn, calendar_service = get_services()
-    mcp_client = get_mcp_client(conn, vector_store)
+    mcp_client, mcp_loop = get_mcp_client(conn, vector_store)
 
     user_info = st.session_state.get('_user_info', {})
-    engine = QueryEngine(mcp_client=mcp_client, user_name=user_info.get('name'))
+    engine = QueryEngine(mcp_client=mcp_client, mcp_loop=mcp_loop, user_name=user_info.get('name'))
 
     # Initialize session state for messages
     if "messages" not in st.session_state:

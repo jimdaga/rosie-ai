@@ -26,6 +26,7 @@ class QueryEngine:
     def __init__(
         self,
         mcp_client: MCPClientManager,
+        mcp_loop: asyncio.AbstractEventLoop = None,
         project_id: str = None,
         region: str = None,
         user_name: str = None,
@@ -35,6 +36,7 @@ class QueryEngine:
 
         Args:
             mcp_client: MCPClientManager for tool discovery and execution
+            mcp_loop: Event loop the MCP sessions are bound to (reuse for all calls)
             project_id: GCP project ID (defaults to ANTHROPIC_VERTEX_PROJECT_ID env var)
             region: GCP region (defaults to CLOUD_ML_REGION env var)
             user_name: Logged-in user's display name (injected into system prompt)
@@ -44,6 +46,7 @@ class QueryEngine:
 
         self.client = AnthropicVertex(project_id=project_id, region=region)
         self.mcp_client = mcp_client
+        self.mcp_loop = mcp_loop or asyncio.new_event_loop()
         self.conversation_history: list[tuple[str, str]] = []
         self.model = os.getenv("CLAUDE_MODEL", "claude-haiku-4-5@20251001")
         self.system_prompt = SYSTEM_PROMPT
@@ -90,11 +93,8 @@ class QueryEngine:
         messages = self._build_messages(user_question)
         tools = self._get_tools()
 
-        # Create a dedicated event loop for MCP calls.
-        # We can't use asyncio.get_event_loop() because Streamlit's loop
-        # may already be running, and run_until_complete() deadlocks on
-        # a running loop. A separate loop avoids this.
-        loop = asyncio.new_event_loop()
+        # Use the event loop the MCP sessions are bound to.
+        loop = self.mcp_loop
 
         turn_count = 0
         total_input_tokens = 0
