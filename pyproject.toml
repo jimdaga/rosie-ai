@@ -22,6 +22,7 @@ dependencies = [
     "streamlit",
     "humanize",
     "watchdog>=6.0.0",
+    "mcp",
 ]
 
 [project.optional-dependencies]
@@ -29,6 +30,7 @@ dev = [
     "pytest",
     "pytest-mock",
     "pytest-cov",
+    "pytest-asyncio",
 ]
 
 [project.scripts]
