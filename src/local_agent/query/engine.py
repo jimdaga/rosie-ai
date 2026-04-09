@@ -90,15 +90,11 @@ class QueryEngine:
         messages = self._build_messages(user_question)
         tools = self._get_tools()
 
-        # Get or create event loop for async MCP calls
-        try:
-            loop = asyncio.get_running_loop()
-        except RuntimeError:
-            loop = None
-
-        if loop is None or loop.is_closed():
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
+        # Create a dedicated event loop for MCP calls.
+        # We can't use asyncio.get_event_loop() because Streamlit's loop
+        # may already be running, and run_until_complete() deadlocks on
+        # a running loop. A separate loop avoids this.
+        loop = asyncio.new_event_loop()
 
         turn_count = 0
         total_input_tokens = 0
