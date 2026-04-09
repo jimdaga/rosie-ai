@@ -30,7 +30,7 @@ def test_fetch_document_success(sample_gdoc_response):
 
     assert doc == sample_gdoc_response
     assert doc['documentId'] == 'abc123'
-    service.documents().get.assert_called_once_with(documentId='abc123')
+    service.documents().get.assert_called_once_with(documentId='abc123', includeTabsContent=True)
 
 
 def test_fetch_document_permission_error():

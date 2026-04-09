@@ -134,3 +134,121 @@ Audio transcript here."""
 
     assert "Meeting summary" in summary
     assert "Audio transcript here" in transcript
+
+
+def test_extract_text_from_tabs():
+    """Should extract text from all tabs when includeTabsContent=True format."""
+    doc = {
+        'title': 'Meeting with Tabs',
+        'documentId': 'tabs123',
+        'tabs': [
+            {
+                'tabProperties': {'title': 'Summary'},
+                'documentTab': {
+                    'body': {
+                        'content': [
+                            {'paragraph': {'elements': [{'textRun': {'content': 'Key decisions made.\n'}}]}},
+                        ]
+                    }
+                },
+                'childTabs': []
+            },
+            {
+                'tabProperties': {'title': 'Transcript'},
+                'documentTab': {
+                    'body': {
+                        'content': [
+                            {'paragraph': {'elements': [{'textRun': {'content': 'Stephen: The main concern is support.\n'}}]}},
+                            {'paragraph': {'elements': [{'textRun': {'content': 'Jim: Agreed, we need a plan.\n'}}]}},
+                        ]
+                    }
+                },
+                'childTabs': []
+            }
+        ]
+    }
+
+    text = extract_text_from_doc(doc)
+
+    assert "Key decisions made." in text
+    assert "Stephen: The main concern is support." in text
+    assert "Jim: Agreed, we need a plan." in text
+    # Tab titles should appear as headers
+    assert "Summary" in text
+    assert "Transcript" in text
+
+
+def test_extract_text_tabs_with_split():
+    """Should correctly split summary/transcript when content comes from separate tabs."""
+    doc = {
+        'title': 'Tabbed Meeting Notes',
+        'documentId': 'tabs456',
+        'tabs': [
+            {
+                'tabProperties': {'title': 'Notes'},
+                'documentTab': {
+                    'body': {
+                        'content': [
+                            {'paragraph': {'elements': [{'textRun': {'content': 'Action items discussed.\n'}}]}},
+                        ]
+                    }
+                },
+                'childTabs': []
+            },
+            {
+                'tabProperties': {'title': 'Transcript'},
+                'documentTab': {
+                    'body': {
+                        'content': [
+                            {'paragraph': {'elements': [{'textRun': {'content': 'Speaker A: Hello everyone.\n'}}]}},
+                        ]
+                    }
+                },
+                'childTabs': []
+            }
+        ]
+    }
+
+    text = extract_text_from_doc(doc)
+    summary, transcript = split_summary_transcript(text)
+
+    assert "Action items discussed" in summary
+    assert "Speaker A: Hello everyone" in transcript
+
+
+def test_extract_text_tabs_with_child_tabs():
+    """Should extract text from nested child tabs."""
+    doc = {
+        'title': 'Nested Tabs Doc',
+        'documentId': 'nested789',
+        'tabs': [
+            {
+                'tabProperties': {'title': 'Main'},
+                'documentTab': {
+                    'body': {
+                        'content': [
+                            {'paragraph': {'elements': [{'textRun': {'content': 'Main content.\n'}}]}},
+                        ]
+                    }
+                },
+                'childTabs': [
+                    {
+                        'tabProperties': {'title': 'Sub-notes'},
+                        'documentTab': {
+                            'body': {
+                                'content': [
+                                    {'paragraph': {'elements': [{'textRun': {'content': 'Child tab content.\n'}}]}},
+                                ]
+                            }
+                        },
+                        'childTabs': []
+                    }
+                ]
+            }
+        ]
+    }
+
+    text = extract_text_from_doc(doc)
+
+    assert "Main content." in text
+    assert "Child tab content." in text

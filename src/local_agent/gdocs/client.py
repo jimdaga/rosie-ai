@@ -58,7 +58,10 @@ def fetch_document(service, doc_id: str) -> dict | None:
         Document dict or None if permission error (403) or not found (404)
     """
     try:
-        return service.documents().get(documentId=doc_id).execute()
+        return service.documents().get(
+            documentId=doc_id,
+            includeTabsContent=True,
+        ).execute()
     except HttpError as e:
         if e.resp.status == 403:
             error_body = e.content.decode() if e.content else ""
