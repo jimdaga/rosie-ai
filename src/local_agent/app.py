@@ -29,7 +29,7 @@ st.set_page_config(
 from local_agent.resources import init_resources, get_user_info
 
 # Initialize shared resources (cached, only runs once)
-vector_store, conn, gmail_service, docs_service, calendar_service, daemon = init_resources()
+vector_store, conn, calendar_service, mcp_client = init_resources()
 st.session_state['_calendar_service'] = calendar_service
 st.session_state['calendar_available'] = calendar_service is not None
 
