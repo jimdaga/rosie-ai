@@ -48,7 +48,7 @@ def extract_email_suggestions(
     def _do_extraction():
         try:
             response = client.messages.create(
-                model="claude-haiku-4-5-20251001",
+                model="claude-haiku-4-5@20251001",
                 max_tokens=1024,
                 system=SYSTEM_PROMPT_EMAIL,
                 messages=[{"role": "user", "content": truncated}]

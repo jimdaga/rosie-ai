@@ -32,7 +32,7 @@ def extract_action_items(doc_text: str, doc_title: str, doc_id: str, conn: sqlit
     try:
         # Send to Claude
         response = client.messages.create(
-            model="claude-haiku-4-5-20251001",
+            model="claude-haiku-4-5@20251001",
             max_tokens=1024,
             system=SYSTEM_PROMPT,
             messages=[
