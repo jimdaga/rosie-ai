@@ -2,18 +2,11 @@
 import json
 import pytest
 from unittest.mock import MagicMock
-import sqlite3
-
-from local_agent.storage.database import init_schema
 
 
-@pytest.fixture
-def db():
-    """Create a test SQLite database with schema."""
-    conn = sqlite3.connect(":memory:", check_same_thread=False)
-    conn.row_factory = sqlite3.Row
-    init_schema(conn)
-    return conn
+def _tool_text(result) -> str:
+    """Extract text content from FastMCP.call_tool() result."""
+    return result[0][0].text
 
 
 @pytest.fixture
@@ -30,174 +23,174 @@ def mock_vector_store():
 
 
 @pytest.fixture
-def server(db, mock_vector_store):
+def server(db_conn, mock_vector_store):
     """Create a Rosie MCP server with test database."""
     from local_agent.mcp.rosie_server import create_server
-    return create_server(db, mock_vector_store)
+    return create_server(db_conn, mock_vector_store)
 
 
 class TestTodoTools:
     """Tests for todo management tools."""
 
     @pytest.mark.asyncio
-    async def test_add_todo(self, server, db):
+    async def test_add_todo(self, server, db_conn):
         """add_todo tool creates a task and returns its ID."""
         result = await server.call_tool("add_todo", {"title": "Test task", "priority": "high"})
-        parsed = json.loads(result[0][0].text)
+        parsed = json.loads(_tool_text(result))
         assert parsed["success"] is True
         assert parsed["id"] == 1
         assert parsed["title"] == "Test task"
         assert parsed["priority"] == "high"
 
     @pytest.mark.asyncio
-    async def test_add_todo_default_priority(self, server, db):
+    async def test_add_todo_default_priority(self, server, db_conn):
         """add_todo defaults to medium priority."""
         result = await server.call_tool("add_todo", {"title": "Default task"})
-        parsed = json.loads(result[0][0].text)
+        parsed = json.loads(_tool_text(result))
         assert parsed["priority"] == "medium"
 
     @pytest.mark.asyncio
-    async def test_list_todos_empty(self, server, db):
+    async def test_list_todos_empty(self, server, db_conn):
         """list_todos_tool returns empty list when no tasks exist."""
         result = await server.call_tool("list_todos_tool", {})
-        parsed = json.loads(result[0][0].text)
+        parsed = json.loads(_tool_text(result))
         assert parsed == []
 
     @pytest.mark.asyncio
-    async def test_list_todos_with_items(self, server, db):
+    async def test_list_todos_with_items(self, server, db_conn):
         """list_todos_tool returns created tasks."""
         await server.call_tool("add_todo", {"title": "Task 1", "priority": "high"})
         await server.call_tool("add_todo", {"title": "Task 2", "priority": "low"})
         result = await server.call_tool("list_todos_tool", {})
-        parsed = json.loads(result[0][0].text)
+        parsed = json.loads(_tool_text(result))
         assert len(parsed) == 2
 
     @pytest.mark.asyncio
-    async def test_list_todos_filter_pending(self, server, db):
+    async def test_list_todos_filter_pending(self, server, db_conn):
         """list_todos_tool can filter by pending status."""
         add_result = await server.call_tool("add_todo", {"title": "Task 1"})
-        todo_id = json.loads(add_result[0][0].text)["id"]
+        todo_id = json.loads(_tool_text(add_result))["id"]
         await server.call_tool("add_todo", {"title": "Task 2"})
         await server.call_tool("complete_todo", {"id": todo_id})
 
         result = await server.call_tool("list_todos_tool", {"status": "pending"})
-        parsed = json.loads(result[0][0].text)
+        parsed = json.loads(_tool_text(result))
         assert len(parsed) == 1
         assert parsed[0]["title"] == "Task 2"
 
     @pytest.mark.asyncio
-    async def test_list_todos_filter_done(self, server, db):
+    async def test_list_todos_filter_done(self, server, db_conn):
         """list_todos_tool can filter by done status."""
         add_result = await server.call_tool("add_todo", {"title": "Task 1"})
-        todo_id = json.loads(add_result[0][0].text)["id"]
+        todo_id = json.loads(_tool_text(add_result))["id"]
         await server.call_tool("add_todo", {"title": "Task 2"})
         await server.call_tool("complete_todo", {"id": todo_id})
 
         result = await server.call_tool("list_todos_tool", {"status": "done"})
-        parsed = json.loads(result[0][0].text)
+        parsed = json.loads(_tool_text(result))
         assert len(parsed) == 1
         assert parsed[0]["title"] == "Task 1"
 
     @pytest.mark.asyncio
-    async def test_complete_todo(self, server, db):
+    async def test_complete_todo(self, server, db_conn):
         """complete_todo marks a task as done."""
         add_result = await server.call_tool("add_todo", {"title": "Finish this"})
-        todo_id = json.loads(add_result[0][0].text)["id"]
+        todo_id = json.loads(_tool_text(add_result))["id"]
         result = await server.call_tool("complete_todo", {"id": todo_id})
-        parsed = json.loads(result[0][0].text)
+        parsed = json.loads(_tool_text(result))
         assert parsed["success"] is True
 
     @pytest.mark.asyncio
-    async def test_complete_todo_nonexistent(self, server, db):
+    async def test_complete_todo_nonexistent(self, server, db_conn):
         """complete_todo returns failure for missing task."""
         result = await server.call_tool("complete_todo", {"id": 999})
-        parsed = json.loads(result[0][0].text)
+        parsed = json.loads(_tool_text(result))
         assert parsed["success"] is False
 
     @pytest.mark.asyncio
-    async def test_update_todo_title(self, server, db):
+    async def test_update_todo_title(self, server, db_conn):
         """update_todo_tool changes title."""
         add_result = await server.call_tool("add_todo", {"title": "Old title"})
-        todo_id = json.loads(add_result[0][0].text)["id"]
+        todo_id = json.loads(_tool_text(add_result))["id"]
         result = await server.call_tool("update_todo_tool", {"id": todo_id, "title": "New title"})
-        parsed = json.loads(result[0][0].text)
+        parsed = json.loads(_tool_text(result))
         assert parsed["success"] is True
 
         # Verify update
         detail_result = await server.call_tool("get_todo_detail", {"id": todo_id})
-        detail = json.loads(detail_result[0][0].text)
+        detail = json.loads(_tool_text(detail_result))
         assert detail["todo"]["title"] == "New title"
 
     @pytest.mark.asyncio
-    async def test_update_todo_priority(self, server, db):
+    async def test_update_todo_priority(self, server, db_conn):
         """update_todo_tool changes priority."""
         add_result = await server.call_tool("add_todo", {"title": "Test task"})
-        todo_id = json.loads(add_result[0][0].text)["id"]
+        todo_id = json.loads(_tool_text(add_result))["id"]
         result = await server.call_tool("update_todo_tool", {"id": todo_id, "priority": "high"})
-        parsed = json.loads(result[0][0].text)
+        parsed = json.loads(_tool_text(result))
         assert parsed["success"] is True
 
         # Verify update
         detail_result = await server.call_tool("get_todo_detail", {"id": todo_id})
-        detail = json.loads(detail_result[0][0].text)
+        detail = json.loads(_tool_text(detail_result))
         assert detail["todo"]["priority"] == "high"
 
     @pytest.mark.asyncio
-    async def test_update_todo_both(self, server, db):
+    async def test_update_todo_both(self, server, db_conn):
         """update_todo_tool changes both title and priority."""
         add_result = await server.call_tool("add_todo", {"title": "Old title"})
-        todo_id = json.loads(add_result[0][0].text)["id"]
+        todo_id = json.loads(_tool_text(add_result))["id"]
         result = await server.call_tool("update_todo_tool", {"id": todo_id, "title": "New title", "priority": "high"})
-        parsed = json.loads(result[0][0].text)
+        parsed = json.loads(_tool_text(result))
         assert parsed["success"] is True
 
         # Verify update
         detail_result = await server.call_tool("get_todo_detail", {"id": todo_id})
-        detail = json.loads(detail_result[0][0].text)
+        detail = json.loads(_tool_text(detail_result))
         assert detail["todo"]["title"] == "New title"
         assert detail["todo"]["priority"] == "high"
 
     @pytest.mark.asyncio
-    async def test_delete_todo(self, server, db):
+    async def test_delete_todo(self, server, db_conn):
         """delete_todo_tool removes a task."""
         add_result = await server.call_tool("add_todo", {"title": "Delete me"})
-        todo_id = json.loads(add_result[0][0].text)["id"]
+        todo_id = json.loads(_tool_text(add_result))["id"]
         result = await server.call_tool("delete_todo_tool", {"id": todo_id})
-        parsed = json.loads(result[0][0].text)
+        parsed = json.loads(_tool_text(result))
         assert parsed["success"] is True
 
         # Verify deletion
         list_result = await server.call_tool("list_todos_tool", {})
-        todos = json.loads(list_result[0][0].text)
+        todos = json.loads(_tool_text(list_result))
         assert len(todos) == 0
 
     @pytest.mark.asyncio
-    async def test_add_note(self, server, db):
+    async def test_add_note(self, server, db_conn):
         """add_note_tool attaches a note to a task."""
         add_result = await server.call_tool("add_todo", {"title": "Note target"})
-        todo_id = json.loads(add_result[0][0].text)["id"]
+        todo_id = json.loads(_tool_text(add_result))["id"]
         result = await server.call_tool("add_note_tool", {"todo_id": todo_id, "content": "My note"})
-        parsed = json.loads(result[0][0].text)
+        parsed = json.loads(_tool_text(result))
         assert parsed["success"] is True
         assert "note_id" in parsed
 
     @pytest.mark.asyncio
-    async def test_get_todo_detail(self, server, db):
+    async def test_get_todo_detail(self, server, db_conn):
         """get_todo_detail returns task with notes."""
         add_result = await server.call_tool("add_todo", {"title": "Detailed task"})
-        todo_id = json.loads(add_result[0][0].text)["id"]
+        todo_id = json.loads(_tool_text(add_result))["id"]
         await server.call_tool("add_note_tool", {"todo_id": todo_id, "content": "A note"})
         result = await server.call_tool("get_todo_detail", {"id": todo_id})
-        parsed = json.loads(result[0][0].text)
+        parsed = json.loads(_tool_text(result))
         assert parsed["todo"]["title"] == "Detailed task"
         assert len(parsed["notes"]) == 1
         assert parsed["notes"][0]["content"] == "A note"
 
     @pytest.mark.asyncio
-    async def test_get_todo_detail_not_found(self, server, db):
+    async def test_get_todo_detail_not_found(self, server, db_conn):
         """get_todo_detail returns error for nonexistent task."""
         result = await server.call_tool("get_todo_detail", {"id": 999})
-        parsed = json.loads(result[0][0].text)
+        parsed = json.loads(_tool_text(result))
         assert "error" in parsed
 
 
@@ -214,7 +207,7 @@ class TestSearchTool:
             'ids': []
         }
         result = await server.call_tool("search_knowledge", {"query": "test query"})
-        assert "No relevant information found" in result[0][0].text
+        assert "No relevant information found" in _tool_text(result)
 
     @pytest.mark.asyncio
     async def test_search_knowledge_with_results(self, server, mock_vector_store):
@@ -229,7 +222,7 @@ class TestSearchTool:
             'ids': ['1', '2']
         }
         result = await server.call_tool("search_knowledge", {"query": "test query"})
-        text = result[0][0].text
+        text = _tool_text(result)
         assert '[1] Email: "Test Subject" (2024-01-01)' in text
         assert '[2] Doc: "Test Doc"' in text
         assert "Email content here" in text
@@ -261,7 +254,7 @@ class TestSearchTool:
             'ids': []
         }
         result = await server.call_tool("search_knowledge", {"query": "test", "time_filter": "today"})
-        text = result[0][0].text
+        text = _tool_text(result)
         assert "today" in text
         assert "broader search" in text.lower()
 
@@ -277,7 +270,7 @@ class TestSearchTool:
             'ids': ['1']
         }
         result = await server.call_tool("search_knowledge", {"query": "test"})
-        text = result[0][0].text
+        text = _tool_text(result)
         assert '[1] Transcript: "Meeting Transcript"' in text
 
 
@@ -285,33 +278,33 @@ class TestDailySummaryTool:
     """Tests for daily_summary tool."""
 
     @pytest.mark.asyncio
-    async def test_daily_summary_empty(self, server, db):
+    async def test_daily_summary_empty(self, server, db_conn):
         """daily_summary returns empty list when no pending tasks."""
         result = await server.call_tool("daily_summary", {})
-        parsed = json.loads(result[0][0].text)
+        parsed = json.loads(_tool_text(result))
         assert parsed["pending_tasks"] == []
 
     @pytest.mark.asyncio
-    async def test_daily_summary_with_tasks(self, server, db):
+    async def test_daily_summary_with_tasks(self, server, db_conn):
         """daily_summary returns pending tasks."""
         await server.call_tool("add_todo", {"title": "Task 1", "priority": "high"})
         await server.call_tool("add_todo", {"title": "Task 2", "priority": "low"})
         add_result = await server.call_tool("add_todo", {"title": "Task 3"})
-        todo_id = json.loads(add_result[0][0].text)["id"]
+        todo_id = json.loads(_tool_text(add_result))["id"]
         await server.call_tool("complete_todo", {"id": todo_id})
 
         result = await server.call_tool("daily_summary", {})
-        parsed = json.loads(result[0][0].text)
+        parsed = json.loads(_tool_text(result))
         assert len(parsed["pending_tasks"]) == 2
         assert parsed["pending_tasks"][0]["title"] == "Task 1"
         assert parsed["pending_tasks"][1]["title"] == "Task 2"
 
     @pytest.mark.asyncio
-    async def test_daily_summary_limits_to_ten(self, server, db):
+    async def test_daily_summary_limits_to_ten(self, server, db_conn):
         """daily_summary limits results to 10 tasks."""
         for i in range(15):
             await server.call_tool("add_todo", {"title": f"Task {i+1}"})
 
         result = await server.call_tool("daily_summary", {})
-        parsed = json.loads(result[0][0].text)
+        parsed = json.loads(_tool_text(result))
         assert len(parsed["pending_tasks"]) == 10
