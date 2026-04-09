@@ -51,7 +51,7 @@ def home_page():
     if calendar_available and calendar_service:
         try:
             from datetime import timezone
-            upcoming = fetch_upcoming_events(calendar_service, days_ahead=1, max_results=1)
+            upcoming = fetch_upcoming_events(calendar_service, days_ahead=1, max_results=5)
             # Filter to only timed events (not all-day)
             timed = [e for e in upcoming if 'dateTime' in e.get('start', {})]
             if timed:

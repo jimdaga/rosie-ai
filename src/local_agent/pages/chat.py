@@ -38,11 +38,21 @@ def chat_page():
     conn, gmail_service, docs_service, calendar_service = get_services()
     daemon = get_sync_daemon(vector_store, conn, gmail_service, docs_service, calendar_service)
 
-    engine = QueryEngine(vector_store=vector_store, conn=conn, calendar_service=calendar_service)
+    user_info = st.session_state.get('_user_info', {})
+    engine = QueryEngine(vector_store=vector_store, conn=conn, calendar_service=calendar_service,
+                         user_name=user_info.get('name'))
 
     # Initialize session state for messages
     if "messages" not in st.session_state:
         st.session_state.messages = []
+
+    # Restore conversation history from session state so Claude sees prior turns
+    history = []
+    msgs = st.session_state.messages
+    for i in range(0, len(msgs) - 1, 2):
+        if msgs[i]["role"] == "user" and msgs[i + 1]["role"] == "assistant":
+            history.append((msgs[i]["content"], msgs[i + 1]["content"]))
+    engine.conversation_history = history
 
     # Stale data warning banner (chat page ONLY, per user decision)
     sync_state = get_sync_state(conn)
@@ -82,44 +92,30 @@ def chat_page():
             with st.chat_message(message["role"], avatar=avatar):
                 st.markdown(message["content"])
 
-        # Process pending query from Quick Ask on dashboard
+        # Process pending query (from Quick Ask on dashboard OR regular chat input)
         pending = st.session_state.pop("_pending_query", None)
         if pending:
-            # Message already appended by dashboard, just generate response
             with st.chat_message("assistant", avatar=_ASSISTANT_AVATAR):
                 try:
                     import structlog
                     logger = structlog.get_logger()
-                    old_counts = get_todo_counts(conn)
                     thinking = st.empty()
                     thinking.markdown(_THINKING_HTML, unsafe_allow_html=True)
                     response_text = st.write_stream(engine.query(pending))
                     thinking.empty()
                     st.session_state.messages.append({"role": "assistant", "content": response_text})
-                    if get_todo_counts(conn) != old_counts:
-                        st.rerun()
                 except Exception as e:
                     logger.error("chat_query_failed", error=str(e), error_type=type(e).__name__)
                     st.error(f"Something went wrong: {e}")
+                    return
+            # Rerun so the for loop re-renders the response via st.markdown.
+            # Without this, the st.write_stream element lingers as a stale ghost
+            # on the next user message.
+            st.rerun()
 
-        # Chat input and response
+        # Chat input — append message and rerun so the for loop renders it
+        # before streaming the response (avoids stale-element ghost from prior st.write_stream)
         if prompt := st.chat_input("Ask about your team's work..."):
             st.session_state.messages.append({"role": "user", "content": prompt})
-            with st.chat_message("user", avatar=_get_user_avatar()):
-                st.markdown(prompt)
-
-            with st.chat_message("assistant", avatar=_ASSISTANT_AVATAR):
-                try:
-                    import structlog
-                    logger = structlog.get_logger()
-                    old_counts = get_todo_counts(conn)
-                    thinking = st.empty()
-                    thinking.markdown(_THINKING_HTML, unsafe_allow_html=True)
-                    response_text = st.write_stream(engine.query(prompt))
-                    thinking.empty()
-                    st.session_state.messages.append({"role": "assistant", "content": response_text})
-                    if get_todo_counts(conn) != old_counts:
-                        st.rerun()
-                except Exception as e:
-                    logger.error("chat_query_failed", error=str(e), error_type=type(e).__name__)
-                    st.error(f"Something went wrong: {e}")
+            st.session_state["_pending_query"] = prompt
+            st.rerun()
