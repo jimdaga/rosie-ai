@@ -7,6 +7,7 @@ import structlog
 
 from local_agent.mcp_layer.client import MCPClientManager
 from local_agent.query.prompts import SYSTEM_PROMPT
+from local_agent.embeddings.indexer import index_tool_result
 
 logger = structlog.get_logger()
 
@@ -27,6 +28,7 @@ class QueryEngine:
         self,
         mcp_client: MCPClientManager,
         mcp_loop: asyncio.AbstractEventLoop = None,
+        vector_store=None,
         project_id: str = None,
         region: str = None,
         user_name: str = None,
@@ -49,6 +51,7 @@ class QueryEngine:
         self.client = AnthropicVertex(project_id=project_id, region=region)
         self.mcp_client = mcp_client
         self.mcp_loop = mcp_loop or asyncio.new_event_loop()
+        self.vector_store = vector_store
         self.conversation_history: list[tuple[str, str]] = []
         self.model = os.getenv("CLAUDE_MODEL", "claude-haiku-4-5@20251001")
         self.system_prompt = SYSTEM_PROMPT
@@ -169,6 +172,14 @@ class QueryEngine:
             for tool_block in tool_use_blocks:
                 logger.info("executing_tool", tool_name=tool_block.name, tool_input=tool_block.input)
                 result = loop.run_until_complete(self._execute_tool(tool_block.name, tool_block.input))
+
+                # On-demand RAG indexing: feed Workspace MCP content into vector store
+                if self.vector_store:
+                    try:
+                        index_tool_result(self.vector_store, tool_block.name, result)
+                    except Exception:
+                        pass  # Don't let indexing failures block the query
+
                 tool_results.append({
                     "type": "tool_result",
                     "tool_use_id": tool_block.id,
