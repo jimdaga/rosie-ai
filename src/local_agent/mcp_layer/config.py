@@ -14,13 +14,47 @@ def get_default_config() -> dict:
     Returns:
         Dict with rosie-tools server config
     """
-    return {
+    config = {
         "rosie-tools": {
             "command": sys.executable,
             "args": ["-m", "local_agent.mcp_layer.rosie_server"],
             "env": {}
-        }
+        },
     }
+
+    # Add Google Workspace MCP if OAuth credentials are available
+    client_id = os.getenv("GOOGLE_OAUTH_CLIENT_ID", "")
+    client_secret = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "")
+
+    if not client_id or not client_secret:
+        # Try to extract from credentials.json
+        secrets_path = Path(os.getenv('GOOGLE_CLIENT_SECRETS_PATH', 'credentials.json'))
+        if secrets_path.exists():
+            try:
+                import json
+                creds = json.loads(secrets_path.read_text())
+                key = next(iter(creds))  # "installed" or "web"
+                client_id = creds[key].get("client_id", "")
+                client_secret = creds[key].get("client_secret", "")
+            except Exception:
+                pass
+
+    if client_id and client_secret:
+        config["google-workspace"] = {
+            "command": "uvx",
+            "args": [
+                "workspace-mcp@latest",
+                "--read-only",
+                "--tools", "gmail", "calendar", "docs",
+                "--single-user",
+            ],
+            "env": {
+                "GOOGLE_OAUTH_CLIENT_ID": client_id,
+                "GOOGLE_OAUTH_CLIENT_SECRET": client_secret,
+            }
+        }
+
+    return config
 
 
 def load_mcp_config(config_path: Path | str | None = None) -> dict:

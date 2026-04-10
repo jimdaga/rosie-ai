@@ -6,12 +6,25 @@ def settings_page():
     """Render settings page with configuration options."""
     st.title("Settings")
 
-    from local_agent.resources import get_services
+    from local_agent.resources import get_services, get_mcp_client, get_vector_store
+    vector_store = get_vector_store()
     conn, _calendar_service = get_services()
+    mcp_client, _loop = get_mcp_client(conn, vector_store)
 
-    # Sync section placeholder (sync daemon removed in MCP migration)
-    st.subheader("Data Sync")
-    st.info("Data sync is managed by MCP servers. The Rosie MCP server reads the database directly.")
+    # MCP Server Status
+    st.subheader("MCP Servers")
+    servers = mcp_client.connected_servers
+    if servers:
+        for name in servers:
+            st.success(f":material/check_circle: **{name}** — connected")
+    else:
+        st.warning("No MCP servers connected")
+
+    # RAG Stats
+    st.divider()
+    st.subheader("Knowledge Base")
+    vector_count = vector_store.count()
+    st.metric("Indexed Chunks", vector_count)
 
     # Theme toggle
     st.divider()
