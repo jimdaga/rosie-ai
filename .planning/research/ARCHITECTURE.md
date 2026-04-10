@@ -1,1315 +1,768 @@
-# Architecture Patterns: v3.0 Integrations
+# Architecture Research: v3.0 MCP Integration Architecture
 
-**Project:** Local Agent (Rosie) v3.0
-**Researched:** 2026-04-08
+**Domain:** MCP-based AI Assistant with External Integrations
+**Researched:** 2026-04-10
 **Confidence:** HIGH
 
 ## Executive Summary
 
-v3.0 adds five major integration categories to the existing Streamlit+SQLite+SyncDaemon architecture:
+This architecture research addresses how to integrate Jira Cloud, GitHub, per-integration settings, and server-side scheduled agents into the existing MCP-based local-agent system. The key architectural decision is **focused MCP servers** (Jira and GitHub as separate servers) over monolithic design, following 2026 MCP best practices. Credential management uses OS-native keyring with environment variable injection to MCP servers. APScheduler integration requires careful event loop management since MCP sessions are bound to a specific asyncio loop.
 
-1. **Jira Cloud Integration** — Sprint board data via PAT auth
-2. **GitHub Integration** — Repository monitoring and PR tracking via PAT auth
-3. **Settings Page Overhaul** — Per-integration configuration framework
-4. **AI Scheduled Agents** — Server-side scheduled prompts with notifications
-5. **Repo Cleanup** — GitHub publishing infrastructure
+## Current MCP Architecture (v2.0)
 
-All new features follow the existing architectural patterns established in v1.0-v2.0: SQLite for persistence with schema migrations, cached resources pattern in `resources.py`, multi-page Streamlit with `st.navigation`, and background threading via SyncDaemon.
+### System Overview
 
-## Current Architecture (v2.0 Baseline)
-
-### Module Structure
 ```
-src/local_agent/
-├── auth/             OAuth2 for Google Workspace
-├── calendar/         Google Calendar integration
-├── embeddings/       ChromaDB + sentence-transformers
-├── gdocs/           Google Docs API client
-├── gmail/           Gmail API client + sync
-├── indexing/        Document ingestion orchestrator
-├── pages/           Streamlit UI pages (home, chat, tasks, calendar, settings)
-├── query/           Agentic query engine (tool use, Phase 1-2-3 loop)
-├── storage/         SQLite database + models
-├── sync/            SyncDaemon with exponential backoff
-├── ui/              Streamlit UI components
-├── app.py           Multi-page entrypoint
-├── resources.py     Cached resource initialization
-└── cli.py           Rich REPL interface
-```
-
-### Data Flow (Gmail/Calendar Sync)
-```
-┌─────────────────┐
-│   SyncDaemon    │ (background thread, 10min interval)
-│  (sync_fn)      │
-└────────┬────────┘
-         │
-         ├──> sync_messages(gmail_service, conn)
-         │    └──> SQLite messages table
-         │
-         ├──> run_indexing(conn, gmail_service, docs_service, vector_store)
-         │    └──> ChromaDB embeddings
-         │
-         └──> post_sync_hooks
-              └──> extract_email_suggestions(ai_client, conn)
-                   └──> SQLite task_suggestions table
+┌──────────────────────────────────────────────────────────────┐
+│                     Streamlit UI Layer                        │
+│  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐         │
+│  │  Chat   │  │  Tasks  │  │Calendar │  │Settings │         │
+│  └────┬────┘  └────┬────┘  └────┬────┘  └────┬────┘         │
+│       │            │            │            │               │
+├───────┴────────────┴────────────┴────────────┴───────────────┤
+│                   Query Engine (MCP Client)                   │
+│  ┌──────────────────────────────────────────────────────┐    │
+│  │  MCPClientManager (discovers tools, routes calls)    │    │
+│  │  • Event loop bound                                  │    │
+│  │  • Tool discovery via list_tools                     │    │
+│  │  • Routing map: tool_name → server_name              │    │
+│  └──────────────────────────────────────────────────────┘    │
+├───────────────────────────────────────────────────────────────┤
+│                      MCP Servers (stdio)                      │
+│  ┌──────────────┐  ┌──────────────────────────────────┐      │
+│  │ rosie-tools  │  │   google-workspace (external)   │      │
+│  │ • todos      │  │   • gmail (19 tools total)      │      │
+│  │ • notes      │  │   • calendar                     │      │
+│  │ • search_kb  │  │   • docs                         │      │
+│  └──────────────┘  └──────────────────────────────────┘      │
+├───────────────────────────────────────────────────────────────┤
+│                    Data Layer                                 │
+│  ┌───────────┐  ┌────────────┐  ┌──────────────────┐         │
+│  │ SQLite    │  │ ChromaDB   │  │  config.json     │         │
+│  │ (emails.db)│  │(embeddings)│  │(~/.local-agent/) │         │
+│  └───────────┘  └────────────┘  └──────────────────┘         │
+└───────────────────────────────────────────────────────────────┘
 ```
 
-### Schema Versioning (PRAGMA user_version)
-```python
-# database.py
-current_version = conn.execute("PRAGMA user_version").fetchone()[0]
+### Key MCP Characteristics
 
-if current_version < 1:
-    conn.executescript("""...""")
-    conn.execute("PRAGMA user_version = 1")
-    conn.commit()
+| Characteristic | Current Implementation | Impact on v3.0 |
+|----------------|------------------------|----------------|
+| **Event Loop Binding** | MCP sessions bound to single event loop (resources.py creates loop, cached in Streamlit) | APScheduler must use same loop OR new thread-safe pattern |
+| **Credential Passing** | google-workspace server receives OAuth client ID/secret via env vars in config.py | New servers (Jira, GitHub) need similar env var injection |
+| **Tool Discovery** | Dynamic discovery via list_tools at startup | New servers auto-discovered, no QueryEngine changes needed |
+| **Stdio Transport** | All servers communicate via stdin/stdout JSON-RPC | Same pattern for Jira/GitHub servers |
+| **Config Location** | ~/.local-agent/mcp_servers.json (or get_default_config fallback) | Add jira-server, github-server to config |
 
-if current_version < 2:
-    conn.executescript("""...""")
-    conn.execute("PRAGMA user_version = 2")
-    conn.commit()
-```
+## MCP Server Design Decision: Focused Servers vs Monolithic
 
-Current schema version: **v4**
-- v1: messages, sync_state, todos, processed_docs
-- v2: task_notes (task annotations)
-- v3: todos.event_id (calendar linking)
-- v4: task_suggestions (AI proactive suggestions)
+### Research Findings (HIGH Confidence)
 
-### Cached Resource Pattern
-```python
-# resources.py
-@st.cache_resource
-def get_services():
-    creds = get_credentials(secrets_path, token_path)
-    gmail_service = build_gmail_service(creds)
-    calendar_service = build_calendar_service(creds) if check_calendar_scope(creds) else None
-    conn = get_db_connection(db_path)
-    init_schema(conn)
-    return conn, gmail_service, docs_service, calendar_service
+**MCP Best Practice (2026):** Each MCP server should have one clear, well-defined purpose. The 2026 MCP community consensus strongly favors **focused microservices** over monolithic mega-servers.
 
-# app.py
-vector_store, conn, gmail_service, docs_service, calendar_service, daemon = init_resources()
-```
+**From MCP Best Practices:**
+> "Monolithic Anti-Pattern: a single 'Mega-Server' handling database, files, external APIs, and email. Instead: Focused Services — separate Database Server, File Server, API Gateway, and Email Server."
 
-## v3.0 Integration Architecture
+### Recommendation: Separate MCP Servers
 
-### 1. Jira Cloud Integration
+**Decision:** Create `jira-server` and `github-server` as separate MCP servers, NOT as tools added to rosie_server.py.
 
-#### Integration Points
-- **Authentication:** New PAT-based auth pattern (differs from Google OAuth2)
-- **Storage:** New SQLite tables for Jira data (sprints, issues, boards)
-- **Sync:** New `JiraSyncDaemon` or extend existing `SyncDaemon`
-- **UI:** New components in `pages/tasks.py` for sprint cards
+#### Tradeoff Analysis
 
-#### New Components
+| Aspect | Separate Servers (✓ RECOMMENDED) | Add to rosie-server |
+|--------|----------------------------------|---------------------|
+| **Isolation** | ✓ Failures in Jira API don't crash rosie-tools | ✗ Single failure point for all internal tools |
+| **Credential Scope** | ✓ Each server has minimal credentials via env | ✗ rosie-server would need all credentials |
+| **Development** | ✓ Independent testing, iteration, deployment | ✗ Changes to Jira impact todo/search tools |
+| **MCP Best Practice** | ✓ Follows 2026 focused services pattern | ✗ Anti-pattern: monolithic server |
+| **Scaling** | ✓ Can run on different threads/processes | ✗ All tools share same process |
+| **Complexity** | ✗ More servers to configure/manage | ✓ Single server simpler for small scale |
+| **Startup Time** | ✗ Slightly longer (more stdio connections) | ✓ Faster startup (fewer processes) |
 
-##### `src/local_agent/jira/client.py`
-```python
-"""Jira Cloud API client with PAT authentication."""
-from jira import JIRA
+**Why Separate Wins:**
+1. **Security:** Jira/GitHub credentials isolated from local SQLite/ChromaDB access
+2. **Reliability:** External API failures (rate limits, network) don't affect local tools
+3. **Maintainability:** Clear boundaries between local data (rosie) and external integrations
+4. **Future-proofing:** Easy to add Slack, Linear, etc. as new servers
+5. **Industry Standard:** Matches how google-workspace server is already structured
 
-def build_jira_client(jira_url: str, pat: str) -> JIRA:
-    """Build Jira client with PAT bearer token auth.
-    
-    Args:
-        jira_url: https://your-domain.atlassian.net
-        pat: Personal Access Token from Jira Cloud
-    
-    Returns:
-        Authenticated JIRA client
-    """
-    headers = JIRA.DEFAULT_OPTIONS["headers"].copy()
-    headers["Authorization"] = f"Bearer {pat}"
-    return JIRA(server=jira_url, options={"headers": headers})
-```
-
-**Library:** `jira` (pycontribs/jira) — better docs, more examples than atlassian-python-api  
-**Confidence:** HIGH
-
-##### `src/local_agent/jira/sync.py`
-```python
-"""Sync Jira sprint data to local SQLite."""
-
-def sync_jira_sprint(jira_client: JIRA, board_id: int, conn: sqlite3.Connection) -> int:
-    """Fetch active sprint data and sync to SQLite.
-    
-    Returns count of issues synced.
-    """
-    # GET /rest/agile/1.0/board/{boardId}/sprint?state=active
-    # GET /rest/agile/1.0/sprint/{sprintId}/issue
-    # INSERT OR REPLACE INTO jira_issues (...)
-```
-
-##### Schema Migration (v4 → v5)
-```python
-# storage/database.py - add to init_schema()
-
-if current_version < 5:
-    conn.executescript("""
-        CREATE TABLE IF NOT EXISTS jira_config (
-            id INTEGER PRIMARY KEY CHECK (id = 1),
-            jira_url TEXT,
-            pat TEXT,  -- Encrypted at rest
-            board_id INTEGER,
-            enabled BOOLEAN DEFAULT 0
-        );
-        INSERT OR IGNORE INTO jira_config (id) VALUES (1);
-        
-        CREATE TABLE IF NOT EXISTS jira_issues (
-            issue_key TEXT PRIMARY KEY,
-            summary TEXT NOT NULL,
-            status TEXT NOT NULL,
-            priority TEXT,
-            assignee TEXT,
-            sprint_id INTEGER,
-            sprint_name TEXT,
-            updated_at INTEGER NOT NULL,
-            url TEXT NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS idx_jira_sprint ON jira_issues(sprint_id, status);
-    """)
-    conn.execute("PRAGMA user_version = 5")
-    conn.commit()
-```
-
-##### Storage Models
-```python
-# storage/models.py
-
-def get_jira_config(conn: sqlite3.Connection) -> dict | None:
-    """Get Jira configuration (URL, PAT, board_id, enabled)."""
-    
-def update_jira_config(conn: sqlite3.Connection, jira_url: str, pat: str, 
-                       board_id: int, enabled: bool) -> None:
-    """Update Jira configuration."""
-    
-def list_jira_sprint_issues(conn: sqlite3.Connection, sprint_id: int) -> list[dict]:
-    """List issues for a specific sprint."""
-```
-
-#### Modified Components
-
-##### `resources.py`
-```python
-@st.cache_resource
-def get_jira_client(_conn):
-    """Initialize Jira client if enabled in config."""
-    from local_agent.jira.client import build_jira_client
-    config = get_jira_config(_conn)
-    if not config or not config.get('enabled'):
-        return None
-    return build_jira_client(config['jira_url'], config['pat'])
-
-def init_resources():
-    # ... existing code ...
-    jira_client = get_jira_client(conn)
-    return vector_store, conn, gmail_service, docs_service, calendar_service, daemon, jira_client
-```
-
-##### `sync/daemon.py`
-Option 1: Separate daemon for Jira  
-Option 2: Extend existing daemon with multiple sync functions
-
-**Recommendation:** Separate `JiraSyncDaemon` to isolate Jira-specific error handling and backoff logic from Gmail sync.
+### Implementation Pattern
 
 ```python
-# New jira/daemon.py
-class JiraSyncDaemon(SyncDaemon):
-    """Jira-specific sync daemon with API rate limit handling."""
-    def __init__(self, jira_client, conn, sync_interval=1800):  # 30min default
-        sync_fn = lambda: sync_jira_sprint(jira_client, board_id, conn)
-        super().__init__(sync_fn, sync_interval)
+# mcp_layer/jira_server.py (NEW)
+from mcp.server.fastmcp import FastMCP
+from jira import JIRA  # atlassian-python-api or pycontribs/jira
+
+def create_server(jira_url: str, api_token: str, user_email: str):
+    mcp = FastMCP("jira-server")
+    jira_client = JIRA(server=jira_url, basic_auth=(user_email, api_token))
+    
+    @mcp.tool()
+    def get_sprint_issues(board_id: int, state: str = "active") -> str:
+        """Get issues in current sprint for a Jira board."""
+        # Implementation
+    
+    @mcp.tool()
+    def get_my_assigned_issues() -> str:
+        """Get issues assigned to the authenticated user."""
+        # Implementation
+    
+    return mcp
+
+# Main entry point reads credentials from env vars
+if __name__ == "__main__":
+    import os
+    jira_url = os.getenv("JIRA_URL")
+    api_token = os.getenv("JIRA_API_TOKEN")
+    user_email = os.getenv("JIRA_USER_EMAIL")
+    server = create_server(jira_url, api_token, user_email)
+    server.run(transport="stdio")
 ```
 
-##### `pages/tasks.py`
+## Credential Management Architecture
+
+### Research Findings
+
+**Python Keyring (2026):** OS-native credential storage is the recommended pattern for desktop applications. Keyring interfaces with macOS Keychain, providing secure, encrypted storage without custom encryption code.
+
+**MCP Security Best Practice:** Never embed credentials in MCP config files. Use environment variables or secrets manager, ideally with short-lived tokens and automatic rotation.
+
+### Recommended Flow: Keyring → Environment Variables → MCP Server
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ 1. User Configuration (Settings Page)                       │
+│    ┌──────────────────────────────────────────────────┐    │
+│    │ UI: Input Jira URL, API Token, User Email        │    │
+│    │  → Validate credentials (test API call)          │    │
+│    │  → Store in OS Keyring via python keyring lib    │    │
+│    │  → Save non-secret metadata to config.json       │    │
+│    └──────────────────────────────────────────────────┘    │
+├─────────────────────────────────────────────────────────────┤
+│ 2. MCP Server Startup (resources.py or on-demand)           │
+│    ┌──────────────────────────────────────────────────┐    │
+│    │ Read config.json → check which integrations      │    │
+│    │   enabled (jira_enabled: true)                   │    │
+│    │ For each enabled integration:                    │    │
+│    │   → Retrieve secrets from keyring                │    │
+│    │   → Build env dict for MCP server config         │    │
+│    │   → Pass to MCPClientManager.connect()           │    │
+│    └──────────────────────────────────────────────────┘    │
+├─────────────────────────────────────────────────────────────┤
+│ 3. MCP Server Process (jira_server.py)                      │
+│    ┌──────────────────────────────────────────────────┐    │
+│    │ if __name__ == "__main__":                        │    │
+│    │     jira_url = os.getenv("JIRA_URL")              │    │
+│    │     api_token = os.getenv("JIRA_API_TOKEN")       │    │
+│    │     user_email = os.getenv("JIRA_USER_EMAIL")     │    │
+│    │     # Create Jira client, register tools          │    │
+│    └──────────────────────────────────────────────────┘    │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Configuration Schema
+
+**config.json** (non-secrets only):
+```json
+{
+  "timezone": "US/Eastern",
+  "integrations": {
+    "jira": {
+      "enabled": true,
+      "url": "https://your-company.atlassian.net",
+      "user_email": "user@company.com",
+      "default_board_id": 123,
+      "filter_jql": "assignee=currentUser() AND sprint in openSprints()"
+    },
+    "github": {
+      "enabled": true,
+      "repos": ["owner/repo1", "owner/repo2"],
+      "username": "githubuser"
+    }
+  },
+  "agents": {
+    "daily_summary": {
+      "enabled": true,
+      "schedule": "0 8 * * *",  // cron format: 8am daily
+      "prompt": "Generate a brief summary of today's tasks and calendar"
+    }
+  }
+}
+```
+
+**Keyring storage** (secrets):
 ```python
-# Add sprint card section
-if jira_client and st.session_state.get('jira_enabled'):
-    st.subheader("Active Sprint")
-    sprint_issues = list_jira_sprint_issues(conn, sprint_id=active_sprint_id)
-    for issue in sprint_issues:
-        with st.container():
-            st.markdown(f"**[{issue['issue_key']}]({issue['url']})** {issue['summary']}")
-            st.caption(f"{issue['status']} • {issue['assignee']}")
+import keyring
+
+# Store
+keyring.set_password("local-agent", "jira_api_token", token_value)
+keyring.set_password("local-agent", "github_pat", pat_value)
+
+# Retrieve (at MCP server startup)
+jira_token = keyring.get_password("local-agent", "jira_api_token")
+github_pat = keyring.get_password("local-agent", "github_pat")
 ```
 
-#### Data Flow
-```
-┌──────────────────┐
-│ JiraSyncDaemon   │ (30min interval)
-└────────┬─────────┘
-         │
-         ├──> jira_client.boards(board_id).sprints(state='active')
-         │    └──> Get active sprint ID
-         │
-         ├──> jira_client.sprint(sprint_id).issues()
-         │    └──> Fetch sprint issues
-         │
-         └──> INSERT OR REPLACE INTO jira_issues (...)
-              └──> SQLite persistence
-              
-┌──────────────────┐
-│  pages/tasks.py  │
-└────────┬─────────┘
-         │
-         └──> list_jira_sprint_issues(conn, sprint_id)
-              └──> Render sprint cards with st.container()
-```
+### Security Considerations
 
----
+| Concern | Mitigation |
+|---------|------------|
+| **Keyring master password** | macOS Keychain uses system login password (already secure) |
+| **Token exposure in env vars** | Env vars only visible to spawned child process (MCP server), not globally |
+| **Token leakage in logs** | MCP servers must NOT log credentials (redact in structlog output) |
+| **Stale tokens** | Settings page provides "Test Connection" to validate before saving |
+| **Token rotation** | Manual for PATs (GitHub, Jira Cloud), user re-enters in Settings |
 
-### 2. GitHub Integration
+### API Token vs OAuth Comparison
 
-#### Integration Points
-- **Authentication:** PAT with Bearer token (similar to Jira pattern)
-- **Storage:** New SQLite tables for repositories, pull requests, events
-- **Sync:** New `GitHubSyncDaemon` for polling repos/PRs
-- **UI:** New GitHub activity feed, PR tracking section
+| Integration | Auth Method | Rationale |
+|-------------|-------------|-----------|
+| **Jira Cloud** | API Token (email + token via Basic Auth) | User has no admin access, can't set up OAuth app |
+| **GitHub** | Personal Access Token (PAT) with Bearer auth | Same reason — user can't register OAuth app without org admin |
+| **Google Workspace** | OAuth 2.0 (existing pattern) | Already implemented, user has GCP project access |
 
-#### New Components
+**Important:** Jira Cloud uses API Tokens with Basic Auth (`base64(email:token)`), NOT Bearer tokens like GitHub. Jira Server/Data Center uses PATs with Bearer auth, but Jira Cloud does not support this as of 2026.
 
-##### `src/local_agent/github/client.py`
+## APScheduler Integration with MCP Event Loop
+
+### Research Findings
+
+**APScheduler AsyncIO Pattern:** AsyncIOScheduler is designed for asyncio applications and runs jobs in the same event loop. Critical requirement: the scheduler must be created in the context of an active event loop.
+
+**MCP Constraint:** MCPClientManager sessions are bound to a specific event loop (created in `resources.py`). All tool calls must use `loop.run_until_complete()` with that same loop.
+
+### Challenge: Scheduled Jobs Need MCP Access
+
+**Problem:** Scheduled agents need to:
+1. Call MCP tools (e.g., `daily_summary`, `search_knowledge`)
+2. Use the existing MCP event loop (can't create new one)
+3. Run in background while Streamlit serves requests
+
+**Solution:** AsyncIOScheduler running in a background thread with event loop hand-off.
+
+### Recommended Architecture: Dual-Loop Pattern
+
 ```python
-"""GitHub REST API client with PAT authentication."""
-from github import Github  # PyGithub library
+# New module: src/local_agent/agents/scheduler.py
 
-def build_github_client(pat: str) -> Github:
-    """Build GitHub client with PAT authentication.
-    
-    Args:
-        pat: Personal Access Token from GitHub
-        
-    Returns:
-        Authenticated PyGithub client
-    """
-    return Github(pat)
-
-def get_repo_pull_requests(client: Github, repo_full_name: str, state='open') -> list:
-    """Fetch pull requests for a repository."""
-    repo = client.get_repo(repo_full_name)
-    return list(repo.get_pulls(state=state))
-```
-
-**Library:** `PyGithub` — Typed, well-documented, active maintenance  
-**Confidence:** HIGH
-
-##### `src/local_agent/github/sync.py`
-```python
-"""Sync GitHub repository and PR data to local SQLite."""
-
-def sync_github_repos(github_client: Github, repo_names: list[str], 
-                      conn: sqlite3.Connection) -> dict:
-    """Sync monitored repositories and their PRs.
-    
-    Returns summary of synced items.
-    """
-    # For each monitored repo:
-    #   - Fetch repo metadata
-    #   - Fetch open PRs
-    #   - INSERT OR REPLACE INTO github_repos, github_prs
-    #   - Record activity events (new PRs, merged PRs, etc.)
-```
-
-##### Schema Migration (v5 → v6)
-```python
-# storage/database.py
-
-if current_version < 6:
-    conn.executescript("""
-        CREATE TABLE IF NOT EXISTS github_config (
-            id INTEGER PRIMARY KEY CHECK (id = 1),
-            pat TEXT,  -- Encrypted at rest
-            enabled BOOLEAN DEFAULT 0
-        );
-        INSERT OR IGNORE INTO github_config (id) VALUES (1);
-        
-        CREATE TABLE IF NOT EXISTS github_repos (
-            repo_full_name TEXT PRIMARY KEY,
-            description TEXT,
-            last_activity INTEGER,
-            monitored BOOLEAN DEFAULT 1
-        );
-        
-        CREATE TABLE IF NOT EXISTS github_prs (
-            pr_id INTEGER PRIMARY KEY,
-            repo_full_name TEXT NOT NULL,
-            pr_number INTEGER NOT NULL,
-            title TEXT NOT NULL,
-            state TEXT NOT NULL,
-            author TEXT,
-            created_at INTEGER NOT NULL,
-            updated_at INTEGER NOT NULL,
-            merged_at INTEGER,
-            url TEXT NOT NULL,
-            ai_summary TEXT,  -- Generated summary
-            FOREIGN KEY (repo_full_name) REFERENCES github_repos(repo_full_name)
-        );
-        CREATE INDEX IF NOT EXISTS idx_github_pr_state ON github_prs(state, updated_at DESC);
-        
-        CREATE TABLE IF NOT EXISTS github_activity (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            event_type TEXT NOT NULL,  -- 'pr_opened', 'pr_merged', 'pr_closed'
-            repo_full_name TEXT NOT NULL,
-            pr_number INTEGER,
-            title TEXT,
-            created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
-        );
-        CREATE INDEX IF NOT EXISTS idx_github_activity_time ON github_activity(created_at DESC);
-    """)
-    conn.execute("PRAGMA user_version = 6")
-    conn.commit()
-```
-
-##### Storage Models
-```python
-# storage/models.py
-
-def get_github_config(conn: sqlite3.Connection) -> dict | None:
-    """Get GitHub configuration (PAT, enabled)."""
-    
-def update_github_config(conn: sqlite3.Connection, pat: str, enabled: bool) -> None:
-    """Update GitHub configuration."""
-    
-def add_monitored_repo(conn: sqlite3.Connection, repo_full_name: str) -> None:
-    """Add repository to monitoring list."""
-    
-def list_github_prs(conn: sqlite3.Connection, state: str = 'open') -> list[dict]:
-    """List pull requests with optional state filter."""
-    
-def get_github_activity(conn: sqlite3.Connection, limit: int = 20) -> list[dict]:
-    """Get recent GitHub activity events."""
-```
-
-##### AI PR Summaries
-```python
-# github/summarize.py
-"""Generate AI summaries for pull requests."""
-
-def generate_pr_summary(pr_data: dict, ai_client: AnthropicVertex) -> str:
-    """Generate concise summary of PR using Claude.
-    
-    Args:
-        pr_data: PR metadata (title, description, changed files)
-        ai_client: AnthropicVertex client
-        
-    Returns:
-        2-3 sentence summary of PR purpose and impact
-    """
-```
-
-#### Modified Components
-
-##### `resources.py`
-```python
-@st.cache_resource
-def get_github_client(_conn):
-    """Initialize GitHub client if enabled in config."""
-    from local_agent.github.client import build_github_client
-    config = get_github_config(_conn)
-    if not config or not config.get('enabled'):
-        return None
-    return build_github_client(config['pat'])
-```
-
-##### New Page: `pages/github.py`
-```python
-def github_page():
-    """GitHub integration page with PR tracking and activity feed."""
-    st.title("GitHub")
-    
-    # Activity feed
-    st.subheader("Recent Activity")
-    activity = get_github_activity(conn, limit=10)
-    for event in activity:
-        st.markdown(f"**{event['event_type']}** — {event['title']}")
-    
-    # Open PRs
-    st.subheader("Open Pull Requests")
-    prs = list_github_prs(conn, state='open')
-    for pr in prs:
-        with st.expander(f"#{pr['pr_number']} {pr['title']}"):
-            st.write(pr['ai_summary'] or "Generating summary...")
-            st.markdown(f"[View on GitHub]({pr['url']})")
-```
-
-#### Data Flow
-```
-┌───────────────────┐
-│ GitHubSyncDaemon  │ (15min interval)
-└────────┬──────────┘
-         │
-         ├──> github_client.get_repo(repo_name)
-         │    └──> Fetch repo metadata
-         │
-         ├──> repo.get_pulls(state='open')
-         │    └──> Fetch open PRs
-         │
-         ├──> For each new PR:
-         │    └──> generate_pr_summary(pr_data, ai_client)
-         │         └──> Store in github_prs.ai_summary
-         │
-         └──> Detect new/merged PRs
-              └──> INSERT INTO github_activity (...)
-```
-
----
-
-### 3. Settings Page Overhaul
-
-#### Integration Points
-- **UI Pattern:** Multi-tab settings page with per-integration config sections
-- **Storage:** New `user_preferences` table for app-wide settings
-- **Security:** Credential encryption for PATs (Jira, GitHub)
-
-#### New Components
-
-##### Schema Migration (v6 → v7)
-```python
-# storage/database.py
-
-if current_version < 7:
-    conn.executescript("""
-        CREATE TABLE IF NOT EXISTS user_preferences (
-            key TEXT PRIMARY KEY,
-            value TEXT NOT NULL,
-            updated_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
-        );
-        
-        -- Default preferences
-        INSERT OR IGNORE INTO user_preferences (key, value) VALUES
-            ('chat_personality', 'helpful'),
-            ('sync_interval_minutes', '10'),
-            ('theme', 'light');
-    """)
-    conn.execute("PRAGMA user_version = 7")
-    conn.commit()
-```
-
-##### Storage Models
-```python
-# storage/models.py
-
-def get_preference(conn: sqlite3.Connection, key: str) -> str | None:
-    """Get user preference value."""
-    
-def set_preference(conn: sqlite3.Connection, key: str, value: str) -> None:
-    """Set user preference value."""
-    
-def get_all_preferences(conn: sqlite3.Connection) -> dict:
-    """Get all user preferences as dict."""
-```
-
-##### Credential Encryption
-```python
-# security/crypto.py
-"""Simple credential encryption for PATs using cryptography library."""
-from cryptography.fernet import Fernet
-import os
-from pathlib import Path
-
-def get_encryption_key() -> bytes:
-    """Load or generate encryption key stored in LOCAL_AGENT_DATA_DIR."""
-    key_path = Path(os.getenv('LOCAL_AGENT_DATA_DIR')).expanduser() / 'secret.key'
-    if not key_path.exists():
-        key = Fernet.generate_key()
-        key_path.write_bytes(key)
-        key_path.chmod(0o600)  # Owner read/write only
-        return key
-    return key_path.read_bytes()
-
-def encrypt_credential(plaintext: str) -> str:
-    """Encrypt a credential (PAT) for storage."""
-    f = Fernet(get_encryption_key())
-    return f.encrypt(plaintext.encode()).decode()
-
-def decrypt_credential(ciphertext: str) -> str:
-    """Decrypt a credential (PAT) from storage."""
-    f = Fernet(get_encryption_key())
-    return f.decrypt(ciphertext.encode()).decode()
-```
-
-**Library:** `cryptography` — Industry-standard, actively maintained  
-**Confidence:** HIGH
-
-#### Modified Components
-
-##### `pages/settings.py`
-```python
-def settings_page():
-    """Multi-tab settings page with per-integration config."""
-    st.title("Settings")
-    
-    tab1, tab2, tab3, tab4, tab5 = st.tabs([
-        "General", "Gmail", "Calendar", "Jira", "GitHub"
-    ])
-    
-    with tab1:
-        st.subheader("User Preferences")
-        personality = st.selectbox(
-            "Chat personality",
-            ["helpful", "concise", "friendly"],
-            index=["helpful", "concise", "friendly"].index(
-                get_preference(conn, 'chat_personality') or 'helpful'
-            )
-        )
-        if st.button("Save"):
-            set_preference(conn, 'chat_personality', personality)
-            st.success("Saved")
-    
-    with tab2:
-        st.subheader("Gmail Sync")
-        # Existing sync controls moved from root settings page
-        
-    with tab3:
-        st.subheader("Google Calendar")
-        # Calendar sync controls
-        
-    with tab4:
-        st.subheader("Jira Cloud")
-        jira_url = st.text_input("Jira URL", placeholder="https://your-domain.atlassian.net")
-        jira_pat = st.text_input("Personal Access Token", type="password")
-        board_id = st.number_input("Board ID", min_value=1)
-        enabled = st.checkbox("Enable Jira integration")
-        
-        if st.button("Save Jira Config"):
-            from local_agent.security.crypto import encrypt_credential
-            encrypted_pat = encrypt_credential(jira_pat)
-            update_jira_config(conn, jira_url, encrypted_pat, board_id, enabled)
-            st.success("Jira config saved")
-            st.cache_resource.clear()  # Invalidate cached jira_client
-            st.rerun()
-    
-    with tab5:
-        st.subheader("GitHub")
-        github_pat = st.text_input("Personal Access Token", type="password")
-        enabled = st.checkbox("Enable GitHub integration")
-        
-        # Monitored repos
-        st.write("Monitored Repositories")
-        new_repo = st.text_input("Add repo (owner/name)", key="new_repo")
-        if st.button("Add Repository"):
-            add_monitored_repo(conn, new_repo)
-            st.success(f"Added {new_repo}")
-        
-        if st.button("Save GitHub Config"):
-            from local_agent.security.crypto import encrypt_credential
-            encrypted_pat = encrypt_credential(github_pat)
-            update_github_config(conn, encrypted_pat, enabled)
-            st.success("GitHub config saved")
-            st.cache_resource.clear()
-            st.rerun()
-```
-
----
-
-### 4. AI Scheduled Agents
-
-#### Integration Points
-- **Scheduler:** APScheduler BackgroundScheduler with ThreadPoolExecutor
-- **Prompts:** Configurable scheduled prompts (daily summaries, weekly reports)
-- **Notifications:** In-app notification system (toast-style alerts)
-- **Storage:** New `scheduled_agents`, `agent_runs`, `notifications` tables
-
-#### New Components
-
-##### Schema Migration (v7 → v8)
-```python
-# storage/database.py
-
-if current_version < 8:
-    conn.executescript("""
-        CREATE TABLE IF NOT EXISTS scheduled_agents (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            prompt TEXT NOT NULL,
-            schedule_cron TEXT NOT NULL,  -- '0 9 * * *' for 9am daily
-            enabled BOOLEAN DEFAULT 1,
-            created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
-        );
-        
-        CREATE TABLE IF NOT EXISTS agent_runs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            agent_id INTEGER NOT NULL,
-            started_at INTEGER NOT NULL,
-            completed_at INTEGER,
-            status TEXT NOT NULL CHECK (status IN ('running', 'success', 'failed')),
-            result_text TEXT,
-            error TEXT,
-            FOREIGN KEY (agent_id) REFERENCES scheduled_agents(id) ON DELETE CASCADE
-        );
-        CREATE INDEX IF NOT EXISTS idx_agent_runs_time ON agent_runs(started_at DESC);
-        
-        CREATE TABLE IF NOT EXISTS notifications (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            title TEXT NOT NULL,
-            message TEXT,
-            source TEXT NOT NULL,  -- 'agent', 'sync', 'system'
-            created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
-            read BOOLEAN DEFAULT 0
-        );
-        CREATE INDEX IF NOT EXISTS idx_notifications_unread ON notifications(read, created_at DESC);
-        
-        -- Default agent: Daily summary
-        INSERT INTO scheduled_agents (name, prompt, schedule_cron) VALUES
-            ('Daily Summary', 'Summarize my top priorities for today based on calendar and tasks', '0 9 * * *');
-    """)
-    conn.execute("PRAGMA user_version = 8")
-    conn.commit()
-```
-
-##### Storage Models
-```python
-# storage/models.py
-
-def create_scheduled_agent(conn: sqlite3.Connection, name: str, prompt: str, 
-                          schedule_cron: str) -> int:
-    """Create a new scheduled agent."""
-    
-def list_scheduled_agents(conn: sqlite3.Connection) -> list[dict]:
-    """List all scheduled agents."""
-    
-def update_agent_enabled(conn: sqlite3.Connection, agent_id: int, enabled: bool) -> None:
-    """Enable/disable a scheduled agent."""
-    
-def record_agent_run(conn: sqlite3.Connection, agent_id: int, status: str, 
-                    result_text: str = None, error: str = None) -> int:
-    """Record an agent run."""
-    
-def create_notification(conn: sqlite3.Connection, title: str, message: str, 
-                       source: str = 'agent') -> int:
-    """Create a new notification."""
-    
-def list_notifications(conn: sqlite3.Connection, unread_only: bool = False) -> list[dict]:
-    """List notifications with optional unread filter."""
-    
-def mark_notification_read(conn: sqlite3.Connection, notification_id: int) -> None:
-    """Mark notification as read."""
-```
-
-##### Agent Scheduler
-```python
-# agents/scheduler.py
-"""Scheduled agent execution with APScheduler."""
-from apscheduler.schedulers.background import BackgroundScheduler
+import asyncio
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
-import structlog
-
-logger = structlog.get_logger()
 
 class AgentScheduler:
-    def __init__(self, conn, ai_client, vector_store):
-        self.conn = conn
-        self.ai_client = ai_client
-        self.vector_store = vector_store
-        self.scheduler = BackgroundScheduler()
+    """
+    Manages scheduled AI agents that run periodically and post notifications.
+    
+    Uses a background thread with its own event loop to avoid blocking Streamlit.
+    Scheduled jobs invoke MCP tools via the main MCP event loop using thread-safe
+    asyncio.run_coroutine_threadsafe().
+    """
+    
+    def __init__(self, mcp_client, mcp_loop, config: dict):
+        self.mcp_client = mcp_client
+        self.mcp_loop = mcp_loop  # Main event loop from resources.py
+        self.config = config
+        self.scheduler = None
+        self.bg_thread = None
+        self.bg_loop = None
         
     def start(self):
-        """Load scheduled agents from DB and start scheduler."""
-        agents = list_scheduled_agents(self.conn)
-        for agent in agents:
-            if not agent['enabled']:
-                continue
-            
-            self.scheduler.add_job(
-                func=lambda: self._run_agent(agent['id'], agent['prompt']),
-                trigger=CronTrigger.from_crontab(agent['schedule_cron']),
-                id=f"agent_{agent['id']}",
-                name=agent['name']
-            )
+        """Start scheduler in background thread."""
+        self.bg_loop = asyncio.new_event_loop()
+        self.scheduler = AsyncIOScheduler(event_loop=self.bg_loop)
         
+        # Register jobs from config
+        for agent_name, agent_config in self.config.get('agents', {}).items():
+            if agent_config.get('enabled'):
+                self.scheduler.add_job(
+                    func=self._run_agent,
+                    args=[agent_name, agent_config],
+                    trigger=CronTrigger.from_crontab(agent_config['schedule']),
+                    id=agent_name,
+                )
+        
+        # Start scheduler in background thread
+        self.bg_thread = threading.Thread(target=self._run_scheduler, daemon=True)
+        self.bg_thread.start()
+    
+    def _run_scheduler(self):
+        """Run scheduler in background thread (dedicated event loop)."""
+        asyncio.set_event_loop(self.bg_loop)
         self.scheduler.start()
-        logger.info("agent_scheduler_started", num_agents=len(agents))
+        self.bg_loop.run_forever()
     
-    def _run_agent(self, agent_id: int, prompt: str):
-        """Execute agent prompt and store result."""
-        run_id = record_agent_run(self.conn, agent_id, status='running')
+    async def _run_agent(self, agent_name: str, agent_config: dict):
+        """
+        Execute a scheduled agent. Runs in bg_loop, but calls MCP tools
+        via mcp_loop using run_coroutine_threadsafe.
+        """
+        prompt = agent_config.get('prompt', '')
         
-        try:
-            # Execute query using existing query engine
-            from local_agent.query.engine import run_query
-            result = run_query(prompt, self.vector_store, self.conn, self.ai_client)
-            
-            # Store result
-            record_agent_run(self.conn, agent_id, status='success', 
-                           result_text=result['answer'])
-            
-            # Create notification
-            agent = get_scheduled_agent(self.conn, agent_id)
-            create_notification(
-                self.conn,
-                title=agent['name'],
-                message=result['answer'][:200] + "...",
-                source='agent'
-            )
-            
-            logger.info("agent_run_success", agent_id=agent_id)
-        except Exception as e:
-            record_agent_run(self.conn, agent_id, status='failed', error=str(e))
-            logger.error("agent_run_failed", agent_id=agent_id, error=str(e))
-```
-
-**Library:** `APScheduler` (BackgroundScheduler) — Industry-standard, thread-based, I/O-friendly  
-**Confidence:** HIGH
-
-##### Notification UI Component
-```python
-# ui/notifications.py
-"""Notification toast component for Streamlit."""
-
-def show_notifications(conn: sqlite3.Connection):
-    """Display unread notifications as toasts."""
-    notifications = list_notifications(conn, unread_only=True)
-    for notif in notifications[:3]:  # Show max 3 at a time
-        st.toast(f"**{notif['title']}** — {notif['message']}", icon="🔔")
-        mark_notification_read(conn, notif['id'])
-```
-
-#### Modified Components
-
-##### `resources.py`
-```python
-@st.cache_resource
-def get_agent_scheduler(_conn, _ai_client, _vector_store):
-    """Initialize and start agent scheduler (singleton)."""
-    from local_agent.agents.scheduler import AgentScheduler
-    scheduler = AgentScheduler(_conn, _ai_client, _vector_store)
-    scheduler.start()
-    return scheduler
-
-def init_resources():
-    # ... existing code ...
+        # Call MCP tool in main loop from background thread
+        future = asyncio.run_coroutine_threadsafe(
+            self.mcp_client.call_tool("daily_summary", {}),
+            self.mcp_loop
+        )
+        result = future.result(timeout=30)
+        
+        # Post notification to in-app notification queue (SQLite table)
+        self._save_notification(agent_name, result)
     
-    # Initialize AI client for agents
-    from anthropic import AnthropicVertex
-    import os
-    ai_client = AnthropicVertex(
-        project_id=os.getenv("ANTHROPIC_VERTEX_PROJECT_ID"),
-        region=os.getenv("CLOUD_ML_REGION", "us-east5"),
+    def _save_notification(self, agent_name: str, message: str):
+        """Save notification to SQLite for UI display."""
+        # INSERT INTO notifications (agent_name, message, created_at, read)
+        pass
+```
+
+### Event Loop Interaction Diagram
+
+```
+┌────────────────────────────────────────────────────────────┐
+│ Main Thread (Streamlit + MCP)                              │
+│                                                             │
+│  ┌──────────────────────────────────────────────┐          │
+│  │ resources.py (cached):                       │          │
+│  │   mcp_loop = asyncio.new_event_loop()        │          │
+│  │   mcp_client.connect(config)                 │          │
+│  │   # Sessions bound to mcp_loop               │          │
+│  └──────────────────────────────────────────────┘          │
+│                        │                                    │
+│                        │ (cached, reused)                   │
+│                        ↓                                    │
+│  ┌──────────────────────────────────────────────┐          │
+│  │ QueryEngine.query():                         │          │
+│  │   mcp_loop.run_until_complete(               │          │
+│  │     mcp_client.call_tool(...)                │          │
+│  │   )                                           │          │
+│  └──────────────────────────────────────────────┘          │
+└───────────────┬────────────────────────────────────────────┘
+                │
+                │ (asyncio.run_coroutine_threadsafe)
+                │
+┌───────────────┴────────────────────────────────────────────┐
+│ Background Thread (APScheduler)                             │
+│                                                             │
+│  ┌──────────────────────────────────────────────┐          │
+│  │ AgentScheduler._run_scheduler():             │          │
+│  │   bg_loop = asyncio.new_event_loop()         │          │
+│  │   scheduler = AsyncIOScheduler(bg_loop)      │          │
+│  │   bg_loop.run_forever()                      │          │
+│  └──────────────────────────────────────────────┘          │
+│                        │                                    │
+│                        ↓ (scheduled trigger)                │
+│  ┌──────────────────────────────────────────────┐          │
+│  │ _run_agent():                                │          │
+│  │   future = asyncio.run_coroutine_threadsafe( │          │
+│  │     mcp_client.call_tool(...),               │          │
+│  │     mcp_loop  # ← Main loop!                 │          │
+│  │   )                                           │          │
+│  │   result = future.result()                   │          │
+│  └──────────────────────────────────────────────┘          │
+└────────────────────────────────────────────────────────────┘
+```
+
+### APScheduler Best Practices for Production
+
+| Practice | Implementation |
+|----------|----------------|
+| **Job Persistence** | For v3.0: MemoryJobStore (jobs defined in config.json). Future: SQLAlchemyJobStore for dynamic scheduling |
+| **Error Handling** | Wrap `_run_agent` in try/except, log failures to SQLite `agent_logs` table |
+| **Timezone Awareness** | Use `timezone='US/Eastern'` (from config.get_user_timezone) in scheduler |
+| **Graceful Shutdown** | `scheduler.shutdown(wait=True)` in app teardown (not critical for Streamlit) |
+| **Rate Limiting** | Space agent schedules apart (e.g., daily summary at 8am, weekly digest Sunday 9am) |
+
+## Component Integration Map (v3.0 Additions)
+
+### New Components
+
+| Component | Path | Responsibility | Depends On |
+|-----------|------|----------------|------------|
+| **jira_server.py** | mcp_layer/jira_server.py | Expose Jira API as MCP tools | jira library, env vars from keyring |
+| **github_server.py** | mcp_layer/github_server.py | Expose GitHub API as MCP tools | PyGithub, env vars from keyring |
+| **credential_manager.py** | config/credentials.py | Keyring get/set wrapper, validation | keyring library |
+| **scheduler.py** | agents/scheduler.py | APScheduler + MCP integration | APScheduler, mcp_client, asyncio |
+| **notifications.py** | storage/notifications.py | SQLite table for in-app notifications | SQLite conn |
+| **settings_integrations.py** | pages/settings_integrations.py | Per-integration config UI | credential_manager, streamlit |
+
+### Modified Components
+
+| Component | Modification | Why |
+|-----------|--------------|-----|
+| **mcp_layer/config.py** | Add jira-server, github-server to get_default_config | Enable new servers |
+| **resources.py** | Initialize AgentScheduler if agents enabled in config | Start background scheduling |
+| **pages/settings.py** | Split into tabs: General, Integrations, Agents | Organize growing config surface |
+| **storage/database.py** | Add `notifications` and `agent_logs` tables | Persist agent output |
+| **config.py** | Load integrations and agents from config.json | Extend config schema |
+
+### Data Flow: User Configures Jira Integration
+
+```
+1. User navigates to Settings → Integrations → Jira
+   ↓
+2. Input form: URL, User Email, API Token, Board ID, JQL filter
+   ↓
+3. Click "Test Connection"
+   ↓
+4. credential_manager.validate_jira(url, email, token)
+   → Makes test API call to Jira /myself endpoint
+   → Returns success or error message
+   ↓
+5. If valid, click "Save"
+   ↓
+6. credential_manager.save_jira_credentials(email, token)
+   → keyring.set_password("local-agent", "jira_api_token", token)
+   ↓
+7. config.save_integration("jira", {enabled: true, url, email, board_id, jql})
+   → Update config.json (no secrets)
+   ↓
+8. UI prompts: "Restart app to connect Jira MCP server"
+   ↓
+9. On next startup:
+   resources.py → load_mcp_config() → reads config.json
+   → sees jira.enabled = true
+   → retrieves token from keyring
+   → builds env dict: {JIRA_URL, JIRA_API_TOKEN, JIRA_USER_EMAIL}
+   → adds to MCP server config
+   → MCPClientManager.connect() spawns jira-server process
+   ↓
+10. jira-server tools now available in QueryEngine
+```
+
+## Architectural Patterns
+
+### Pattern 1: Credential Injection via Environment Variables
+
+**What:** Secrets retrieved from keyring at startup, injected into MCP server processes via env dict in StdioServerParameters.
+
+**When to use:** Any MCP server requiring authentication to external services (Jira, GitHub, Slack, etc.).
+
+**Trade-offs:**
+- **Pro:** Keeps secrets out of config files, logs, version control
+- **Pro:** Standard MCP pattern (see google-workspace server)
+- **Pro:** Each server process isolated, can't access other servers' credentials
+- **Con:** Requires app restart to update credentials (acceptable for v3.0)
+
+**Example:**
+```python
+# mcp_layer/config.py
+def load_mcp_config(config_path: Path | str | None = None) -> dict:
+    config = {}
+    user_config = load_user_config()  # from config.json
+    
+    # Jira server
+    if user_config.get("integrations", {}).get("jira", {}).get("enabled"):
+        jira_config = user_config["integrations"]["jira"]
+        jira_token = keyring.get_password("local-agent", "jira_api_token")
+        config["jira-server"] = {
+            "command": sys.executable,
+            "args": ["-m", "local_agent.mcp_layer.jira_server"],
+            "env": {
+                "JIRA_URL": jira_config["url"],
+                "JIRA_USER_EMAIL": jira_config["user_email"],
+                "JIRA_API_TOKEN": jira_token,
+            }
+        }
+    
+    # GitHub server
+    if user_config.get("integrations", {}).get("github", {}).get("enabled"):
+        github_config = user_config["integrations"]["github"]
+        github_pat = keyring.get_password("local-agent", "github_pat")
+        config["github-server"] = {
+            "command": sys.executable,
+            "args": ["-m", "local_agent.mcp_layer.github_server"],
+            "env": {
+                "GITHUB_PAT": github_pat,
+                "GITHUB_REPOS": ",".join(github_config.get("repos", [])),
+            }
+        }
+    
+    return config
+```
+
+### Pattern 2: Thread-Safe Event Loop Handoff for Background Jobs
+
+**What:** Background thread (APScheduler) schedules async jobs that need to call MCP tools. Use `asyncio.run_coroutine_threadsafe()` to submit coroutines to the main event loop from background thread.
+
+**When to use:** Scheduled agents, background sync tasks, periodic health checks — any background work requiring MCP tool access.
+
+**Trade-offs:**
+- **Pro:** Respects MCP event loop binding (sessions not transferable across loops)
+- **Pro:** Thread-safe, prevents "no current event loop" errors
+- **Pro:** Background thread doesn't block Streamlit UI
+- **Con:** Adds complexity vs simple `await` in same loop
+- **Con:** Debugging async issues across threads harder
+
+**Example:**
+```python
+# In background thread's event loop
+async def scheduled_job():
+    # Submit to main loop, wait for result
+    future = asyncio.run_coroutine_threadsafe(
+        mcp_client.call_tool("search_knowledge", {"query": "today's meetings"}),
+        main_event_loop  # Loop from resources.py
     )
+    result = future.result(timeout=30)  # Block background thread, not main
+    process_result(result)
+```
+
+### Pattern 3: Settings Page Modularization
+
+**What:** Split settings.py into tabbed sub-pages for General, Integrations (per-integration), and Agents.
+
+**When to use:** Settings surface grows beyond 5-6 distinct config areas.
+
+**Trade-offs:**
+- **Pro:** Better UX, less scrolling, clear categorization
+- **Pro:** Each integration gets dedicated space for complex config (Jira JQL, GitHub repo list)
+- **Pro:** Easier to maintain (integration logic in own functions)
+- **Con:** Slightly more code vs single-page settings
+
+**Example:**
+```python
+# pages/settings.py
+def settings_page():
+    tab1, tab2, tab3 = st.tabs(["General", "Integrations", "Agents"])
     
-    agent_scheduler = get_agent_scheduler(conn, ai_client, vector_store)
+    with tab1:
+        render_general_settings()  # Timezone, theme, RAG stats
     
-    return (vector_store, conn, gmail_service, docs_service, calendar_service, 
-            daemon, jira_client, github_client, agent_scheduler)
-```
-
-##### `app.py`
-```python
-# Add notification display to main app
-from local_agent.ui.notifications import show_notifications
-
-# After page navigation, before pg.run()
-show_notifications(conn)
-
-pg.run()
-```
-
-##### New Settings Tab: Agents
-```python
-# pages/settings.py - add new tab
-
-with tab6:
-    st.subheader("Scheduled Agents")
+    with tab2:
+        render_integrations()  # Sub-tabs for Jira, GitHub, future Slack
     
-    agents = list_scheduled_agents(conn)
-    for agent in agents:
-        with st.expander(agent['name']):
-            st.write(f"**Prompt:** {agent['prompt']}")
-            st.write(f"**Schedule:** {agent['schedule_cron']}")
-            enabled = st.checkbox("Enabled", value=agent['enabled'], key=f"agent_{agent['id']}")
-            if st.button("Update", key=f"update_{agent['id']}"):
-                update_agent_enabled(conn, agent['id'], enabled)
-                st.success("Updated")
+    with tab3:
+        render_agents()  # Configure scheduled agents
+
+def render_integrations():
+    jira_tab, github_tab = st.tabs(["Jira", "GitHub"])
     
-    # Create new agent
-    st.divider()
-    st.write("**Create New Agent**")
-    name = st.text_input("Agent Name")
-    prompt = st.text_area("Prompt")
-    schedule = st.text_input("Cron Schedule", placeholder="0 9 * * *")
-    if st.button("Create Agent"):
-        create_scheduled_agent(conn, name, prompt, schedule)
-        st.success("Agent created. Restart app to activate.")
+    with jira_tab:
+        render_jira_settings()  # URL, token, board, JQL
+    
+    with github_tab:
+        render_github_settings()  # PAT, repos, filters
 ```
 
-#### Data Flow
-```
-┌──────────────────────┐
-│  AgentScheduler      │ (APScheduler BackgroundScheduler)
-│  (ThreadPoolExecutor)│
-└──────────┬───────────┘
-           │
-           ├──> Cron trigger fires (e.g., 9am daily)
-           │
-           ├──> _run_agent(agent_id, prompt)
-           │    │
-           │    ├──> run_query(prompt, vector_store, conn, ai_client)
-           │    │    └──> Existing agentic query engine (Phase 1-2-3 loop)
-           │    │
-           │    ├──> record_agent_run(conn, status='success', result_text=...)
-           │    │
-           │    └──> create_notification(conn, title, message, source='agent')
-           │
-           └──> On next page render:
-                └──> show_notifications(conn)
-                     └──> st.toast() for unread notifications
-```
-
----
-
-### 5. Repo Cleanup & GitHub Publishing
-
-#### Integration Points
-- **Documentation:** README.md, LICENSE, CONTRIBUTING.md
-- **Containerization:** Dockerfile, docker-compose.yml
-- **CI/CD:** GitHub Actions for tests, linting
-- **Project Structure:** Move scripts to `/scripts`, update imports
-
-#### New Components
-
-##### `Dockerfile`
-```dockerfile
-FROM python:3.13-slim
-
-WORKDIR /app
-
-# Install uv package manager
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
-
-# Copy dependency files
-COPY pyproject.toml uv.lock ./
-
-# Install dependencies
-RUN uv sync --frozen
-
-# Copy source code
-COPY src/ ./src/
-
-# Expose Streamlit port
-EXPOSE 8501
-
-# Run Streamlit app
-CMD ["uv", "run", "streamlit", "run", "src/local_agent/app.py"]
-```
-
-##### `docker-compose.yml`
-```yaml
-version: '3.8'
-
-services:
-  local-agent:
-    build: .
-    ports:
-      - "8501:8501"
-    volumes:
-      - ~/.local-agent/data:/root/.local-agent/data
-      - ./credentials.json:/app/credentials.json
-    environment:
-      - LOCAL_AGENT_DATA_DIR=/root/.local-agent/data
-      - GOOGLE_CLIENT_SECRETS_PATH=/app/credentials.json
-      - ANTHROPIC_VERTEX_PROJECT_ID=${ANTHROPIC_VERTEX_PROJECT_ID}
-      - CLOUD_ML_REGION=us-east5
-```
-
-##### `.github/workflows/ci.yml`
-```yaml
-name: CI
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-        with:
-          python-version: "3.13"
-      - run: uv sync
-      - run: uv run pytest tests/
-      - run: uv run ruff check src/
-```
-
-##### `README.md`
-```markdown
-# Rosie — Local AI Agent for Google Workspace
-
-Personal AI assistant that runs locally and continuously ingests email, meeting notes, and calendar events from Google Workspace, building a queryable knowledge base about what you and your small team are working on.
-
-## Features
-- 📧 Gmail/Docs/Calendar sync
-- 💬 Agentic chat interface
-- ✅ Task management with AI suggestions
-- 📊 Jira sprint integration
-- 🔀 GitHub PR tracking
-- 🤖 Scheduled AI agents
-
-## Quick Start
-\`\`\`bash
-# Clone repo
-git clone https://github.com/jimdaga/local-agent.git
-cd local-agent
-
-# Install dependencies
-uv sync
-
-# Configure Google OAuth
-# 1. Create OAuth client in GCP Console
-# 2. Download credentials.json
-# 3. Set up .env
-
-# Run app
-uv run streamlit run src/local_agent/app.py
-\`\`\`
-
-## Documentation
-- [Setup Guide](docs/setup.md)
-- [Architecture](docs/architecture.md)
-- [Contributing](CONTRIBUTING.md)
-
-## License
-MIT
-```
-
-##### `LICENSE`
-```
-MIT License
-
-Copyright (c) 2026 Jim DAgostino
-
-Permission is hereby granted, free of charge...
-```
-
-##### `.gitignore` Updates
-```gitignore
-# Local data
-.local-agent/
-credentials.json
-token.json
-*.db
-*.db-shm
-*.db-wal
-
-# Python
-__pycache__/
-*.pyc
-.venv/
-uv.lock
-
-# IDE
-.vscode/
-.idea/
-
-# Secrets
-.env
-secret.key
-```
-
-#### Modified Components
-
-**Project Structure Cleanup:**
-```
-Before:
-src/local_agent/
-├── ... (all modules)
-└── cli.py
-
-After:
-src/local_agent/
-├── ... (all modules)
-scripts/
-├── cli.py (moved, update imports)
-├── migrate_db.py
-└── export_data.py
-```
-
----
-
-## Suggested Build Order (Dependency-Aware)
-
-### Phase 1: Settings Infrastructure (CRITICAL PATH)
-**Goal:** Build settings framework that other integrations depend on
-
-1. **Schema migration for user_preferences** (v7)
-2. **Credential encryption** (`security/crypto.py`)
-3. **Settings page overhaul** (`pages/settings.py` with tabs)
-4. **Storage models** for preferences, config (Jira, GitHub)
-
-**Why first:** Jira and GitHub integrations need settings pages to configure PATs and URLs. Without settings infra, they can't be tested end-to-end.
-
-**Dependencies:** None  
-**Enables:** Jira integration, GitHub integration
-
----
-
-### Phase 2: Jira Cloud Integration
-**Goal:** Sprint cards on tasks page
-
-1. **Schema migration for jira_config, jira_issues** (v5)
-2. **Jira client** (`jira/client.py` with PAT auth)
-3. **Jira sync** (`jira/sync.py`)
-4. **JiraSyncDaemon** (`jira/daemon.py`)
-5. **Storage models** (get/update jira config, list sprint issues)
-6. **Settings tab** (Jira config page)
-7. **Tasks page sprint cards** (`pages/tasks.py` modifications)
-8. **Resources integration** (`resources.py` cached jira_client)
-
-**Why second:** Simpler than GitHub (single board focus), validates PAT auth pattern for GitHub, demonstrates per-integration settings.
-
-**Dependencies:** Settings infrastructure (Phase 1)  
-**Enables:** Pattern for GitHub integration
-
----
-
-### Phase 3: GitHub Integration
-**Goal:** PR tracking with AI summaries
-
-1. **Schema migration for github_config, github_repos, github_prs, github_activity** (v6)
-2. **GitHub client** (`github/client.py` with PAT auth)
-3. **GitHub sync** (`github/sync.py`)
-4. **AI PR summaries** (`github/summarize.py`)
-5. **GitHubSyncDaemon** (`github/daemon.py`)
-6. **Storage models** (get/update github config, list PRs, activity)
-7. **Settings tab** (GitHub config page with repo management)
-8. **New GitHub page** (`pages/github.py` with activity feed, PR list)
-9. **Resources integration** (`resources.py` cached github_client)
-
-**Why third:** Builds on Jira's PAT auth pattern, adds AI summary capability, introduces activity feed pattern.
-
-**Dependencies:** Settings infrastructure (Phase 1), Jira integration validates pattern (Phase 2)  
-**Enables:** AI scheduled agents (uses AI client pattern)
-
----
-
-### Phase 4: AI Scheduled Agents
-**Goal:** Server-side scheduled prompts with notifications
-
-1. **Schema migration for scheduled_agents, agent_runs, notifications** (v8)
-2. **Agent scheduler** (`agents/scheduler.py` with APScheduler)
-3. **Storage models** (CRUD for agents, runs, notifications)
-4. **Notification UI component** (`ui/notifications.py`)
-5. **Settings tab** (Agent management page)
-6. **Resources integration** (`resources.py` cached agent_scheduler, AI client)
-7. **App integration** (`app.py` notification display)
-
-**Why fourth:** Depends on AI client pattern from GitHub, adds new scheduling infrastructure, requires notification system.
-
-**Dependencies:** GitHub integration's AI client pattern (Phase 3)  
-**Enables:** Autonomous agentic behavior
-
----
-
-### Phase 5: Repo Cleanup & Publishing
-**Goal:** GitHub-ready repository
-
-1. **Documentation** (README.md, CONTRIBUTING.md, docs/)
-2. **Containerization** (Dockerfile, docker-compose.yml)
-3. **CI/CD** (.github/workflows/ci.yml)
-4. **Project structure cleanup** (move scripts, update imports)
-5. **License** (MIT LICENSE file)
-6. **.gitignore updates** (security-focused)
-7. **GitHub publish** (public repository)
-
-**Why last:** Requires stable codebase, all features implemented, demonstrates working integrations in README.
-
-**Dependencies:** All integrations complete (Phases 1-4)  
-**Enables:** Public release, community contributions
-
----
-
-## Data Flow: Complete v3.0 System
+## Data Flow: Scheduled Agent Execution
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                        STREAMLIT APP                            │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐       │
-│  │   Home   │  │   Chat   │  │  Tasks   │  │ Calendar │       │
-│  └──────────┘  └──────────┘  └────┬─────┘  └──────────┘       │
-│                                    │                             │
-│                           ┌────────┴─────────┐                  │
-│                           │  Jira Sprint     │                  │
-│                           │  Cards           │                  │
-│                           └──────────────────┘                  │
-│  ┌──────────┐  ┌──────────────────────────────────────┐       │
-│  │ GitHub   │  │         Settings (Tabs)              │       │
-│  │ Page     │  │ General│Gmail│Calendar│Jira│GitHub│  │       │
-│  └──────────┘  └──────────────────────────────────────┘       │
-└─────────────────────────────────────────────────────────────────┘
-                            ▲
-                            │ (reads from SQLite, ChromaDB)
-                            │
-┌───────────────────────────┴─────────────────────────────────────┐
-│                      CACHED RESOURCES                           │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐            │
-│  │ VectorStore │  │   SQLite    │  │ API Clients │            │
-│  │  (ChromaDB) │  │   (v4→v8)   │  │ (Gmail,Docs)│            │
-│  └─────────────┘  └─────────────┘  └─────────────┘            │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐            │
-│  │ Jira Client │  │GitHub Client│  │  AI Client  │            │
-│  │  (PAT auth) │  │  (PAT auth) │  │(Anthropic)  │            │
-│  └─────────────┘  └─────────────┘  └─────────────┘            │
-└─────────────────────────────────────────────────────────────────┘
-                            ▲
-                            │ (writes to SQLite, ChromaDB)
-                            │
-┌───────────────────────────┴─────────────────────────────────────┐
-│                    BACKGROUND THREADS                           │
-│  ┌─────────────────────┐  ┌─────────────────────┐             │
-│  │   SyncDaemon        │  │  JiraSyncDaemon     │             │
-│  │  (Gmail/Calendar)   │  │  (Sprint data)      │             │
-│  │  10min interval     │  │  30min interval     │             │
-│  └─────────────────────┘  └─────────────────────┘             │
-│  ┌─────────────────────┐  ┌─────────────────────┐             │
-│  │ GitHubSyncDaemon    │  │  AgentScheduler     │             │
-│  │  (Repos/PRs)        │  │  (APScheduler)      │             │
-│  │  15min interval     │  │  Cron triggers      │             │
-│  └─────────────────────┘  └─────────────────────┘             │
-└─────────────────────────────────────────────────────────────────┘
+[08:00 AM - Cron trigger fires]
+    ↓
+[Background Thread: AgentScheduler.bg_loop]
+    ↓
+[scheduled_job("daily_summary") async function]
+    ↓
+[asyncio.run_coroutine_threadsafe(
+    mcp_client.call_tool("daily_summary", {}),
+    main_event_loop
+)]
+    ↓
+[Main Thread: mcp_loop.run_until_complete()]
+    ↓
+[MCPClientManager.call_tool() → rosie-server → daily_summary tool]
+    ↓
+[Returns: JSON with pending tasks, calendar summary]
+    ↓
+[future.result() in background thread]
+    ↓
+[Format result, INSERT INTO notifications (agent, message, created_at)]
+    ↓
+[User opens app, sees notification badge in sidebar]
 ```
 
-## Security Considerations
+## Scaling Considerations
 
-### Credential Storage
-- **Google OAuth:** Refresh token in `token.json` (existing, file permissions 0o600)
-- **Jira PAT:** Encrypted with Fernet in `jira_config.pat` column
-- **GitHub PAT:** Encrypted with Fernet in `github_config.pat` column
-- **Encryption key:** Stored in `~/.local-agent/data/secret.key` (0o600 permissions)
+| Scale | Architecture Adjustments |
+|-------|--------------------------|
+| **Single user (v3.0)** | Current architecture sufficient. MemoryJobStore for agents, keyring for credentials, single event loop. Expected: 5-10 MCP servers max, 3-5 scheduled agents. |
+| **Small team (5-10 users)** | If hosted centrally: switch to PostgreSQL (from SQLite), Redis-backed APScheduler job store, per-user credential isolation. Still single-process MCP client (Streamlit multi-user concurrency handles sessions). |
+| **Multi-tenant SaaS** | Major refactor: multi-process architecture, per-tenant MCP client pools, OAuth instead of PATs (if org admin access), horizontal scaling with load balancer. Out of scope for v3.0. |
 
-**Rationale:** PATs are long-lived credentials that require encryption at rest. Google OAuth refresh tokens are already handled by google-auth library's token.json pattern. Fernet (symmetric encryption from `cryptography` library) provides authenticated encryption suitable for local credential storage.
+### First Bottleneck: MCP Server Startup Latency
 
-### API Rate Limits
-- **Jira Cloud:** 10 requests/second/IP (handled by JiraSyncDaemon backoff)
-- **GitHub API:** 5000 requests/hour for authenticated (monitored in sync logic)
-- **Gmail API:** 250 quota units/user/second (existing SyncDaemon backoff)
+**Symptom:** With 5+ MCP servers (rosie, google-workspace, jira, github, future slack, linear), app startup takes 5-10 seconds.
 
-### Data Privacy
-- **All data stored locally:** SQLite (emails, tasks, Jira issues, GitHub PRs) + ChromaDB (embeddings)
-- **Cloud AI:** Claude API processes data for summaries/queries (existing pattern)
-- **No external analytics:** No telemetry, tracking, or third-party data sharing
+**Mitigation:** Lazy-load optional servers. Core servers (rosie, google-workspace) connect at startup. Integration servers (jira, github) connect on-demand when first tool call attempted.
 
-## Scalability Considerations
-
-| Concern | At 10 Users (Today) | At 50 Repos (v3.0) | At 100 Agents |
-|---------|---------------------|-------------------|---------------|
-| SQLite write contention | Low (WAL mode) | Medium (3 sync daemons) | Medium (APScheduler threads) |
-| Memory (Streamlit) | 200-300MB | 300-400MB (cached clients) | 400-500MB (scheduler + embeddings) |
-| Background threads | 2 (SyncDaemon, calendar) | 5 (Gmail, Calendar, Jira, GitHub, Agents) | 10+ (APScheduler ThreadPoolExecutor) |
-| Disk usage | 50MB (emails, vectors) | 100-150MB (+ Jira/GitHub data) | 150-200MB (+ agent run history) |
-
-**Bottlenecks:**
-- **SQLite writes:** Multiple daemons writing concurrently → use `busy_timeout=5000` (existing)
-- **AI API costs:** Scheduled agents multiply API calls → budget monitoring needed
-- **ChromaDB query time:** Large vector DBs slow down → consider periodic pruning
-
-**Mitigation:**
-- Keep sync intervals reasonable (10-30min, not 1min)
-- Limit scheduled agents to 5-10 max
-- Implement agent run history pruning (keep last 30 days)
-
-## Architectural Patterns Summary
-
-### 1. Schema Migration Pattern (PRAGMA user_version)
+**Implementation:**
 ```python
-current_version = conn.execute("PRAGMA user_version").fetchone()[0]
-if current_version < N:
-    conn.executescript("""...""")
-    conn.execute("PRAGMA user_version = N")
-    conn.commit()
+# In MCPClientManager
+async def connect_on_demand(self, server_name: str):
+    """Connect to server lazily on first tool call."""
+    if server_name in self._sessions:
+        return  # Already connected
+    
+    server_config = self.lazy_configs.get(server_name)
+    if server_config:
+        await self._connect_single_server(server_name, server_config)
 ```
 
-### 2. Cached Resource Pattern
+## Anti-Patterns
+
+### Anti-Pattern 1: Storing Credentials in config.json
+
+**What people do:** Add `"jira_api_token": "xyz123"` to config.json for convenience.
+
+**Why it's wrong:**
+- Config.json often committed to git (or accidentally exposed)
+- No encryption at rest
+- Violates MCP security best practices
+- macOS Keychain provides free, secure storage
+
+**Do this instead:** Use keyring library, store only non-secrets in config.json. If token needed for debugging, use environment variable override: `JIRA_API_TOKEN=xyz python -m streamlit run app.py`.
+
+### Anti-Pattern 2: Creating New Event Loop in Scheduled Jobs
+
+**What people do:**
 ```python
-@st.cache_resource
-def get_X_client(_conn):
-    config = get_X_config(_conn)
-    if not config or not config.get('enabled'):
-        return None
-    return build_X_client(config['pat'])
+async def scheduled_job():
+    loop = asyncio.new_event_loop()  # ❌ Wrong
+    result = loop.run_until_complete(mcp_client.call_tool(...))
 ```
 
-### 3. Daemon Pattern (Background Sync)
+**Why it's wrong:** MCP sessions are bound to the original event loop (from resources.py). Creating a new loop breaks the binding, causing "session not initialized" errors.
+
+**Do this instead:** Use `asyncio.run_coroutine_threadsafe()` to submit to the main loop from background thread (see Pattern 2).
+
+### Anti-Pattern 3: Monolithic MCP Server for All Tools
+
+**What people do:** Add Jira/GitHub tools to rosie_server.py to avoid managing multiple servers.
+
+**Why it's wrong:**
+- Violates 2026 MCP best practice (focused services)
+- Single failure point (Jira API down crashes todo access)
+- Credential sprawl (one server needs all secrets)
+- Testing harder (can't isolate Jira integration tests)
+
+**Do this instead:** Create focused servers. Slightly more config overhead, but massive maintainability/security win.
+
+### Anti-Pattern 4: Blocking Main Event Loop with Synchronous API Calls
+
+**What people do:** In MCP server tool implementation:
 ```python
-class XSyncDaemon(SyncDaemon):
-    def __init__(self, client, conn, sync_interval=1800):
-        sync_fn = lambda: sync_X_data(client, conn)
-        super().__init__(sync_fn, sync_interval)
+@mcp.tool()
+def get_issues(board_id: int) -> str:
+    response = requests.get(f"{jira_url}/rest/api/3/board/{board_id}/issues")  # ❌ Blocks
+    return response.text
 ```
 
-### 4. Per-Integration Settings Pattern
+**Why it's wrong:** Blocks asyncio event loop, freezing all other MCP tool calls and Streamlit UI during network I/O.
+
+**Do this instead:** Use async HTTP client (httpx) or run sync calls in thread pool:
 ```python
-CREATE TABLE IF NOT EXISTS X_config (
-    id INTEGER PRIMARY KEY CHECK (id = 1),
-    pat TEXT,  -- Encrypted
-    enabled BOOLEAN DEFAULT 0
-);
+@mcp.tool()
+async def get_issues(board_id: int) -> str:
+    async with httpx.AsyncClient() as client:
+        response = await client.get(f"{jira_url}/rest/api/3/board/{board_id}/issues")
+    return response.text
 ```
 
-### 5. Notification Pattern
-```python
-# Create notification
-create_notification(conn, title="Agent Complete", message=result, source='agent')
+## Integration Points
 
-# Display in UI
-show_notifications(conn)  # st.toast() for unread
-```
+### External Services
 
-## Integration Testing Strategy
+| Service | Integration Pattern | Auth | Notes |
+|---------|---------------------|------|-------|
+| **Jira Cloud** | MCP server (stdio) → jira library → REST API | Basic Auth (email + API token base64) | API token generated at id.atlassian.com/manage-profile/security/api-tokens |
+| **GitHub** | MCP server (stdio) → PyGithub → REST API v3 | Bearer token (PAT) with `X-GitHub-Api-Version: 2026-03-10` header | Fine-grained PAT recommended (scoped to specific repos) |
+| **Google Workspace** | Existing google-workspace MCP server (external) | OAuth 2.0 (client ID/secret from GCP Console) | Already working, no changes |
+| **APScheduler** | Background thread, dual event loop pattern | N/A | AsyncIOScheduler with MemoryJobStore |
+| **Keyring** | OS-native credential storage (macOS Keychain) | System password | Requires user to unlock Mac (automatic on login) |
 
-### Phase 1: Settings Infrastructure
-- ✅ Encrypt/decrypt PAT roundtrip
-- ✅ Save/load preferences from SQLite
-- ✅ Settings page tab navigation
+### Internal Boundaries
 
-### Phase 2: Jira Integration
-- ✅ PAT auth with test Jira instance
-- ✅ Fetch active sprint data
-- ✅ Sync sprint issues to SQLite
-- ✅ Render sprint cards in tasks page
+| Boundary | Communication | Notes |
+|----------|---------------|-------|
+| **Streamlit UI ↔ QueryEngine** | Direct function call (same process) | Streamlit caches resources.py objects |
+| **QueryEngine ↔ MCP Servers** | stdio JSON-RPC | Event loop bound, use mcp_loop.run_until_complete |
+| **AgentScheduler ↔ MCP Client** | asyncio.run_coroutine_threadsafe | Cross-thread, bg_loop → mcp_loop handoff |
+| **Settings Page ↔ Keyring** | credential_manager module | Abstracts keyring get/set, validation |
+| **config.json ↔ Components** | config.load() / config.save() | Single source of truth for non-secrets |
+| **SQLite ↔ MCP Servers** | Direct import from storage.models | Shared in-process (rosie-server), isolated for external servers |
 
-### Phase 3: GitHub Integration
-- ✅ PAT auth with test repo
-- ✅ Fetch PRs and generate AI summaries
-- ✅ Sync PR data to SQLite
-- ✅ Display activity feed
+## Technology Stack Additions
 
-### Phase 4: AI Scheduled Agents
-- ✅ Create agent with cron schedule
-- ✅ Agent runs on schedule (verify cron trigger)
-- ✅ Notification created and displayed
+| Library | Version | Purpose | Installation |
+|---------|---------|---------|--------------|
+| **keyring** | Latest (25.x) | OS-native credential storage | `pip install keyring` |
+| **jira** (pycontribs) | Latest | Jira Cloud REST API client | `pip install jira` |
+| **PyGithub** | 2.9.0+ | GitHub REST API v3 client | `pip install PyGithub` |
+| **APScheduler** | 3.11.x | Async job scheduling | `pip install apscheduler` |
 
-### Phase 5: Repo Cleanup
-- ✅ Dockerfile builds and runs
-- ✅ CI workflow passes
-- ✅ README instructions work for fresh clone
+**Alternatives Considered:**
+- **atlassian-python-api** vs **jira (pycontribs)**: Both viable. pycontribs/jira has better docs and community examples. Chose pycontribs/jira.
+- **HashiCorp Vault / AWS Secrets Manager** vs **keyring**: Overkill for single-user desktop app. Keyring leverages OS security for free.
 
-## Open Questions & Risks
+## Recommended Build Order
 
-### Open Questions
-1. **Multi-board Jira support?** — Start with single board, add board selector later
-2. **GitHub webhook vs polling?** — Polling for v3.0 (simpler), webhooks for v4.0
-3. **Agent prompt versioning?** — Store in DB as TEXT, manual edit in UI for v3.0
-4. **Notification persistence?** — Keep 30 days, auto-prune older
+### Phase Dependency Rationale
 
-### Risks
-1. **PAT expiration handling** — Jira/GitHub PATs expire, need UI warning when API calls fail with 401
-2. **APScheduler thread count** — Default 10 threads may be insufficient for 20+ agents, make configurable
-3. **SQLite write contention** — 5 concurrent daemons may hit busy_timeout, monitor logs
-4. **AI API costs** — Scheduled agents multiply costs, add budget alerts in settings
+Build order optimizes for: (1) early validation of MCP patterns, (2) credential infrastructure before dependent features, (3) incremental testability.
+
+| Phase | Deliverable | Why This Order |
+|-------|-------------|----------------|
+| **1. Credential Management** | credential_manager.py, keyring integration, expanded config.json schema | Foundation for all integrations. Validate keyring on macOS early. |
+| **2. Settings UI Overhaul** | Tabbed settings, integration config forms (Jira, GitHub), test connection buttons | UI for credential entry. Can test credential save/load before MCP servers built. |
+| **3. Jira MCP Server** | jira_server.py with 3-5 core tools (sprint issues, assigned issues, search) | First external integration. Validates credential injection pattern. Smaller surface than GitHub. |
+| **4. GitHub MCP Server** | github_server.py with PR tracking, repo activity, issue search | Second integration. Reuses patterns from Jira. Validates multi-server config. |
+| **5. Agent Scheduler** | scheduler.py, background thread, event loop handoff, notifications table | Most complex (async + threading). Depends on MCP tools existing (daily_summary). Can test with rosie-tools first. |
+| **6. Task Page Jira Integration** | Render Jira sprint cards on tasks page, link Jira issues to todos | User-facing feature. Requires Jira MCP server working. |
+| **7. Repo Cleanup & Publish** | README, LICENSE, .gitignore, Docker, CI/CD | Final polish. All features complete, ready for GitHub. |
+
+### Critical Path
+
+**Credential Management → Settings UI → Jira Server → Agent Scheduler** is the critical path. GitHub and task page Jira integration can be parallelized after Jira server works.
+
+**Validation Gates:**
+- After Phase 1: Keyring can store/retrieve token, config.json loads integrations
+- After Phase 2: User can input Jira creds, test connection succeeds, saved to keyring
+- After Phase 3: `mcp_client.call_tool("get_sprint_issues", {board_id: 123})` returns Jira data
+- After Phase 5: Scheduled job fires at cron time, posts notification to SQLite
+
+## Open Questions for Phase-Specific Research
+
+| Phase | Question | Why Uncertain |
+|-------|----------|---------------|
+| **Jira Server** | Does Jira Cloud API support OAuth 2.0 for non-admin users in 2026? | Research showed API tokens for Cloud, PATs for Data Center. Need official Jira Cloud docs verification. |
+| **GitHub Server** | What's the rate limit for fine-grained PATs vs classic PATs? | Mentioned in search results but not detailed. May affect polling frequency. |
+| **Agent Scheduler** | How to handle APScheduler job persistence across app restarts? | MemoryJobStore sufficient for v3.0? Or need SQLAlchemyJobStore from day 1? |
+| **Settings UI** | Should "Test Connection" be async (with spinner) or block UI? | UX decision — affects Streamlit rerun patterns. |
 
 ## Sources
 
-- [Jira Cloud REST API Sprint Endpoints](https://developer.atlassian.com/cloud/jira/software/rest/api-group-sprint/)
-- [Jira Python PAT Authentication](https://support.atlassian.com/jira/kb/how-to-create-jira-issues-using-python-script-with-pat-personal-access-token-as-the-authentication-mechanism/)
-- [GitHub REST API Pull Requests](https://docs.github.com/en/rest/pulls/pulls)
-- [GitHub REST API Authentication](https://docs.github.com/en/rest/authentication/authenticating-to-the-rest-api)
-- [PyGithub Library](https://pypi.org/project/PyGithub/)
-- [jira-python Library Comparison](https://community.atlassian.com/forums/Jira-questions/JIra-Best-API-Library/qaq-p/1807695)
-- [APScheduler Background Scheduler](https://apscheduler.readthedocs.io/en/3.x/modules/schedulers/background.html)
-- [Streamlit ASGI Integration (v1.55.0)](https://discuss.streamlit.io/t/how-to-run-a-background-task-in-streamlit-and-notify-the-ui-when-it-finishes/95033)
-- [APScheduler ThreadPoolExecutor Guide](https://betterstack.com/community/guides/scaling-python/apscheduler-scheduled-tasks/)
+### MCP Architecture & Best Practices
+- [MCP Architecture Overview - Model Context Protocol](https://modelcontextprotocol.io/docs/learn/architecture)
+- [MCP Best Practices: Architecture & Implementation Guide](https://modelcontextprotocol.info/docs/best-practices/)
+- [MCP Server Best Practices for 2026](https://www.cdata.com/blog/mcp-server-best-practices-2026)
+- [MCP Best Practices: 12 Rules for Production Deployment (2026)](https://apigene.ai/blog/mcp-best-practices)
+- [Model Context Protocol architecture patterns for multi-agent AI systems](https://developer.ibm.com/articles/mcp-architecture-patterns-ai-systems/)
+
+### Credential Management & Security
+- [MCP Server Security: Auth Best Practices 2026](https://medium.com/data-science-collective/why-your-mcp-server-is-a-security-disaster-waiting-to-happen-660577d8077c)
+- [Managing Secrets in MCP Servers](https://infisical.com/blog/managing-secrets-mcp-servers)
+- [Securely Storing Credentials in Python with Keyring](https://medium.com/@forsytheryan/securely-storing-credentials-in-python-with-keyring-d8972c3bd25f)
+- [keyring · PyPI](https://pypi.org/project/keyring/)
+- [10 Python Keyring Best Practices](https://climbtheladder.com/10-python-keyring-best-practices/)
+
+### Jira Integration
+- [Basic auth for REST APIs - Atlassian](https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/)
+- [Manage API tokens for your Atlassian account](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/)
+- [jira · PyPI (pycontribs/jira)](https://pypi.org/project/jira/)
+- [atlassian-python-api · PyPI](https://pypi.org/project/atlassian-python-api/)
+- [How to Use Python Jira Library to Retrieve Data](https://community.atlassian.com/forums/Jira-articles/How-to-Use-Python-Jira-Library-to-Retrieve-Data/ba-p/2935853)
+
+### GitHub Integration
+- [Authenticating to the REST API - GitHub Docs](https://docs.github.com/en/rest/authentication/authenticating-to-the-rest-api)
+- [Managing your personal access tokens - GitHub Docs](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
+- [PyGithub · PyPI](https://pypi.org/project/PyGithub/)
+- [PyGithub 2.9.0 documentation](https://pygithub.readthedocs.io/)
+
+### APScheduler & Asyncio
+- [apscheduler.schedulers.asyncio — APScheduler 3.11.2 documentation](https://apscheduler.readthedocs.io/en/3.x/modules/schedulers/asyncio.html)
+- [Python APScheduler: Exploring the Power of AsyncIOScheduler](https://coderslegacy.com/python-apscheduler-asyncioscheduler/)
+- [Job Scheduling in Python with APScheduler - Better Stack](https://betterstack.com/community/guides/scaling-python/apscheduler-scheduled-tasks/)
+- [Asynchronous Scheduling with APScheduler](https://ryanhaas.us/post/asynchronous-scheduling-with-apscheduler/)
+
+---
+*Architecture research for: v3.0 MCP Integration Architecture*
+*Researched: 2026-04-10*
+*Confidence: HIGH*

@@ -1,200 +1,283 @@
-# Stack Research: v3.0 Integration Features
+# Stack Research — v3.0 Integrations & Agents
 
-**Domain:** Developer productivity hub — Jira/GitHub integrations, settings management, scheduled AI agents, repo publishing
+**Domain:** Python MCP-based developer productivity assistant (stack additions for Jira/GitHub integration, scheduled agents, settings management, repo publish)
 **Researched:** 2026-04-08
 **Confidence:** HIGH
 
-## Recommended Stack Additions
+## Critical Architecture Decision: MCP Server vs Rosie Tools
 
-### API Integration Libraries
+### Recommendation: Use EXISTING GitHub/Jira MCP Servers (separate processes)
+
+**Rationale:**
+- Official GitHub MCP server exists (github/github-mcp-server) — production-ready, actively maintained, comprehensive
+- Multiple Jira MCP servers exist (Atlassian official atlassian-mcp-server, plus community options)
+- MCP architecture is DESIGNED for separate server processes with STDIO transport
+- Code reuse > reinventing the wheel — these servers are battle-tested
+- Separation of concerns — external integrations isolated from rosie-tools (which is data-layer focused)
+- Process isolation provides resilience — Jira/GitHub API failures don't crash rosie-tools
+- Easier to upgrade/replace — can swap MCP servers without touching rosie_server.py
+
+**Tradeoffs:**
+- Additional process overhead (minimal with STDIO transport)
+- More complex configuration in mcp_servers.json
+- Dependency on external MCP server projects
+
+**Why NOT add to rosie_server.py:**
+- rosie-tools is conceptually tied to local data (SQLite + ChromaDB) — todos, notes, RAG search
+- Jira/GitHub are external API integrations — different failure modes, rate limits, auth patterns
+- Official MCP servers already exist — adding to rosie-tools means reimplementing 1000+ LOC
+- Mixing local data tools with external API tools creates coupling
+- Harder to test/mock external APIs if bundled with local tools
+
+**Implementation:**
+- Add github-mcp-server and jira-mcp-server entries to mcp_servers.json
+- MCPClientManager already routes tool calls to the correct server automatically
+- No changes needed to rosie_server.py
+
+---
+
+## Stack Additions for v3.0
+
+### External MCP Servers (New)
 
 | Technology | Version | Purpose | Why Recommended |
 |------------|---------|---------|-----------------|
-| jira | 3.10.5 | Jira Cloud REST API client | Industry-standard Python library for Jira integration; supports PAT (Bearer token) auth for Cloud; well-maintained by pycontribs community; comprehensive API coverage for issues, sprints, projects |
-| PyGithub | 2.9.0 | GitHub REST API v3 client | Official typed interactions library; actively maintained (released Mar 22, 2026); supports PAT auth; comprehensive coverage of repos, PRs, issues; Python 3.9-3.14 compatible |
+| github-mcp-server | latest | GitHub REST API integration (PRs, repos, issues, workflow monitoring) | Official GitHub implementation, best-in-class MCP server tested in 2026, most complete and actively maintained, 50% token usage reduction in 2026 updates |
+| atlassian-mcp-server | latest | Jira Cloud REST API integration (issues, sprints, projects, JQL search) | Official Atlassian remote MCP server, supports Cloud and Server/DC, used with Claude Desktop/VS Code/Cursor, OAuth + PAT auth |
 
-### Background Task Scheduling
+**Alternative Jira Servers (if official has limitations):**
+- sooperset/mcp-atlassian — Community implementation, supports Cloud + Server/DC
+- codingthefuturewithai/mcp_jira — Markdown to ADF conversion, flexible field management
+- OrenGrinker/jira-mcp-server — Production-ready, extensive tooling
 
-| Technology | Version | Purpose | Why Recommended |
-|------------|---------|---------|-----------------|
-| APScheduler | 3.11.2 | In-process job scheduler | Production-ready, in-process scheduler (no external broker required); supports cron-like triggers, interval-based, and one-off scheduling; SQLite persistence for job state; battle-tested in Streamlit apps; simpler than Celery for single-process use case |
+### Python Libraries (New)
 
-### Testing Additions
+| Library | Version | Purpose | When to Use |
+|---------|---------|---------|-------------|
+| APScheduler | 3.11.2 | In-process task scheduling for AI agents | Server-side scheduled prompts running while Streamlit app is active, supports cron/interval/date triggers |
+| keyring | latest | OS-native credential storage (macOS Keychain) | Encrypting Jira/GitHub PATs locally, avoids plaintext secrets in config.json, works across macOS/Windows/Linux |
 
-| Technology | Version | Purpose | Why Recommended |
-|------------|---------|---------|-----------------|
-| pytest-asyncio | 1.3.0+ | Async test support | Latest stable version (1.4.0a0 pre-release as of Mar 2026); supports Python 3.10-3.14; enables async def fixtures and @pytest.mark.asyncio tests; required for testing scheduled agents with async operations |
+**DO NOT use APScheduler 4.0** — Pre-release, backwards incompatible, not production-ready. Stick with 3.11.2.
 
-### DevOps & Publishing
+### Docker & CI/CD (New)
 
-| Technology | Version | Purpose | Why Recommended |
-|------------|---------|---------|-----------------|
-| Docker base image | python:3.13-slim-bookworm | Container base for Streamlit app | Official Python image; slim variant reduces size (~150MB vs ~1GB); Debian bookworm for compatibility with Python 3.13; includes essential packages for wheels (NumPy, cryptography, etc.) |
-| GitHub Actions | actions/setup-python@v6<br>actions/checkout@v6 | CI/CD workflow | Latest major versions (v6 as of early 2026); setup-python upgraded to node24; supports Python 3.13; built-in dependency caching with pip |
+| Tool | Purpose | Notes |
+|------|---------|-------|
+| Docker multi-stage build | Containerization with uv package manager | Official uv Docker guide recommends multi-stage: builder stage + runtime stage, reduces image size ~50%, cache mounts for uv downloads |
+| GitHub Actions | CI/CD for pytest, linting, Docker builds | actions/setup-python@v5 supports Python 3.13, use matrix strategy for multi-version testing, enable pip cache for speed |
 
-## Supporting Libraries (Already in Stack)
+### Settings Page (Extends Existing)
 
-| Library | Version | Purpose | Notes |
-|---------|---------|---------|-------|
-| SQLite (stdlib) | Python 3.13 built-in | Settings persistence | Already used for todos, calendar events; extend with `settings` table for per-integration config (Jira URL, GitHub repos, preferences); use WAL mode for concurrency |
-| Streamlit | Current | Settings page UI | st.Page + st.navigation pattern for settings sub-pages; st.session_state for runtime config; st.set_page_config per-page overrides |
+| Component | Pattern | Notes |
+|-----------|---------|-------|
+| config.py extension | Add per-integration config methods | Follow existing timezone pattern (get_X/set_X), store in config.json as nested keys (e.g., config["jira"]["api_token"]) |
+| Streamlit password fields | st.text_input(type="password") | Standard masked input for API tokens, never log/display, validate before saving |
+| Credential encryption | keyring library for secrets | Store PATs in macOS Keychain via keyring.set_password("local-agent-jira", "api_token", token), retrieve with keyring.get_password(), fallback to config.json if keyring unavailable |
+
+---
 
 ## Installation
 
 ```bash
-# API integrations
-uv add jira==3.10.5
-uv add PyGithub==2.9.0
-
-# Background scheduling
+# New Python dependencies
 uv add APScheduler==3.11.2
+uv add keyring
 
-# Testing (dev)
-uv add --dev pytest-asyncio>=1.3.0
+# External MCP servers (npx/uvx pattern)
+# GitHub MCP server (Node.js-based, official)
+npx @github/github-mcp-server
 
-# Docker and CI — no pip install needed (workflow/Dockerfile only)
+# Jira MCP server (choose one — official Atlassian or community)
+# Option A: Official Atlassian (remote server, requires deployment)
+# See: https://github.com/atlassian/atlassian-mcp-server
+
+# Option B: Community Python-based (easier for local dev)
+uvx mcp-jira  # If packaged, otherwise git clone + local install
+
+# Dev dependencies (already have pytest, pytest-asyncio)
+# No new test dependencies needed
 ```
 
-## Integration Points with Existing Stack
+---
 
-### 1. Jira Integration → Existing Stack
+## Alternatives Considered
 
-```python
-# Use existing SQLite for Jira settings
-# Table: settings (key TEXT PRIMARY KEY, value TEXT, integration TEXT)
-# Store: jira_url, jira_email, jira_pat_token, jira_project_keys
+| Recommended | Alternative | When to Use Alternative |
+|-------------|-------------|-------------------------|
+| github-mcp-server (official) | PyGithub 2.9.0 library directly in rosie-tools | If you want to customize GitHub tool behavior heavily OR if official MCP server lacks a specific feature. Requires implementing MCP tool wrappers yourself. |
+| atlassian-mcp-server (official) | jira 3.10.5 library directly in rosie-tools | If official server only supports Cloud and you need Server/DC, OR if you need custom JQL query logic. Community servers like sooperset/mcp-atlassian cover Server/DC. |
+| APScheduler 3.11.2 | External cron + CLI invocation | If you want agents to run when Streamlit is NOT running. APScheduler only works while app is active. External cron = more complex setup but survives app restarts. |
+| keyring library | cryptography library with manual key management | If you want full control over encryption keys. keyring is simpler (OS does key management) but less portable (tied to OS keychain). |
+| Docker multi-stage with uv | Single-stage Dockerfile with pip | If image size doesn't matter or you're not using uv. Multi-stage + uv = 50% smaller images + faster builds (uv is 10-100x faster than pip). |
 
-from jira import JIRA
-import sqlite3
+---
 
-# Fetch Jira config from settings table
-conn = sqlite3.connect("local_agent.db")
-jira_url = conn.execute("SELECT value FROM settings WHERE key='jira_url'").fetchone()[0]
-jira_pat = conn.execute("SELECT value FROM settings WHERE key='jira_pat_token'").fetchone()[0]
+## What NOT to Use
 
-# PAT auth with jira library
-headers = JIRA.DEFAULT_OPTIONS["headers"].copy()
-headers["Authorization"] = f"Bearer {jira_pat}"
-jira_client = JIRA(server=jira_url, options={"headers": headers})
+| Avoid | Why | Use Instead |
+|-------|-----|-------------|
+| APScheduler 4.0.x | Pre-release, backwards incompatible, no migration path, NOT production-ready as of 2026-04 | APScheduler 3.11.2 (stable, proven) |
+| Plaintext API tokens in config.json | Security risk — tokens exposed in filesystem, logs, backups | keyring library (macOS Keychain storage) with fallback to encrypted config |
+| Hardcoded passwords in .py files | Obvious security anti-pattern, tokens leak in git history | keyring + environment variables + st.secrets for Streamlit Cloud |
+| jira 3.10.6.dev6 | Dev version, unstable | jira 3.10.5 (stable PyPI release) |
+| Building custom Jira/GitHub MCP servers from scratch | 1000+ LOC to reimplement, official servers exist and are better maintained | Use github-mcp-server and atlassian-mcp-server (or community alternatives) |
 
-# Ingest issues into ChromaDB for RAG + SQLite for structured queries
-issues = jira_client.search_issues("project=PROJ AND sprint in openSprints()")
-```
+---
 
-### 2. GitHub Integration → Existing Stack
+## MCP Server Configuration Pattern
 
-```python
-# Use existing SQLite for GitHub settings
-# Store: github_pat_token, github_repos (JSON array), github_pr_filter
+**File:** ~/.local-agent/mcp_servers.json
 
-from github import Github
-import sqlite3
-
-# Fetch GitHub config from settings table
-conn = sqlite3.connect("local_agent.db")
-gh_pat = conn.execute("SELECT value FROM settings WHERE key='github_pat_token'").fetchone()[0]
-
-# PAT auth with PyGithub
-gh = Github(gh_pat)
-
-# Monitor repos and ingest PR descriptions/comments into ChromaDB
-repos = ["owner/repo1", "owner/repo2"]
-for repo_name in repos:
-    repo = gh.get_repo(repo_name)
-    prs = repo.get_pulls(state="open")
-    # Add PR data to ChromaDB + SQLite for tasks page display
-```
-
-### 3. Settings Page → Streamlit Multi-Page
-
-```python
-# Use st.Page + st.navigation for settings sub-pages
-import streamlit as st
-
-# In main.py entrypoint
-settings_jira = st.Page("pages/settings_jira.py", title="Jira", icon="🎯")
-settings_github = st.Page("pages/settings_github.py", title="GitHub", icon="🐙")
-settings_prefs = st.Page("pages/settings_preferences.py", title="Preferences", icon="⚙️")
-
-pg = st.navigation({
-    "Chat": [chat_page],
-    "Tasks": [tasks_page],
-    "Calendar": [calendar_page],
-    "Settings": [settings_jira, settings_github, settings_prefs]
-})
-
-# Settings persistence: SQLite settings table
-# No need for external config files — reuse existing DB
-```
-
-### 4. Scheduled Agents → APScheduler + Existing Stack
-
-```python
-# Run APScheduler in-process when Streamlit app starts
-from apscheduler.schedulers.background import BackgroundScheduler
-from apscheduler.jobstores.sqlalchemy import SQLAlchemyJobStore
-import atexit
-
-# Persist scheduled jobs in SQLite (same DB as rest of app)
-jobstores = {
-    'default': SQLAlchemyJobStore(url='sqlite:///local_agent.db')
+```json
+{
+  "rosie-tools": {
+    "command": "python",
+    "args": ["-m", "local_agent.mcp_layer.rosie_server"],
+    "env": {}
+  },
+  "google-workspace": {
+    "command": "uvx",
+    "args": ["workspace-mcp@latest", "--read-only", "--tools", "gmail", "calendar", "docs", "--single-user"],
+    "env": {
+      "GOOGLE_OAUTH_CLIENT_ID": "...",
+      "GOOGLE_OAUTH_CLIENT_SECRET": "..."
+    }
+  },
+  "github": {
+    "command": "npx",
+    "args": ["@github/github-mcp-server"],
+    "env": {
+      "GITHUB_PERSONAL_ACCESS_TOKEN": "<from keyring or env>"
+    }
+  },
+  "jira": {
+    "command": "uvx",
+    "args": ["mcp-jira", "--cloud"],
+    "env": {
+      "JIRA_URL": "https://your-domain.atlassian.net",
+      "JIRA_EMAIL": "user@example.com",
+      "JIRA_API_TOKEN": "<from keyring or env>"
+    }
+  }
 }
-scheduler = BackgroundScheduler(jobstores=jobstores)
-scheduler.start()
-atexit.register(lambda: scheduler.shutdown())
-
-# Define agent job (runs while Streamlit app is running)
-def daily_summary_agent():
-    # Query ChromaDB for today's emails/events
-    # Generate summary with AnthropicVertex
-    # Store notification in SQLite notifications table
-    # Display in Streamlit sidebar on next page load
-    pass
-
-# Schedule daily at 5pm
-scheduler.add_job(
-    daily_summary_agent,
-    trigger='cron',
-    hour=17,
-    minute=0,
-    id='daily_summary',
-    replace_existing=True
-)
 ```
 
-### 5. Docker → Existing Stack
+**Loading credentials from keyring in config.py:**
+
+```python
+import keyring
+import os
+
+def get_jira_config() -> dict:
+    """Load Jira config, preferring keyring over config.json."""
+    api_token = keyring.get_password("local-agent-jira", "api_token")
+    if not api_token:
+        # Fallback to config.json
+        config = _load_config()
+        api_token = config.get("jira", {}).get("api_token", "")
+    
+    return {
+        "JIRA_URL": os.getenv("JIRA_URL") or _load_config().get("jira", {}).get("url", ""),
+        "JIRA_EMAIL": os.getenv("JIRA_EMAIL") or _load_config().get("jira", {}).get("email", ""),
+        "JIRA_API_TOKEN": api_token,
+    }
+```
+
+---
+
+## APScheduler Integration Pattern
+
+**Use case:** Daily summary agent that runs every morning at 8am, posts notification to Streamlit UI
+
+```python
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.cron import CronTrigger
+
+def init_scheduled_agents(mcp_client: MCPClientManager):
+    """Initialize background scheduler for AI agents."""
+    scheduler = BackgroundScheduler()
+    
+    # Daily summary at 8am (user's timezone)
+    scheduler.add_job(
+        func=run_daily_summary_agent,
+        trigger=CronTrigger(hour=8, minute=0),
+        args=[mcp_client],
+        id="daily_summary",
+        replace_existing=True,
+    )
+    
+    scheduler.start()
+    return scheduler
+
+async def run_daily_summary_agent(mcp_client: MCPClientManager):
+    """Agent that generates daily summary and posts to UI notification queue."""
+    # Call MCP tool to get pending tasks
+    result = await mcp_client.call_tool("daily_summary", {})
+    # Generate AI summary using Claude
+    # Post to notification queue (stored in SQLite or session state)
+    pass
+```
+
+**Lifecycle:** Start scheduler when Streamlit app initializes, shutdown on app exit. Agents only run while app is running.
+
+---
+
+## Docker Multi-Stage Build Pattern
+
+**Reference:** [Using uv in Docker](https://docs.astral.sh/uv/guides/integration/docker/)
 
 ```dockerfile
-# Use python:3.13-slim-bookworm as base
-FROM python:3.13-slim-bookworm
+# Stage 1: Builder
+FROM python:3.13-slim AS builder
+
+# Install uv
+COPY --from=ghcr.io/astral-sh/uv:0.11.4 /uv /uvx /bin/
+
+# Set working directory
+WORKDIR /app
+
+# Copy dependency files
+COPY pyproject.toml uv.lock ./
+
+# Install dependencies into .venv
+RUN uv sync --frozen --no-dev
+
+# Stage 2: Runtime
+FROM python:3.13-slim
+
+# Copy uv from builder
+COPY --from=builder /bin/uv /bin/uv
 
 WORKDIR /app
 
-# Install uv for dependency management (same as dev)
-RUN pip install --no-cache-dir uv
+# Copy virtual environment from builder
+COPY --from=builder /app/.venv /app/.venv
 
-# Copy project files
-COPY pyproject.toml uv.lock ./
-COPY src/ ./src/
+# Copy application code
+COPY src/ src/
 
-# Install dependencies with uv
-RUN uv sync --frozen --no-dev
+# Set environment to use venv
+ENV PATH="/app/.venv/bin:$PATH"
 
-# Expose Streamlit port (default 8501, configurable for Cloud Run)
-ENV PORT=8501
+# Expose Streamlit port
 EXPOSE 8501
 
-# Run Streamlit app
-CMD streamlit run src/local_agent/main.py \
-    --server.port=${PORT} \
-    --server.address=0.0.0.0 \
-    --server.headless=true
+# Run Streamlit
+CMD ["streamlit", "run", "src/local_agent/ui/app.py"]
 ```
 
-### 6. GitHub Actions CI → Existing Stack
+**Benefits:**
+- ~50% smaller final image (builder stage discarded, only .venv + app code in runtime)
+- Faster builds with uv cache mounts
+- No build tools in production image (security + size)
+
+---
+
+## GitHub Actions CI Workflow
+
+**Reference:** [Building and testing Python - GitHub Docs](https://docs.github.com/en/actions/tutorials/build-and-test-code/python)
 
 ```yaml
-# .github/workflows/ci.yml
 name: CI
 
 on:
@@ -208,234 +291,198 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ['3.11', '3.12', '3.13']
-    
+        python-version: ["3.13"]
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v5
+      
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-          cache: 'pip'
+          cache: pip
       
       - name: Install uv
         run: pip install uv
       
       - name: Install dependencies
-        run: uv sync
+        run: uv sync --frozen
       
-      - name: Run pytest
-        run: uv run pytest --cov=src --cov-report=xml
+      - name: Run tests
+        run: uv run pytest
       
-      - name: Upload coverage
-        uses: codecov/codecov-action@v4
-        if: matrix.python-version == '3.13'
+      - name: Run linter
+        run: uv run ruff check .
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v5
+      
+      - name: Build Docker image
+        run: docker build -t local-agent:latest .
+      
+      - name: Test Docker image
+        run: docker run --rm local-agent:latest python -c "import local_agent; print('OK')"
 ```
 
-## Alternatives Considered
+---
 
-| Recommended | Alternative | When to Use Alternative |
-|-------------|-------------|-------------------------|
-| jira (3.10.5) | atlassian-python-api | Use atlassian-python-api if you need Confluence + Jira + Bitbucket in one library; for Jira-only, jira library is more focused and widely used |
-| PyGithub | github3.py | Use github3.py if you prefer a different API style; PyGithub is more popular (10K+ stars) and actively maintained |
-| APScheduler | Celery + Redis | Use Celery if you need distributed task queue across multiple machines; overkill for single-process local app; requires external broker (Redis/RabbitMQ) |
-| APScheduler | schedule library | Use schedule if you only need very simple cron-like tasks and don't need persistence; APScheduler offers job persistence in SQLite and more trigger types |
-| APScheduler | Rocketry | Use Rocketry (new in 2026) if you want more advanced task pipelining and custom conditions; APScheduler is more battle-tested |
-| python:3.13-slim-bookworm | python:3.13-alpine | Use Alpine for minimal size (~50MB vs ~150MB); avoid Alpine if using wheels (NumPy, etc.) due to musl libc compatibility issues; Streamlit apps typically use slim |
-| pytest | unittest | Already using pytest; no reason to switch |
+## Credential Encryption Implementation
 
-## What NOT to Use
+### Pattern 1: macOS Keychain (Recommended)
 
-| Avoid | Why | Use Instead |
-|-------|-----|-------------|
-| Basic auth (user:password) for Jira Cloud | Deprecated by Atlassian in 2024; Cloud requires API tokens or PAT | PAT (Personal Access Token) with Bearer auth |
-| OAuth flow for Jira/GitHub in local app | Requires web server callback, user redirect, refresh token storage; too complex for single-user local app | PAT tokens stored in SQLite settings table |
-| External cron for scheduling | Requires OS-level configuration, doesn't work on Windows easily, jobs don't run if app isn't running | APScheduler in-process scheduler |
-| Docker Alpine for Streamlit | Breaks prebuilt wheels (NumPy, pandas, sentence-transformers); slow compiles; musl libc compatibility issues | python:3.13-slim-bookworm |
-| Hardcoding API tokens in code | Security risk, accidental Git commits | Store in SQLite settings table (local DB only, not committed) |
-| Separate config file (YAML/JSON) for settings | Adds another file to manage; no transactional updates; harder to query | SQLite settings table (same DB, transactional, queryable) |
+```python
+import keyring
 
-## Stack Patterns by Feature
+# Settings page: Save API token
+def save_jira_token(api_token: str):
+    """Save Jira API token to macOS Keychain."""
+    keyring.set_password("local-agent-jira", "api_token", api_token)
 
-### If building Jira sprint view on tasks page:
-- Use jira library to fetch `jira.search_issues("sprint in openSprints()")`
-- Store issue key, summary, status in SQLite `jira_issues` table
-- Display in Streamlit tasks page with st.dataframe or custom cards
-- Refresh on page load or background sync with APScheduler (every 15 min)
+# Runtime: Load API token
+def load_jira_token() -> str:
+    """Load Jira API token from Keychain."""
+    return keyring.get_password("local-agent-jira", "api_token") or ""
+```
 
-### If building GitHub PR tracking:
-- Use PyGithub to fetch `repo.get_pulls(state="open", sort="updated")`
-- Store PR number, title, author, url in SQLite `github_prs` table
-- Use AnthropicVertex to generate AI summary of PR diff (once per PR)
-- Store summary in ChromaDB for RAG queries ("What PRs touch the auth code?")
-- Display in Streamlit with activity feed (most recent updates)
+### Pattern 2: Fallback to Encrypted Config (if keyring unavailable)
 
-### If building settings page with secrets:
-- Use Streamlit st.text_input(type="password") for PAT tokens
-- Store encrypted tokens in SQLite (or plaintext if local-only, low risk)
-- Use st.session_state to load settings once per session
-- Validate tokens on save (test API call to Jira/GitHub)
+```python
+from cryptography.fernet import Fernet
+import os
 
-### If building AI scheduled agents:
-- Define agent function (queries ChromaDB, calls Claude, stores result)
-- Use APScheduler cron trigger for daily/weekly schedules
-- Store agent results in SQLite `notifications` table
-- Display notifications in Streamlit sidebar (st.sidebar.info)
-- Allow user to configure agent schedules in settings page
+def get_or_create_encryption_key() -> bytes:
+    """Get encryption key from environment or generate new one."""
+    key = os.getenv("LOCAL_AGENT_ENCRYPTION_KEY")
+    if not key:
+        key = Fernet.generate_key().decode()
+        # Warn user to save this key to environment
+    return key.encode()
+
+def save_encrypted_token(token: str):
+    """Fallback: Encrypt token and save to config.json."""
+    cipher = Fernet(get_or_create_encryption_key())
+    encrypted = cipher.encrypt(token.encode()).decode()
+    config = _load_config()
+    config.setdefault("jira", {})["encrypted_api_token"] = encrypted
+    _save_config(config)
+
+def load_encrypted_token() -> str:
+    """Fallback: Decrypt token from config.json."""
+    config = _load_config()
+    encrypted = config.get("jira", {}).get("encrypted_api_token", "")
+    if not encrypted:
+        return ""
+    cipher = Fernet(get_or_create_encryption_key())
+    return cipher.decrypt(encrypted.encode()).decode()
+```
+
+**Recommendation:** Use keyring as primary, encrypted config as fallback for Linux/Windows if keyring backend unavailable.
+
+---
+
+## Settings Page Architecture
+
+**UI Structure (Streamlit):**
+
+```
+Settings
+├── General Preferences
+│   ├── Timezone (existing)
+│   └── Chat Personality (new)
+├── Integrations
+│   ├── Google Workspace (status only, OAuth flow separate)
+│   ├── Jira Cloud
+│   │   ├── URL (text input)
+│   │   ├── Email (text input)
+│   │   ├── API Token (password input, save to keyring)
+│   │   └── Test Connection (button)
+│   └── GitHub
+│       ├── PAT (password input, save to keyring)
+│       └── Test Connection (button)
+└── Scheduled Agents
+    ├── Daily Summary (toggle, time picker)
+    └── Weekly Digest (toggle, day + time picker)
+```
+
+**Backend (config.py extensions):**
+
+```python
+# Extend config.py with per-integration methods
+
+def get_jira_url() -> str:
+    config = _load_config()
+    return config.get("jira", {}).get("url", "")
+
+def set_jira_url(url: str):
+    config = _load_config()
+    config.setdefault("jira", {})["url"] = url
+    _save_config(config)
+
+def get_jira_email() -> str:
+    config = _load_config()
+    return config.get("jira", {}).get("email", "")
+
+def set_jira_email(email: str):
+    config = _load_config()
+    config.setdefault("jira", {})["email"] = email
+    _save_config(config)
+
+# API tokens stored in keyring, not config.json
+def set_jira_token(token: str):
+    import keyring
+    keyring.set_password("local-agent-jira", "api_token", token)
+
+def get_jira_token() -> str:
+    import keyring
+    return keyring.get_password("local-agent-jira", "api_token") or ""
+```
+
+---
 
 ## Version Compatibility
 
-| Package A | Compatible With | Notes |
-|-----------|-----------------|-------|
-| jira 3.10.5 | Python 3.8-3.13 | No known conflicts with existing stack |
-| PyGithub 2.9.0 | Python 3.9-3.14 | Requires Python >=3.9; compatible with 3.13 |
-| APScheduler 3.11.2 | SQLite 3.x (Python stdlib) | Uses SQLAlchemyJobStore for persistence; compatible with existing SQLite DB |
-| pytest-asyncio 1.3.0 | pytest 7.x-8.x | No conflicts; works with existing pytest setup |
-| python:3.13-slim-bookworm | uv, Streamlit, all deps | Official image; tested with Python 3.13 |
+| Package | Version | Compatible With | Notes |
+|---------|---------|-----------------|-------|
+| APScheduler | 3.11.2 | Python 3.13 | Distributed as py3-none-any wheel, works with all Python 3.x |
+| keyring | latest | macOS 11+ | Requires Python 3.8.7+ with universal2 binary for macOS Keychain |
+| PyGithub | 2.9.0 | Python 3.9-3.13 | If building custom GitHub MCP server (not recommended) |
+| jira | 3.10.5 | Python 3.7+ | If building custom Jira MCP server (not recommended) |
 
-## SQLite Schema Additions
-
-### Settings Table (Per-Integration Config)
-
-```sql
--- Add to existing schema migration (v4 → v5)
-CREATE TABLE IF NOT EXISTS settings (
-    key TEXT PRIMARY KEY,
-    value TEXT NOT NULL,
-    integration TEXT,  -- 'jira', 'github', 'preferences', NULL
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
--- Example rows:
--- ('jira_url', 'https://company.atlassian.net', 'jira', '...')
--- ('jira_pat_token', 'ATATT...', 'jira', '...')
--- ('github_pat_token', 'ghp_...', 'github', '...')
--- ('github_repos', '["owner/repo1","owner/repo2"]', 'github', '...')
--- ('chat_personality', 'professional', 'preferences', '...')
-```
-
-### Jira Issues Table (Sprint Cards)
-
-```sql
-CREATE TABLE IF NOT EXISTS jira_issues (
-    issue_key TEXT PRIMARY KEY,
-    summary TEXT NOT NULL,
-    status TEXT,
-    assignee TEXT,
-    sprint_name TEXT,
-    priority TEXT,
-    issue_type TEXT,
-    url TEXT,
-    synced_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-### GitHub PRs Table (PR Tracking)
-
-```sql
-CREATE TABLE IF NOT EXISTS github_prs (
-    pr_id INTEGER PRIMARY KEY,
-    repo_name TEXT NOT NULL,
-    pr_number INTEGER NOT NULL,
-    title TEXT NOT NULL,
-    author TEXT,
-    state TEXT,
-    url TEXT,
-    created_at TIMESTAMP,
-    updated_at TIMESTAMP,
-    ai_summary TEXT,  -- Generated by Claude
-    synced_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(repo_name, pr_number)
-);
-```
-
-### Notifications Table (AI Agent Results)
-
-```sql
-CREATE TABLE IF NOT EXISTS notifications (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title TEXT NOT NULL,
-    message TEXT NOT NULL,
-    category TEXT,  -- 'agent', 'system', 'integration'
-    priority TEXT DEFAULT 'normal',  -- 'low', 'normal', 'high'
-    read BOOLEAN DEFAULT 0,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-## SQLite Best Practices for v3.0
-
-### 1. Enable WAL Mode (Concurrency)
-```python
-conn = sqlite3.connect("local_agent.db")
-conn.execute("PRAGMA journal_mode=WAL")
-# Allows APScheduler background jobs to write while Streamlit reads
-```
-
-### 2. Parameterized Queries (Security)
-```python
-# NEVER use f-strings for SQL
-# BAD: conn.execute(f"SELECT * FROM settings WHERE key='{user_input}'")
-
-# GOOD: Use ? placeholders
-conn.execute("SELECT * FROM settings WHERE key=?", (user_input,))
-```
-
-### 3. Context Managers (Connection Safety)
-```python
-# Ensure connections close properly
-with sqlite3.connect("local_agent.db") as conn:
-    conn.execute("INSERT INTO settings (key, value) VALUES (?, ?)", (key, val))
-    conn.commit()
-```
-
-### 4. Foreign Keys (Referential Integrity)
-```python
-conn.execute("PRAGMA foreign_keys=ON")
-# Enforce relationships (e.g., task_id in jira_issues references todos.id)
-```
+---
 
 ## Sources
 
-### API Integration Libraries
-- [How to create Jira issues using Python script with PAT](https://support.atlassian.com/jira/kb/how-to-create-jira-issues-using-python-script-with-pat-personal-access-token-as-the-authentication-mechanism/) — Atlassian official PAT auth guide
-- [jira · PyPI](https://pypi.org/project/jira/) — jira library 3.10.5 package page
-- [Python Jira Documentation](https://jira.readthedocs.io/) — jira library docs
-- [PyGithub · PyPI](https://pypi.org/project/PyGithub/) — PyGithub 2.9.0 package page (Mar 22, 2026 release)
-- [PyGithub GitHub](https://github.com/PyGithub/PyGithub) — Official PyGithub repository
-- [PyGithub Documentation](https://pygithub.readthedocs.io/) — PyGithub docs
+### HIGH Confidence (Official Documentation + Recent)
 
-### Background Scheduling
-- [APScheduler · PyPI](https://pypi.org/project/APScheduler/) — APScheduler 3.11.2 package page
-- [Is it possible to include a kind of scheduler within Streamlit?](https://discuss.streamlit.io/t/is-it-possible-to-include-a-kind-of-scheduler-within-streamlit/31279) — Community discussion on APScheduler + Streamlit
-- [APScheduler User Guide](https://apscheduler.readthedocs.io/en/3.x/userguide.html) — Official docs
-- [Compare 7 Python Job Scheduling Methods](https://aimultiple.com/python-job-scheduling) — Alternatives analysis
-- [Scheduling Tasks in Python APScheduler Versus Schedule](https://leapcell.io/blog/scheduling-tasks-in-python-apscheduler-versus-schedule) — APScheduler vs alternatives
+- [APScheduler PyPI](https://pypi.org/project/APScheduler/) — Version 3.11.2 (February 2026), Python 3.13 compatibility
+- [APScheduler GitHub](https://github.com/agronholm/apscheduler) — v4.0 pre-release warning
+- [keyring PyPI](https://pypi.org/project/keyring/) — macOS Keychain integration
+- [GitHub MCP Server](https://github.com/github/github-mcp-server) — Official implementation
+- [GitHub MCP Server Docs](https://docs.github.com/en/copilot/how-tos/provide-context/use-mcp/use-the-github-mcp-server) — Setup guide
+- [Atlassian MCP Server](https://github.com/atlassian/atlassian-mcp-server) — Official Jira/Confluence server
+- [Using uv in Docker](https://docs.astral.sh/uv/guides/integration/docker/) — Multi-stage build pattern
+- [GitHub Actions Python](https://docs.github.com/en/actions/tutorials/build-and-test-code/python) — pytest CI workflow
 
-### Streamlit Patterns
-- [Session State - Streamlit Docs](https://docs.streamlit.io/develop/api-reference/caching-and-state/st.session_state) — Official session state docs
-- [Add statefulness to apps - Streamlit Docs](https://docs.streamlit.io/develop/concepts/architecture/session-state) — Session state architecture
-- [Define multipage apps with st.Page and st.navigation](https://docs.streamlit.io/develop/concepts/multipage-apps/page-and-navigation) — Multi-page settings pattern
-- [Best Practices for Streamlit Development](https://medium.com/@jashuamrita360/best-practices-for-streamlit-development-structuring-code-and-managing-session-state-0bdcfb91a745) — Structuring code and session state
+### MEDIUM Confidence (Community Articles, Verified with Official Sources)
 
-### SQLite Best Practices
-- [How to Set Up SQLite for Production Use](https://oneuptime.com/blog/post/2026-02-02-sqlite-production-setup/view) — 2026 production settings guide
-- [How to Work with SQLite Database in Python](https://oneuptime.com/blog/post/2026-01-25-sqlite-database-python/view) — 2026 Python integration guide
-- [Going Fast with SQLite and Python](https://charlesleifer.com/blog/going-fast-with-sqlite-and-python/) — Performance patterns
-- [Python SQLite3 Tutorial](https://docs.kanaries.net/topics/Python/python-sqlite3) — Comprehensive guide
+- [Multi-Stage Docker Builds with uv](https://dev.to/kummerer94/multi-stage-docker-builds-for-pyton-projects-using-uv-223g) — Pattern examples
+- [Production-ready Python Docker with uv](https://hynek.me/articles/docker-uv/) — Best practices
+- [MCP Architecture Overview](https://modelcontextprotocol.io/docs/learn/architecture) — STDIO vs HTTP transport
+- [2026 MCP Roadmap](https://blog.modelcontextprotocol.io/posts/2026-mcp-roadmap/) — Session model evolution
+- [Python Secrets Management Best Practices](https://blog.gitguardian.com/how-to-handle-secrets-in-python/) — keyring + environment variables
+- [Streamlit Password Fields](https://docs.streamlit.io/develop/concepts/connections/authentication) — st.text_input(type="password")
 
-### Docker & CI/CD
-- [Deploy Streamlit using Docker - Streamlit Docs](https://docs.streamlit.io/deploy/tutorials/docker) — Official Streamlit Docker guide
-- [The best Docker base image for your Python application (February 2026)](https://pythonspeed.com/articles/base-image-python-docker-images/) — slim-bookworm vs Alpine analysis
-- [Python Docker Image: Proven Hacks for Best Builds in 2026!](https://cyberpanel.net/blog/python-docker-image) — 2026 best practices
-- [Building and testing Python - GitHub Docs](https://docs.github.com/en/actions/guides/building-and-testing-python) — Official GitHub Actions guide
-- [GitHub Actions Complete Guide: Build Your First CI/CD Pipeline in 2026](https://dev.to/_d7eb1c1703182e3ce1782/github-actions-complete-guide-build-your-first-cicd-pipeline-in-2026-6m6) — 2026 CI/CD patterns
-- [actions/setup-python](https://github.com/actions/setup-python) — setup-python@v6 docs
+### Additional MCP Server Options (Community)
 
-### Testing
-- [pytest-asyncio · PyPI](https://pypi.org/project/pytest-asyncio/) — pytest-asyncio 1.3.0+ package page
-- [A Practical Guide To Async Testing With Pytest-Asyncio](https://pytest-with-eric.com/pytest-advanced/pytest-asyncio/) — Testing patterns
-- [pytest-asyncio Documentation](https://pytest-asyncio.readthedocs.io/en/latest/concepts.html) — Official docs
+- [sooperset/mcp-atlassian](https://github.com/sooperset/mcp-atlassian) — Cloud + Server/DC
+- [codingthefuturewithai/mcp_jira](https://github.com/codingthefuturewithai/mcp_jira) — Markdown to ADF
+- [OrenGrinker/jira-mcp-server](https://github.com/OrenGrinker/jira-mcp-server) — Production-ready
+- [aashari/mcp-server-atlassian-jira](https://github.com/aashari/mcp-server-atlassian-jira) — Node.js/TypeScript
 
 ---
-*Stack research for: Local Agent v3.0 Integrations & Agents*  
+
+*Stack research for: local-agent v3.0 integrations (Jira, GitHub, scheduled agents, settings, Docker/CI)*
 *Researched: 2026-04-08*
+*Confidence: HIGH (all libraries verified on PyPI/GitHub, versions current, MCP architecture patterns validated against official docs)*

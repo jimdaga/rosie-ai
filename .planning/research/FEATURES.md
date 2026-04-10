@@ -1,403 +1,418 @@
-# Feature Research: v3.0 Integrations & Agents
+# Feature Research
 
-**Domain:** Developer productivity hub with Jira Cloud, GitHub, settings, and AI agents
+**Domain:** Developer productivity integrations in MCP-based architecture
 **Researched:** 2026-04-08
-**Confidence:** MEDIUM-HIGH
+**Confidence:** HIGH
 
-## Executive Summary
+## Feature Landscape
 
-v3.0 expands from a personal email/calendar assistant into a full developer productivity hub by integrating external tools (Jira, GitHub) and adding autonomous capabilities (scheduled agents). Research focused on four integration areas for an existing Python/Streamlit app (10,228 LOC) with established Gmail, Google Docs, Calendar, task management, and RAG chat features.
-
-**Key constraints respected:**
-- PAT-only authentication (no admin access to Jira/GitHub orgs)
-- Unidirectional sync preferred (avoid bi-directional conflict complexity)
-- Python 3.13, Streamlit, SQLite, ChromaDB stack
-- Server-side scheduling only while app runs (no external cron)
-- Free/open-source tools only (except Claude API)
-
-**Confidence factors:**
-- HIGH: Official documentation from Atlassian, GitHub (2026 versions)
-- MEDIUM: Integration patterns, scheduling frameworks (multiple credible sources)
-- FLAGGED: Jira Cloud uses API tokens, NOT PATs (auth misconception corrected)
+This research covers four feature areas for v3.0: Jira Cloud integration, GitHub integration, settings page overhaul, and AI scheduled agents. All features must work within the existing MCP (Model Context Protocol) architecture where the QueryEngine discovers tools from MCP servers at startup.
 
 ---
 
-## Feature Landscape by Integration Area
+## 1. Jira Cloud Integration
 
-### 1. Jira Cloud Integration
-
-#### Table Stakes (Users Expect These)
+### Table Stakes (Users Expect These)
 
 | Feature | Why Expected | Complexity | Notes |
 |---------|--------------|------------|-------|
-| API token authentication (email + token) | Only auth method for Jira Cloud | LOW | Base64-encoded `email:api_token` with Basic Auth header. PATs are Data Center only. |
-| View sprint cards from active sprint | Core Jira value = see current work | MEDIUM | `/rest/agile/1.0/board/{boardId}/sprint` + `/sprint/{sprintId}/issue` endpoints |
-| Task sync: Jira → Local | Keep local tasks current with Jira | MEDIUM | Polling-based, unidirectional. Map Jira issue to local task via external_id. |
-| Filter by project/board | Users work across multiple projects | LOW | Configurable project key or board ID in settings |
-| Respect Jira permissions | Security baseline | LOW | API mirrors web UI permissions automatically |
+| View assigned issues in active sprint | Core sprint workflow — users need to see what's on their plate | MEDIUM | JQL query: `assignee = currentUser() AND sprint in openSprints()`. API: `/rest/api/3/search/jql` with Basic Auth (email:token). Rate limit: points-based (2-51 points per call). |
+| Issue detail view (summary, status, assignee, type) | Users expect full context for each issue | LOW | Single issue GET costs 2 points. Include fields: `summary`, `status`, `assignee`, `issuetype`, `priority`, `description`. |
+| Authentication via API token | Jira Cloud deprecated passwords — API tokens are the only supported method for end users | LOW | Basic Auth with `email:API_token` (base64 encoded). User generates token at account.atlassian.com. Stored in config.json. |
+| Issue status transitions (To Do → In Progress → Done) | Sprint workflow requires moving issues through states | MEDIUM | POST to `/rest/api/3/issue/{issueKey}/transitions`. Must fetch available transitions first (workflow-dependent). Write operations cost 1 point. |
 
-#### Differentiators (Competitive Advantage)
+### Differentiators (Competitive Advantage)
 
 | Feature | Value Proposition | Complexity | Notes |
 |---------|-------------------|------------|-------|
-| AI summaries of sprint scope | "What's in the current sprint?" answered in chat | MEDIUM | RAG query over synced sprint issues with AI synthesis |
-| Cross-context linking (Email ↔ Jira) | "Show me emails about PROJ-123" | MEDIUM | Requires parsing Jira keys from email body/subject, ChromaDB metadata filter |
-| Sprint burndown in chat | "How's our sprint tracking?" without opening Jira | HIGH | Requires estimation field sync, calculation logic, chart generation |
-| Proactive sprint alerts | "Sprint ends tomorrow, 5 issues still open" | MEDIUM | Scheduled agent checks sprint end date, generates notification |
+| Sprint cards on tasks page | Brings Jira sprint into unified task view — reduces context switching | HIGH | Render sprint issues alongside local todos. Sync every 15-30 min to respect rate limits. Cache locally (SQLite table for sprint issues). Visual distinction (Jira icon, project key prefix). |
+| AI-generated sprint summaries | Rosie can summarize sprint progress in natural language ("3 done, 2 in progress, 1 blocked") | LOW | MCP tool calls Jira search, formats results as structured data, QueryEngine synthesizes summary. No new API calls beyond search. |
+| Link local tasks to Jira issues | Bidirectional awareness — "This task relates to PROJ-123" | MEDIUM | Store Jira issue key in todos.jira_issue_key column. Fetch related issue details on demand. Enables rich provenance tracking. |
+| JQL-based custom filters | Power users want "show me all bugs assigned to me" or team-specific queries | MEDIUM | Store custom JQL queries in config.json per-integration settings. Expose as dropdown in sprint card UI. Validates queries against Jira API. |
 
-#### Anti-Features (Commonly Requested, Often Problematic)
+### Anti-Features (Commonly Requested, Often Problematic)
 
 | Feature | Why Requested | Why Problematic | Alternative |
 |---------|---------------|-----------------|-------------|
-| Bi-directional sync (Local ↔ Jira) | "Update Jira from local app" | Conflict resolution complexity, last-write-wins loses data, field mapping fragility | Read-only Jira sync, use Jira web UI for updates |
-| Webhook-based real-time sync | "Instant updates!" | Jira Cloud webhooks require public endpoint (not local app), firewall/ngrok complexity | Polling every 5-15 minutes sufficient for personal use |
-| Full issue editing in local UI | "Manage everything in one place" | Duplicates Jira UI, high maintenance, permission edge cases | Display-only with "Open in Jira" link |
-| Custom field syncing | "Sync all our custom fields" | Each org has different custom fields, brittle mapping, schema drift | Sync core fields only (summary, status, assignee, description) |
-
-**Dependencies on existing features:**
-- Task management (schema with external_id for mapping)
-- Scheduled sync (uses same SyncDaemon pattern as Gmail)
-- Settings page (store Jira URL, API token, project filters)
-- ChromaDB (index Jira issue descriptions for RAG search)
+| Create Jira issues from Rosie chat | "It'd be convenient to create issues via chat" | Jira issue creation requires extensive metadata (project, issue type, required fields vary by project config). Chat UX would be cumbersome ("What project? What type? Summary? Description?"). | Provide deep link to Jira issue creation page pre-filled with context from chat. Opens in browser with one click. |
+| Real-time Jira sync (webhooks) | "I want instant updates when issues change" | Requires public webhook endpoint (no-go for local app) or polling at <5s intervals (violates rate limits — burst limit is per-second). | Poll every 15-30 min with conditional requests (ETags). Cache aggressively. UI shows last sync time. |
+| Full Jira project management (epics, versions, releases) | "Why not replicate Jira in Rosie?" | Scope creep. Jira's UI exists for this. Rosie's value is aggregation + AI reasoning, not replacing Jira. | Focus on read-heavy personal dashboard. Link out to Jira for complex operations. |
+| Comment/edit issues inline | "I want to update issues without leaving Rosie" | Comments require markdown→Jira format conversion (ADF — Atlassian Document Format). Editing requires field-level permissions checks. High complexity, low value. | Show comments read-only. Provide "Open in Jira" button for editing. Reserve writes for status transitions only (high-value, low-risk). |
 
 ---
 
-### 2. GitHub Integration
+## 2. GitHub Integration
 
-#### Table Stakes (Users Expect These)
+### Table Stakes (Users Expect These)
 
 | Feature | Why Expected | Complexity | Notes |
 |---------|--------------|------------|-------|
-| Fine-grained PAT authentication | GitHub's 2026 recommendation over classic PATs | LOW | Scopes: `contents=read`, `pull_requests=read`, `metadata=read` |
-| Monitor specific repositories | Users work on subset of repos | LOW | Configurable repo list (owner/name format) in settings |
-| PR tracking with status | See open PRs and current state | MEDIUM | `/repos/{owner}/{repo}/pulls` endpoint, poll every 10-30 min |
-| Activity feed (commits, PR updates) | Timeline of recent repo activity | MEDIUM | `/repos/{owner}/{repo}/events` endpoint (last 90 days) |
-| Open in GitHub links | Quick access to full GitHub UI | LOW | Deep links to PR/commit/issue URLs |
+| View open pull requests on tracked repos | Core code review workflow — need visibility into pending PRs | MEDIUM | API: `GET /repos/{owner}/{repo}/pulls?state=open`. Fine-grained PAT needs `pull_requests:read` permission. Rate limit: 5,000 req/hr (authenticated). |
+| PR detail view (title, author, status, branch, checks) | Users need full PR context to decide priority | LOW | Single PR GET: `GET /repos/{owner}/{repo}/pulls/{number}`. Include: `title`, `user`, `state`, `base`, `head`, `mergeable`, `draft`, `checks`. |
+| Repository activity feed (commits, PRs, issues) | Passive awareness of what's happening in tracked repos | MEDIUM | API: `GET /repos/{owner}/{repo}/commits` (last 30 days). `GET /repos/{owner}/{repo}/issues`. Combined view sorted by timestamp. Pagination via `page` param. |
+| Authentication via fine-grained PAT | GitHub deprecated passwords, classic PATs less secure than fine-grained | LOW | Fine-grained PAT with repo-scoped permissions (`pull_requests`, `issues`, `contents` read-only). Stored in config.json. Header: `Authorization: Bearer <token>`. |
 
-#### Differentiators (Competitive Advantage)
+### Differentiators (Competitive Advantage)
 
 | Feature | Value Proposition | Complexity | Notes |
 |---------|-------------------|------------|-------|
-| AI PR summaries in chat | "Summarize PR #42" without reading all diffs | HIGH | Fetch PR diff via API, Claude summarizes changes/intent (watch token limits on large diffs) |
-| Cross-context linking (Email ↔ GitHub) | "Show me emails about PR #42" | MEDIUM | Parse GitHub URLs/PR numbers from email body, ChromaDB filter |
-| Proactive PR review reminders | "You have 3 PRs awaiting review" | MEDIUM | Scheduled agent checks PRs where user is reviewer, generates notification |
-| Commit message search | "Find commit that changed auth logic" | MEDIUM | Sync commit messages to ChromaDB, RAG search across repos |
+| AI PR summaries from diff | Rosie reads PR diffs and generates natural language summaries ("Refactored auth module, added 3 tests") | HIGH | Fetch diff via `GET /repos/{owner}/{repo}/pulls/{number}/files`. Parse diff hunks. QueryEngine summarizes code changes. Requires context-aware prompting (avoid hallucinating intent). |
+| PR review comment extraction | Pull key review comments into unified view — highlights blockers/questions | MEDIUM | API: `GET /repos/{owner}/{repo}/pulls/{number}/comments`. Parse `diff_hunk`, `position`, `body`. Surface unresolved threads (no replies or not resolved). |
+| Cross-repo activity dashboard | Aggregate activity from multiple repos user tracks — reduces tab overload | LOW | Loop over configured repos, fetch activity, merge + sort. Cache per-repo results (15-30 min TTL). Use conditional requests (ETags) to avoid wasted API calls. |
+| Link local tasks to GitHub issues/PRs | "This task is blocked by PR #456" — provenance tracking | MEDIUM | Store GitHub URL in todos.github_link column. Fetch issue/PR metadata on demand. Rich preview when viewing task detail. |
 
-#### Anti-Features (Commonly Requested, Often Problematic)
+### Anti-Features (Commonly Requested, Often Problematic)
 
 | Feature | Why Requested | Why Problematic | Alternative |
 |---------|---------------|-----------------|-------------|
-| Full code browsing in local UI | "Browse code without leaving app" | Duplicates GitHub UI, syntax highlighting complexity, large file handling | Display commits/PRs with "View on GitHub" links |
-| Inline PR commenting | "Review PRs in local app" | GitHub's review UI is superior, comment threading complexity, auth edge cases | Read-only PR view with link to GitHub for reviews |
-| Bi-directional sync with local git | "Sync with local repo clones" | Local git state may diverge, merge conflicts, not all repos cloned | GitHub API as source of truth, ignore local clones |
-| Real-time notifications via webhooks | "Instant alerts!" | Requires public endpoint or GitHub App, local-first architecture conflict | Polling every 15-30 min sufficient for personal use |
-
-**Dependencies on existing features:**
-- Settings page (store PAT, repo list, polling interval)
-- ChromaDB (index PR descriptions, commit messages for RAG)
-- Scheduled sync (reuse SyncDaemon pattern)
-- Chat tools (add GitHub-specific tool functions)
+| Real-time GitHub activity (webhooks) | "I want instant notifications when PRs merge" | Requires public webhook endpoint (local app can't receive). Polling <5s violates best practices (5,000/hr = ~83/min = ~1.4/sec budget). | Poll every 15-30 min with ETags. Use GitHub's `Last-Modified` header to detect changes. Display "last synced" timestamp. |
+| Create PRs from Rosie | "I want to push branches and open PRs via chat" | PR creation requires push access (write PAT). Git operations (branch, commit, push) outside Rosie's scope. Complex UX ("What's the base branch? Title? Description?"). | Provide deep link to GitHub's "Compare & pull request" page. User finishes in browser. |
+| Inline code review (approve, comment, request changes) | "I want to review PRs in Rosie" | GitHub review UX (diff view, line comments, threading) is complex. Reproducing it = massive scope. Review approvals require write PAT + org permissions. | Show PR diffs read-only. Link to GitHub for actual review. Focus on AI-powered summaries to help prioritize reviews. |
+| GitHub Actions workflow management | "Show me CI status and re-run failed jobs" | Actions API is extensive (workflows, runs, jobs, artifacts). Re-running requires write access. Complexity high, value low (GitHub UI handles this). | Show workflow run status (success/failure) as PR metadata. Link to GitHub Actions tab for details. |
 
 ---
 
-### 3. Settings Page Overhaul
+## 3. Settings Page Overhaul
 
-#### Table Stakes (Users Expect These)
+### Table Stakes (Users Expect These)
 
 | Feature | Why Expected | Complexity | Notes |
 |---------|--------------|------------|-------|
-| Per-integration config pages | Each integration has unique settings | MEDIUM | Streamlit pages: `settings/jira.py`, `settings/github.py`, `settings/general.py` |
-| Secure credential storage | API tokens must not leak | MEDIUM | SQLite with encrypted token column (cryptography.fernet) or OS keychain (keyring library) |
-| Connection testing | "Is this token valid?" feedback | MEDIUM | Test API call on save, show success/error message |
-| Toggle integrations on/off | Disable without deleting config | LOW | Boolean flag per integration in settings table |
-| Clear error messages | Config mistakes are common | LOW | Validation with user-friendly error text |
+| Per-integration configuration pages | Each integration (Jira, GitHub, Google) has unique settings — consolidated page is cluttered | MEDIUM | Streamlit `st.navigation` with dynamic page list. Sections: "Jira Settings", "GitHub Settings", "Google Workspace Settings". Each section isolated. |
+| Credential input with validation | Users need immediate feedback if credentials are wrong | MEDIUM | Test credentials on save (Jira: `GET /rest/api/3/myself`, GitHub: `GET /user`). Show success/error message. Store in config.json encrypted (or warn about plaintext). |
+| MCP server status dashboard | Users need to know which servers are connected (rosie-tools, google-workspace, jira-mcp, github-mcp) | LOW | Already exists — enhance with per-server tool count, health check timestamp, reconnect button. |
+| Integration enable/disable toggles | Not all users use Jira/GitHub — let them hide unused integrations | LOW | Boolean flags in config.json: `integrations.jira.enabled`, `integrations.github.enabled`. MCP servers conditionally started based on flags. UI hides disabled sections. |
 
-#### Differentiators (Competitive Advantage)
+### Differentiators (Competitive Advantage)
 
 | Feature | Value Proposition | Complexity | Notes |
 |---------|-------------------|------------|-------|
-| Chat personality customization | "Make Rosie more formal/casual" | LOW | System prompt template with variables (tone, formality, emoji usage) stored in settings |
-| Token expiry warnings | "Your GitHub token expires in 3 days" | MEDIUM | Check token metadata via API, scheduled agent generates warning notification |
-| Import/export config | Easy migration to new machine | LOW | JSON export/import of settings (excluding sensitive tokens) |
-| Visual config validation | Green checkmarks for working integrations | LOW | UI indicator after successful test API call |
+| Guided setup wizard for integrations | First-time setup is intimidating — wizard walks through credential generation | HIGH | Multi-step form: (1) Choose integration, (2) Generate token (instructions + link), (3) Paste token, (4) Test connection, (5) Configure preferences. Saves to config.json. |
+| AI chat personality customization | Users want to tune Rosie's tone (formal, casual, concise, detailed) | LOW | Dropdown with presets: "Concise", "Detailed", "Friendly", "Formal". Maps to system prompt variations. Stored in config.json, injected into QueryEngine. |
+| Sync frequency per integration | Power users want fine-grained control (sync Jira every 10 min, GitHub every 30 min) | MEDIUM | Sliders/inputs for each integration's poll interval. Stored in config.json. Scheduler reads these values. Validate min/max (prevent <5 min to respect rate limits). |
+| Export/import settings | Users want to backup config or share across machines | LOW | JSON export button → downloads config.json (minus sensitive fields). Import button → validates + merges. Warns on conflicts. |
 
-#### Anti-Features (Commonly Requested, Often Problematic)
+### Anti-Features (Commonly Requested, Often Problematic)
 
 | Feature | Why Requested | Why Problematic | Alternative |
 |---------|---------------|-----------------|-------------|
-| Multi-account support | "I have 2 Jira workspaces" | Schema complexity, UI clutter for edge case, context switching confusion | Single account per integration, document workaround (multiple installs) |
-| Settings sync across devices | "Same config on laptop and desktop" | Requires cloud storage or file sync, security risk with tokens | Manual export/import with documented process |
-| Granular field-level permissions | "This integration can't see emails" | Over-engineering for personal app, integration scopes already limit access | Document what each integration accesses, all-or-nothing toggle |
-| WYSIWYG chat personality editor | "Preview personality changes" | Requires separate chat instance for testing, UI complexity | Text field with examples, test in main chat |
-
-**Dependencies on existing features:**
-- SQLite schema (add `settings` table with encrypted token column)
-- Streamlit navigation (extend st.navigation with settings section)
-- OAuth flow (Google auth already implemented, pattern reusable)
+| OAuth flow for Jira/GitHub in-app | "I don't want to manually copy/paste tokens" | OAuth requires callback URL (localhost redirect works, but adds complexity). GitHub fine-grained PATs don't support OAuth (only classic PATs). Jira Cloud doesn't support OAuth for personal use (requires app registration). | Provide clear step-by-step instructions with screenshots. Link directly to token generation pages. Validate tokens immediately to catch mistakes. |
+| Plugin system for third-party integrations | "Let me add my own integrations" | Opens security risks (untrusted code execution). MCP servers already extensible — users can write their own. Plugin UI/management adds significant complexity. | Document how to write custom MCP servers. Provide templates for common patterns (API client, polling scheduler). Users add to mcp_servers.json manually. |
+| Cloud-synced settings across devices | "I want my config on all my machines" | Requires cloud storage backend (S3, Drive). Conflict resolution for concurrent edits. Security risk (credentials in cloud). | Config lives in ~/.local-agent/config.json. Users manually copy to other machines or use symlinks to Dropbox/iCloud Drive. |
 
 ---
 
-### 4. AI Agents with Schedules
+## 4. AI Scheduled Agents
 
-#### Table Stakes (Users Expect These)
+### Table Stakes (Users Expect These)
 
 | Feature | Why Expected | Complexity | Notes |
 |---------|--------------|------------|-------|
-| Daily summary agent | Morning digest of overnight activity | MEDIUM | Scheduled at 8am local, queries emails/tasks/calendar for "since yesterday" |
-| Server-side scheduling (app running) | No external cron setup | MEDIUM | APScheduler or BackgroundScheduler in main.py, runs while Streamlit serves |
-| In-app notification center | See agent results without email | MEDIUM | New `notifications` table, UI component in sidebar or homepage tile |
-| Configurable schedule per agent | "Run daily summary at 7am instead" | LOW | Settings table with cron-like schedule strings |
-| Manual trigger option | "Run daily summary now" | LOW | Button in UI to execute agent immediately |
+| Scheduled prompts (daily/weekly summaries) | Users want automated briefings without manual queries | MEDIUM | APScheduler BackgroundScheduler runs while Streamlit app is running. Cron-style schedules: "8am daily", "Monday 9am weekly". Executes QueryEngine.query() with predefined prompts. |
+| In-app notification system | Users need to see agent-generated summaries without checking separate UI | MEDIUM | Session-state notification queue (per-user). Agent jobs append messages. Homepage shows notification badge + list. Marks read/dismissed. Persists in SQLite (notifications table). |
+| Configurable schedule per agent | Different users want different timings (some want 8am, others 6pm) | LOW | Each agent has `schedule` field (cron syntax). UI shows dropdown presets + "custom" option. Stored in config.json. Scheduler loads dynamically. |
+| Agent enable/disable | Not all users want automated summaries — respect preferences | LOW | Boolean `enabled` flag per agent in config.json. Scheduler skips disabled agents. UI shows toggle switches. |
 
-#### Differentiators (Competitive Advantage)
+### Differentiators (Competitive Advantage)
 
 | Feature | Value Proposition | Complexity | Notes |
 |---------|-------------------|------------|-------|
-| Context-aware summaries | "Summarize only Bob's activity" based on chat history | HIGH | Agent uses RAG query with user's recent chat topics as context filter |
-| Multi-source digest | Single summary combining emails, Jira, GitHub, calendar | MEDIUM | Agent calls multiple data sources, Claude synthesizes into coherent narrative |
-| Proactive task suggestions | "Found 3 new tasks in overnight emails" | MEDIUM | Reuses existing task suggestion logic, triggered by schedule instead of UI |
-| Notification priority levels | Critical vs FYI, reduces noise | LOW | Agent tags notifications with priority, UI filters or sorts accordingly |
+| Context-aware daily briefing | Rosie combines todos, calendar, Jira sprint, GitHub PRs into cohesive morning summary | MEDIUM | Predefined prompt: "Daily briefing: pending tasks, today's calendar, active sprint issues, open PRs needing review". QueryEngine uses all available MCP tools. Cached result shown on homepage. |
+| Smart scheduling (skip weekends, holidays) | Users don't want briefings on days off | MEDIUM | Config option: `skip_weekends: true`, `skip_holidays: true`. Integrate with Python `holidays` library for US holidays (or user-configured country). Scheduler checks before executing. |
+| Agent result history | Users want to review past summaries ("What was Monday's briefing?") | MEDIUM | SQLite table: `agent_runs (id, agent_name, scheduled_time, result_text, tokens_used)`. UI page: "Agent History" with date filter. Shows cost tracking (tokens). |
+| Custom agent creation | Power users want to define their own scheduled prompts ("Weekly PR review summary every Friday") | HIGH | UI form: agent name, schedule (cron), prompt template, enabled flag. Stored in config.json `custom_agents` array. Scheduler dynamically loads. Validates cron syntax. |
 
-#### Anti-Features (Commonly Requested, Often Problematic)
+### Anti-Features (Commonly Requested, Often Problematic)
 
 | Feature | Why Requested | Why Problematic | Alternative |
 |---------|---------------|-----------------|-------------|
-| 24/7 background service | "Always running even when app closed" | macOS sleep breaks scheduling, battery drain, requires systemd/launchd setup | App-running-only scheduling with clear documentation |
-| Complex cron syntax | "Powerful scheduling expressions" | User learning curve, edge case bugs (timezones, DST) | Simple presets (daily, weekday mornings, every 4 hours) with optional custom time |
-| Agent-to-agent communication | "Agents can trigger other agents" | Infinite loop risk, debugging difficulty, over-engineering for v3.0 | Linear agent execution, document chaining for v4.0+ |
-| Real-time streaming notifications | "Push notifications as events happen" | Requires WebSocket or SSE, Streamlit rerun complexity, battery drain | Batch notifications every 15-30 min, manual refresh |
-
-**Dependencies on existing features:**
-- Task management (agent creates tasks)
-- Chat pipeline (agent uses same Claude + tools logic)
-- Settings page (configure agent schedules)
-- ChromaDB + SQLite (agent queries knowledge base)
+| Email/Slack notifications for summaries | "I want briefings pushed to my inbox/Slack" | Requires SMTP config (email) or Slack webhook (API token). Adds integration complexity. Users already check Rosie daily — in-app notifications sufficient. | In-app notifications on homepage. Add badge count to browser tab title (Streamlit custom component). |
+| Agents that take actions (create tasks, update Jira) | "Automate task creation from sprint status" | Risk of runaway behavior (agent creates duplicates, wrong priority). Requires explicit user consent per action. Adds complexity (action queuing, rollback). | Agents are read-only (summaries, insights). Suggest actions in notification ("I noticed 3 PRs need review — want me to add tasks?"). User confirms before writes. |
+| Real-time agent triggers (event-driven) | "Run agent when new PR opens" | Requires webhooks (not feasible for local app) or aggressive polling (<5 min). Event detection adds complexity (delta tracking). | Scheduled agents on reasonable intervals (15-30 min). Users accept eventual consistency. Focus on "morning briefing" and "end-of-day summary" use cases. |
+| Multi-user agent orchestration | "Coordinate agents across team members" | Rosie is single-user local app. Multi-user requires server deployment, auth, shared state. Massive scope change. | Each user runs their own Rosie instance with their own agents. Share insights manually (export summaries to Slack/email). |
 
 ---
 
-## Feature Dependencies Across All Areas
+## Feature Dependencies
 
 ```
-Settings Page (v3.0 Phase 1: Repo Cleanup)
-    └──enables──> Jira Integration (Phase 2)
-    └──enables──> GitHub Integration (Phase 3)
-    └──enables──> AI Agents (Phase 4)
-
 Jira Integration
-    └──enhances──> AI Agents (sprint alerts)
-    └──shares sync pattern──> GitHub Integration
+    ├──requires──> MCP Client Infrastructure (DONE — v2.0)
+    ├──requires──> Config System (DONE — v2.0)
+    └──enhances──> Task Management (DONE — v2.0)
 
 GitHub Integration
-    └──enhances──> AI Agents (PR review reminders)
-    └──shares sync pattern──> Jira Integration
+    ├──requires──> MCP Client Infrastructure (DONE — v2.0)
+    ├──requires──> Config System (DONE — v2.0)
+    └──enhances──> Task Management (DONE — v2.0)
 
-AI Agents
-    └──requires──> All integrations as data sources
-    └──requires──> Notifications (new feature)
+Settings Page Overhaul
+    ├──requires──> Config System (DONE — v2.0)
+    ├──requires──> Streamlit Navigation (DONE — v2.0)
+    ├──enables──> Jira Integration (credential input)
+    └──enables──> GitHub Integration (credential input)
 
-Existing Task Management
-    └──enhanced by──> Jira sync (external task source)
-    └──enhanced by──> AI Agents (proactive suggestions)
+AI Scheduled Agents
+    ├──requires──> QueryEngine (DONE — v2.0)
+    ├──requires──> MCP Tool Discovery (DONE — v2.0)
+    ├──requires──> Notification System (NEW)
+    ├──enhances──> Jira Integration (sprint summaries)
+    └──enhances──> GitHub Integration (PR review summaries)
 
-Existing ChromaDB/RAG
-    └──enhanced by──> Jira issue indexing
-    └──enhanced by──> GitHub PR/commit indexing
+Sprint Cards on Tasks Page
+    ├──requires──> Jira Integration (API client)
+    ├──requires──> Task Management (DONE — v2.0)
+    └──requires──> Periodic Sync (via Scheduled Agents or separate daemon)
+
+Custom Agent Creation
+    ├──requires──> AI Scheduled Agents (base infrastructure)
+    └──requires──> Settings Page Overhaul (UI for agent config)
 ```
 
 ### Dependency Notes
 
-- **Settings must ship first:** All integrations require credential storage and config UI
-- **Integrations are parallel-shippable:** Jira and GitHub can be developed independently after settings page exists
-- **AI Agents ship last:** Requires all data sources (integrations) to be valuable
-- **Notifications are blocking for agents:** Can't ship scheduled agents without a way to surface results
-- **Existing features are foundation:** Task schema, ChromaDB, SyncDaemon pattern all reused
+- **Settings Page must ship first:** Jira and GitHub integrations need credential input UI before they can function.
+- **Notification system is prerequisite for agents:** Without in-app notifications, scheduled agent output has nowhere to surface.
+- **Sprint cards depend on polling:** Either piggyback on scheduled agents or run separate sync daemon. Scheduled agents preferred (unified infrastructure).
+- **MCP server pattern is critical:** Jira and GitHub should be new MCP servers (jira-mcp, github-mcp) not tools added to rosie-tools. Keeps separation of concerns clean.
 
 ---
 
-## MVP Definition for v3.0
+## MCP Architecture Implications
 
-### Phase 1: Repo Cleanup & Settings Foundation (Launch Foundation)
-- [x] README, LICENSE, .gitignore, Docker setup (repo cleanup)
-- [ ] Settings page architecture (per-integration pages, navigation)
-- [ ] Encrypted credential storage (SQLite + cryptography.fernet)
-- [ ] General preferences (chat personality, notification settings)
+### How Integrations Map to MCP Servers
 
-**Why essential:** Settings infrastructure blocks all integration work.
+| Integration | MCP Server | Tools Exposed | Authentication |
+|-------------|------------|---------------|----------------|
+| **Jira Cloud** | `jira-mcp` | `search_issues`, `get_issue`, `transition_issue`, `get_sprint_issues` | API token from config.json → env var `JIRA_API_TOKEN`, `JIRA_EMAIL`, `JIRA_DOMAIN` |
+| **GitHub** | `github-mcp` | `list_pulls`, `get_pull`, `list_commits`, `get_repo_activity`, `search_issues` | Fine-grained PAT from config.json → env var `GITHUB_TOKEN` |
+| **Rosie Tools** | `rosie-tools` (existing) | `add_todo`, `list_todos`, `complete_todo`, `search_knowledge`, `daily_summary` (existing 9 tools) | N/A (local SQLite/ChromaDB) |
+| **Google Workspace** | `google-workspace` (existing) | Gmail, Calendar, Docs tools (existing 19 tools) | OAuth via env vars `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` |
 
-### Phase 2: Jira Cloud Integration (First External Integration)
-- [ ] Jira authentication (API token, connection test)
-- [ ] Sprint board sync (active sprint issues → local tasks)
-- [ ] Jira task display on tasks page (sprint card view)
-- [ ] Basic AI summary ("What's in the current sprint?")
+### Tool Discovery Pattern
 
-**Why essential:** Validates integration pattern, highest user value (work tracking).
+1. **Startup:** `MCPClientManager.connect()` reads `~/.local-agent/mcp_servers.json`
+2. **Per-server:** Spawns MCP server process (stdio transport), calls `list_tools()`, builds routing map
+3. **Runtime:** `QueryEngine` calls `mcp_client.get_claude_tools()` → all tools from all servers
+4. **Tool execution:** `mcp_client.call_tool(name, args)` → routes to correct server based on routing map
 
-### Phase 3: GitHub Integration (Second External Integration)
-- [ ] GitHub authentication (fine-grained PAT, connection test)
-- [ ] PR tracking (open PRs for configured repos)
-- [ ] Activity feed (recent commits, PR updates)
-- [ ] AI PR summary tool ("Summarize PR #42")
+### New MCP Server Implementation
 
-**Why essential:** Completes integration story, GitHub critical for developer workflow.
+Both `jira-mcp` and `github-mcp` follow same pattern as `rosie-tools`:
 
-### Phase 4: AI Scheduled Agents (Autonomous Capabilities)
-- [ ] Notification center (table + UI component)
-- [ ] Background scheduler (APScheduler, runs while app serves)
-- [ ] Daily summary agent (emails, tasks, calendar, Jira, GitHub)
-- [ ] Proactive alerts (sprint ending, PRs awaiting review)
+```python
+# jira_mcp_server.py (new)
+from mcp.server.fastmcp import FastMCP
 
-**Why essential:** Differentiates from passive tools, realizes "agent" vision.
+def create_server(api_token: str, email: str, domain: str):
+    mcp = FastMCP("jira-mcp")
+    
+    @mcp.tool()
+    def search_issues(jql: str, max_results: int = 50) -> str:
+        """Search Jira issues using JQL query."""
+        # Call Jira API with Basic Auth
+        # Return JSON results
+    
+    @mcp.tool()
+    def get_sprint_issues() -> str:
+        """Get issues in active sprint for current user."""
+        # JQL: assignee = currentUser() AND sprint in openSprints()
+    
+    # ... more tools
+    
+    return mcp
+
+if __name__ == "__main__":
+    import os
+    server = create_server(
+        api_token=os.getenv("JIRA_API_TOKEN"),
+        email=os.getenv("JIRA_EMAIL"),
+        domain=os.getenv("JIRA_DOMAIN")
+    )
+    server.run(transport="stdio")
+```
+
+Configuration in `~/.local-agent/mcp_servers.json`:
+
+```json
+{
+  "jira-mcp": {
+    "command": "python",
+    "args": ["-m", "local_agent.mcp_layer.jira_server"],
+    "env": {
+      "JIRA_API_TOKEN": "...",
+      "JIRA_EMAIL": "user@company.com",
+      "JIRA_DOMAIN": "company.atlassian.net"
+    }
+  },
+  "github-mcp": {
+    "command": "python",
+    "args": ["-m", "local_agent.mcp_layer.github_server"],
+    "env": {
+      "GITHUB_TOKEN": "ghp_..."
+    }
+  }
+}
+```
+
+Settings page writes to this JSON when users save credentials.
+
+---
+
+## MVP Definition
+
+### Launch With (v3.0)
+
+Core features needed to validate each integration area.
+
+- [x] **Settings page refactor** — Per-integration config pages with credential input/validation
+- [x] **Jira integration** — Search issues, view sprint issues, issue detail view, status transitions
+- [x] **GitHub integration** — List PRs, PR detail view, repository activity feed
+- [x] **Basic scheduled agents** — Daily summary agent (8am), notification system, enable/disable per agent
+- [ ] **Sprint cards on tasks page** — Display Jira sprint issues alongside local todos
+- [ ] **Repo cleanup** — README, .gitignore, LICENSE, Docker, GitHub Actions CI
+
+### Add After Validation (v3.x)
+
+Features to add once core integrations are working.
+
+- [ ] **AI PR summaries** — Trigger: Users find value in PR list, want smarter prioritization
+- [ ] **Custom agent creation** — Trigger: Users request variations on daily summary ("I want weekly review")
+- [ ] **Cross-repo GitHub dashboard** — Trigger: Users track >3 repos, tab overload pain
+- [ ] **Link local tasks to Jira/GitHub** — Trigger: Users manually note "blocked by PROJ-123", want rich linking
+- [ ] **Agent result history** — Trigger: Users say "What was yesterday's briefing?"
+
+### Future Consideration (v4+)
+
+Features to defer until integrations proven valuable.
+
+- [ ] **JQL custom filters for Jira** — Why defer: Power user feature, validate basic sprint view first
+- [ ] **Smart scheduling (skip weekends)** — Why defer: Nice-to-have, not blocking adoption
+- [ ] **Guided setup wizard** — Why defer: Polished UX, validate raw integration value first
+- [ ] **GitHub PR review comments extraction** — Why defer: Requires diff parsing, validate PR list first
+- [ ] **Export/import settings** — Why defer: Convenience feature, not critical for single-machine use
 
 ---
 
 ## Feature Prioritization Matrix
 
-| Feature | User Value | Implementation Cost | Priority | Phase |
-|---------|------------|---------------------|----------|-------|
-| Settings page architecture | HIGH | MEDIUM | P1 | 1 |
-| Encrypted credential storage | HIGH | MEDIUM | P1 | 1 |
-| Jira sprint sync | HIGH | MEDIUM | P1 | 2 |
-| GitHub PR tracking | HIGH | MEDIUM | P1 | 3 |
-| Daily summary agent | HIGH | MEDIUM | P1 | 4 |
-| Notification center | HIGH | MEDIUM | P1 | 4 |
-| AI Jira summary | MEDIUM | MEDIUM | P2 | 2 |
-| AI PR summary | MEDIUM | HIGH | P2 | 3 |
-| Cross-context linking (Email ↔ Jira) | MEDIUM | MEDIUM | P2 | 2 |
-| Proactive sprint alerts | MEDIUM | MEDIUM | P2 | 4 |
-| Chat personality customization | LOW | LOW | P2 | 1 |
-| Sprint burndown in chat | LOW | HIGH | P3 | Future |
-| Commit message search | LOW | MEDIUM | P3 | Future |
-| Token expiry warnings | LOW | MEDIUM | P3 | Future |
+| Feature | User Value | Implementation Cost | Priority |
+|---------|------------|---------------------|----------|
+| Settings page per-integration sections | HIGH | MEDIUM | P1 |
+| Jira search issues + sprint view | HIGH | MEDIUM | P1 |
+| GitHub list PRs + activity feed | HIGH | MEDIUM | P1 |
+| Basic scheduled agents (daily summary) | HIGH | MEDIUM | P1 |
+| In-app notification system | HIGH | MEDIUM | P1 |
+| Sprint cards on tasks page | HIGH | HIGH | P1 |
+| Credential validation on save | MEDIUM | LOW | P2 |
+| Integration enable/disable toggles | MEDIUM | LOW | P2 |
+| AI PR summaries from diff | HIGH | HIGH | P2 |
+| Custom agent creation | MEDIUM | HIGH | P2 |
+| Link tasks to Jira/GitHub | MEDIUM | MEDIUM | P2 |
+| Agent result history | MEDIUM | MEDIUM | P2 |
+| JQL custom filters | LOW | MEDIUM | P3 |
+| Smart scheduling (skip weekends) | LOW | MEDIUM | P3 |
+| Guided setup wizard | MEDIUM | HIGH | P3 |
+| Export/import settings | LOW | LOW | P3 |
 
 **Priority key:**
-- P1: Must have for v3.0 launch (table stakes)
-- P2: Should have, add when possible (differentiators worth the cost)
-- P3: Nice to have, defer to v4.0+ (high cost vs value)
+- **P1:** Must have for v3.0 launch — core value delivery
+- **P2:** Should have for v3.x — enhances core value, add when proven
+- **P3:** Nice to have for v4+ — polish and power user features
 
 ---
 
-## Integration Pattern Recommendations
+## Integration Patterns Learned from Research
 
-Based on research and existing codebase constraints:
+### Rate Limit Management
 
-### Authentication
-- **Jira:** API tokens with Basic Auth (NOT PATs, those are Data Center only)
-- **GitHub:** Fine-grained PATs with minimal scopes (`contents=read`, `pull_requests=read`, `metadata=read`)
-- **Storage:** SQLite with Fernet encryption for tokens, or OS keychain via `keyring` library
-- **Validation:** Test API call on credential save, cache success status
+**Jira Cloud:**
+- Points-based system (2-51 points per call depending on result size)
+- Burst limit: per-second restrictions
+- **Mitigation:** Poll every 15-30 min, cache aggressively, use pagination to limit result size
 
-### Sync Strategy
-- **Pattern:** Unidirectional polling (external → local), reuse SyncDaemon from Gmail sync
-- **Frequency:** 10-15 min for Jira/GitHub (vs 2-5 min for Gmail due to lower change rate)
-- **Conflict resolution:** N/A (read-only sync, external system is source of truth)
-- **Incremental sync:** Use `updated_since` query params where available, else full poll with change detection
+**GitHub:**
+- 5,000 requests/hour for authenticated PATs
+- Search API: 30 requests/min (separate limit)
+- **Mitigation:** Use conditional requests (ETags), cache responses, poll every 15-30 min, exponential backoff on 429
 
-### Data Storage
-- **Tasks:** Extend existing `todos` table with `external_id`, `external_source` (jira/github), `external_url`
-- **Notifications:** New `notifications` table with `agent_id`, `priority`, `content`, `created_at`, `read_at`
-- **Settings:** New `settings` table with `category`, `key`, `encrypted_value`, `updated_at`
-- **Indexing:** Add Jira issues, GitHub PRs/commits to ChromaDB for RAG search
+### Authentication Patterns
 
-### Scheduled Agents
-- **Framework:** APScheduler's BackgroundScheduler (runs in-process, stops when app stops)
-- **Error handling:** Try/except with logging, don't crash main app on agent failure
-- **Resource limits:** MAX_TOKENS budget for agent runs (prevent cost overruns)
-- **Memory leaks:** Use `worker_max_tasks_per_child` pattern or process timeout to restart long-running agents
+**Jira Cloud:**
+- Basic Auth with `email:API_token` (base64 encoded)
+- API tokens expire March-May 2026 (new enforcement)
+- **Storage:** config.json → env vars → MCP server process
 
----
+**GitHub:**
+- Fine-grained PAT (preferred over classic PATs)
+- Scope: `pull_requests:read`, `issues:read`, `contents:read`
+- Org admin approval required for some orgs (user has no control)
+- **Storage:** config.json → env vars → MCP server process
 
-## Common Pitfalls to Avoid
+### Polling vs Webhooks
 
-### Integration Anti-Patterns
-1. **Synchronous API calls in UI thread** → Blocks Streamlit, poor UX. Use background sync thread.
-2. **No retry logic with exponential backoff** → API rate limits or transient failures break sync.
-3. **Hardcoded credentials in code** → Security risk. Use encrypted storage + .env.local (gitignored).
-4. **Single endpoint for multiple operations** → Confusing API design. Separate endpoints per integration.
-5. **Missing timeout handling** → Hung requests block sync loop. Set 30s timeout on all API calls.
+Both Jira and GitHub: **Webhooks are NOT feasible** for local app (no public endpoint). Polling is required.
 
-### Settings Page Pitfalls
-1. **Overly aggressive config validation** → Frustrates users. Validate on save, not on every keystroke.
-2. **Default values that are risky** → E.g., "sync all repos" could hit rate limits. Require explicit config.
-3. **No visual feedback on changes** → Users unsure if save worked. Show toast notification + green checkmark.
-4. **Mixing integration-specific and global settings** → Confusing navigation. Clear page hierarchy.
+**Best practices (both platforms):**
+1. **Conditional requests:** ETags (GitHub) reduce wasted bandwidth when no changes
+2. **Extended intervals:** 15-30 min is safe for rate limits and respectful
+3. **Exponential backoff:** On 429 (rate limit), back off with jitter
+4. **Caching:** SQLite tables for sprint issues, PRs, activity (with TTL)
+5. **User expectations:** Show "last synced" timestamp, educate that updates aren't instant
 
-### Scheduled Agent Pitfalls
-1. **No memory leak prevention** → Long-running Python processes accumulate references. Use process restarts or manual gc.collect().
-2. **Silent background failures** → Exceptions in agents go unnoticed. Log to file + surface in notification center.
-3. **Unbounded agent execution** → Runaway loops drain budget. Hard limit: MAX_TOOL_TURNS, MAX_TOKENS, 5-minute timeout.
-4. **Timezone naivete** → Scheduled times drift across DST. Use `pytz` or `zoneinfo` for local timezone awareness.
+### MCP Server Security
 
-### Bi-Directional Sync Pitfall (AVOIDED)
-Research shows bi-directional sync requires conflict resolution complexity (last-write-wins loses data, field-level merging is brittle, requires dedicated sync platform like Unito). **v3.0 uses unidirectional sync (external → local)** to avoid this. Users update Jira/GitHub in their native UIs.
+**Secrets management:**
+- Never embed credentials in code or commit to git
+- Load from environment variables (set by MCP client from config.json)
+- FastMCP 3.0 supports OAuth 2.1 for advanced auth flows (overkill for this use case)
 
----
+**Access scoping:**
+- Jira: Email-based access (user sees only what they have permissions for)
+- GitHub: Fine-grained PAT scoped to specific repos (minimum necessary permissions)
 
-## Complexity Estimates
+### Streamlit + APScheduler Integration
 
-| Feature Area | Lines of Code (Est.) | New Dependencies | Risk Level |
-|--------------|---------------------|------------------|------------|
-| Settings Page | 800-1200 | `cryptography` or `keyring` | MEDIUM (encryption complexity) |
-| Jira Integration | 600-900 | `requests` (already used) | LOW (straightforward REST API) |
-| GitHub Integration | 700-1000 | `PyGithub` or raw `requests` | LOW-MEDIUM (similar to Jira) |
-| AI Scheduled Agents | 500-800 | `APScheduler` | MEDIUM-HIGH (memory leaks, error handling) |
-| Notification Center | 400-600 | None | LOW (UI + table) |
-| **Total** | **3000-4500 LOC** | 2-3 new packages | MEDIUM overall |
+**Known issues:**
+- `BackgroundScheduler` triggers `missing ReportContext` warnings in Streamlit
+- **Mitigation:** Suppress warnings via logging config, run scheduler in separate thread
 
-**Integration with existing 10,228 LOC:**
-- Settings: Extends SQLite schema (v4 → v5 migration)
-- Jira/GitHub: Reuses SyncDaemon pattern from Gmail sync (~800 LOC existing)
-- Agents: Reuses chat pipeline logic (~1500 LOC existing)
-- Notifications: New UI component in Streamlit layout
+**Lifecycle:**
+- Start scheduler on Streamlit app startup (`@st.cache_resource`)
+- Store results in session state or SQLite (not Streamlit session state — scheduler runs outside request context)
+- Notifications table acts as queue between scheduler and UI
 
 ---
 
 ## Sources
 
-### Jira Cloud Authentication & API
-- [Basic auth for REST APIs - Atlassian Developer](https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/)
-- [Manage API tokens for your Atlassian account](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/)
-- [Jira Software Cloud REST API - Board Endpoints](https://developer.atlassian.com/cloud/jira/software/rest/api-group-board/)
+**Jira Cloud:**
+- [Basic auth for REST APIs](https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/)
+- [Manage API tokens](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/)
+- [Rate limiting](https://developer.atlassian.com/cloud/jira/platform/rate-limiting/)
+- [Common JQL queries for sprints](https://community.atlassian.com/forums/Jira-articles/Common-JQL-queries-for-sprints-in-Jira-Cloud/ba-p/1736456)
+- [Jira Cloud platform REST API](https://developer.atlassian.com/cloud/jira/platform/rest/v3/intro/)
 
-### GitHub Authentication & API
-- [Managing your personal access tokens - GitHub Docs](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
-- [Authenticating to the REST API - GitHub Docs](https://docs.github.com/en/rest/authentication/authenticating-to-the-rest-api)
-- [REST API endpoints for repositories - GitHub Docs](https://docs.github.com/en/rest/repos/repos)
+**GitHub:**
+- [Managing personal access tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
+- [Fine-grained PAT permissions](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens)
+- [REST API rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
+- [Pull request endpoints](https://docs.github.com/en/rest/pulls/pulls)
+- [Best practices for REST API](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api)
 
-### Settings Page & Configuration Management
-- [Integration settings Page Design Examples - Nicelydone](https://nicelydone.club/pages/integration-settings)
-- [Application Configuration: A Practical Guide - Configu](https://configu.com/blog/application-configuration-a-practical-guide/)
-- [Settings design pattern - UI Patterns](https://ui-patterns.com/patterns/settings)
+**MCP Architecture:**
+- [MCP Best Practices](https://modelcontextprotocol.info/docs/best-practices/)
+- [2026 MCP Roadmap](https://blog.modelcontextprotocol.io/posts/2026-mcp-roadmap/)
+- [FastMCP Tutorial](https://www.firecrawl.dev/blog/fastmcp-tutorial-building-mcp-servers-python)
+- [MCP Server Authentication](https://medium.com/@nikhil.mukesh44/setting-up-authentication-in-an-mcp-server-using-fastmcp-python-f24261d1c651)
 
-### Background Tasks & Scheduling in Python
-- [Task Scheduling and Background Jobs in Python - The Ultimate Guide](https://blog.naveenpn.com/task-scheduling-and-background-jobs-in-python-the-ultimate-guide)
-- [Background Tasks - FastAPI](https://fastapi.tiangolo.com/tutorial/background-tasks/)
-- [Handling Long-Running Operations with Background Responses - Microsoft Agent Framework](https://devblogs.microsoft.com/agent-framework/handling-long-running-operations-with-background-responses/)
-
-### In-App Notification Patterns
-- [Toast Messages vs. Snackbars, Banners, and Push Notifications - Courier](https://www.courier.com/blog/what-is-a-toast-message)
-- [What Is a Toast Notification? Examples and Best Practices - MagicBell](https://www.magicbell.com/blog/what-is-a-toast-message-and-how-do-you-use-it)
-- [Carbon Design System - Notification Pattern](https://carbondesignsystem.com/patterns/notification-pattern/)
-
-### GitHub PR AI Summaries
-- [GitHub Copilot for Pull Requests](https://githubnext.com/projects/copilot-for-pull-requests)
-- [Creating a pull request summary with GitHub Copilot - GitHub Docs](https://docs.github.com/copilot/using-github-copilot/creating-a-pull-request-summary-with-github-copilot)
-- [GitHub PR Review: Best Practices and Tools (2026) - DEV Community](https://dev.to/rahulxsingh/github-pr-review-best-practices-and-tools-2026-1p90)
-
-### Integration Anti-Patterns
-- [Stop Doing API Integration Wrong!](https://www.souysoeng.com/2026/04/stop-doing-api-integration-wrong.html)
-- [Anti-Patterns of Salesforce Integration Architecture - Medium](https://medium.com/@poonam.notani/anti-patterns-of-salesforce-integration-architecture-what-you-need-to-avoid-018ea5a0d88e)
-- [Webhook vs API Polling - Svix Resources](https://www.svix.com/resources/faq/webhooks-vs-api-polling/)
-
-### Bi-Directional Sync (AVOIDED)
-- [What Is a Bidirectional Sync? - Unito](https://unito.io/?p=26669)
-- [How to Implement a Two-Way Integration Between Platforms in 2026 - Exalate](https://exalate.com/blog/two-way-integration/)
-
-### Python Memory Leaks & Scheduling Pitfalls
-- [Understanding Pitfalls of Async Task Management in FastAPI Requests - Leapcell](https://leapcell.io/blog/understanding-pitfalls-of-async-task-management-in-fastapi-requests)
-- [Enterprise Python Troubleshooting: Memory Bloat - Mindful Chase](https://www.mindfulchase.com/explore/troubleshooting-tips/programming-languages/enterprise-python-troubleshooting-diagnosing-memory-bloat-and-performance-drift.html)
+**Streamlit + APScheduler:**
+- [APScheduler in Streamlit discussion](https://discuss.streamlit.io/t/is-it-possible-to-include-a-kind-of-scheduler-within-streamlit/31279)
+- [APScheduler User Guide](https://apscheduler.readthedocs.io/en/3.x/userguide.html)
+- [Multipage apps with st.navigation](https://docs.streamlit.io/develop/concepts/multipage-apps/page-and-navigation)
+- [Session State docs](https://docs.streamlit.io/develop/api-reference/caching-and-state/st.session_state)
 
 ---
 
-*Feature research for v3.0 Integrations & Agents milestone*  
-*Researched: 2026-04-08*  
-*Confidence: MEDIUM-HIGH (official docs verified, integration patterns from credible sources, auth corrected from initial misconception)*
+*Feature research for: v3.0 Integrations & Agents*  
+*Researched: 2026-04-08*
