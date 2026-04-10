@@ -165,7 +165,7 @@ def calendar_page():
                     date_str = day.strftime("%B %d, %Y")
                     ai_link = (
                         f' <a href="?summarize={quote(summary)}&time={quote(time_str)}&date={quote(date_str)}" '
-                        f'title="Get AI summary" style="text-decoration:none;font-size:0.9em;">✨</a>'
+                        f'target="_self" title="Get AI summary" style="text-decoration:none;font-size:0.9em;">✨</a>'
                     )
 
                 if html_link:
