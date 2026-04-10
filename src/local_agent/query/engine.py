@@ -54,14 +54,24 @@ class QueryEngine:
         self.vector_store = vector_store
         self.conversation_history: list[tuple[str, str]] = []
         self.model = os.getenv("CLAUDE_MODEL", "claude-haiku-4-5@20251001")
+
+        # Start with base system prompt
         self.system_prompt = SYSTEM_PROMPT
+
+        # Inject personality customization BEFORE user context
+        from local_agent.config import get_personality_text
+        personality = get_personality_text()
+        if personality and personality != "Friendly and helpful. Keep responses concise but thorough.":
+            self.system_prompt = f"Personality instructions: {personality}\n\n{self.system_prompt}"
+
+        # Prepend user context (existing pattern)
         user_context = []
         if user_name:
             user_context.append(f"The current user is {user_name}.")
         if user_email:
             user_context.append(f"Their Google email is {user_email}. Always use this email for Google Workspace tool calls (e.g., user_google_email parameter).")
         if user_context:
-            self.system_prompt = " ".join(user_context) + "\n\n" + SYSTEM_PROMPT
+            self.system_prompt = " ".join(user_context) + "\n\n" + self.system_prompt
 
         logger.info("query_engine_initialized", project_id=project_id, region=region, model=self.model)
 
