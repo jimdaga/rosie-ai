@@ -43,6 +43,7 @@ packages = ["src/local_agent"]
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib"]
 testpaths = ["tests"]
+norecursedirs = ["src", ".git", ".venv", ".planning"]
 
 [dependency-groups]
 dev = [
