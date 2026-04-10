@@ -10,7 +10,7 @@ Requirements for v3.0 Integrations & Agents milestone. Each maps to roadmap phas
 ### Repo Cleanup & Publish
 
 - [ ] **REPO-01**: User can clone and run the project following a README with setup instructions
-- [ ] **REPO-02**: Repository has .gitignore, LICENSE, and no committed secrets or temp files
+- [x] **REPO-02**: Repository has .gitignore, LICENSE, and no committed secrets or temp files
 - [ ] **REPO-03**: User can build and run the app via Docker (Dockerfile + docker-compose)
 - [ ] **REPO-04**: Push to main triggers automated CI (lint + test) via GitHub Actions
 
@@ -91,7 +91,7 @@ Deferred to v4.0+.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | REPO-01 | Phase 14 | Pending |
-| REPO-02 | Phase 10 | Pending |
+| REPO-02 | Phase 10 | Complete |
 | REPO-03 | Phase 14 | Pending |
 | REPO-04 | Phase 14 | Pending |
 | SETT-01 | Phase 10 | Pending |
