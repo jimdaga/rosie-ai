@@ -1,7 +1,7 @@
 [project]
 name = "local-agent"
 version = "0.1.0"
-description = "Local agent for Gmail message ingestion and RAG-based Q&A"
+description = "Local AI personal knowledge agent with MCP-based tool architecture"
 readme = "README.md"
 authors = [
     { name = "Jim DAgostino", email = "jdagosti@redhat.com" }
@@ -10,11 +10,8 @@ requires-python = ">=3.12"
 dependencies = [
     "google-api-python-client",
     "google-auth-oauthlib",
-    "tenacity",
     "structlog",
     "python-dotenv",
-    "beautifulsoup4",
-    "lxml",
     "chromadb",
     "sentence-transformers",
     "anthropic[vertex]",
