@@ -1,0 +1,130 @@
+<h2>Dashboard Refresh</h2>
+<p class="subtitle">Cleaner layout — removed "Last Synced", modernized stat cards and calendar tile</p>
+
+<div class="mockup">
+  <div class="mockup-header">Dashboard — Refreshed</div>
+  <div class="mockup-body" style="padding: 1.5rem; font-family: 'Work Sans', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; background: #151921; color: #e0e0e0;">
+
+    <!-- Header -->
+    <div style="margin-bottom: 0.25rem;">
+      <span style="font-size: 1.5rem; font-weight: 600;">Dashboard</span>
+    </div>
+    <div style="font-size: 0.85rem; opacity: 0.5; margin-bottom: 1.25rem;">Wednesday, April 9, 2026</div>
+
+    <!-- Stat cards — 4 cards, no more "Last Synced" -->
+    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; margin-bottom: 1.5rem;">
+      <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 1rem;">
+        <div style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.5; margin-bottom: 0.35rem;">Pending Tasks</div>
+        <div style="font-size: 1.75rem; font-weight: 600; color: #5BA4B5;">3</div>
+      </div>
+      <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 1rem;">
+        <div style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.5; margin-bottom: 0.35rem;">Completed</div>
+        <div style="font-size: 1.75rem; font-weight: 600; color: #4CAF7D;">5</div>
+      </div>
+      <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 1rem;">
+        <div style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.5; margin-bottom: 0.35rem;">Next Meeting</div>
+        <div style="font-size: 1.75rem; font-weight: 600; color: #e0e0e0;">11h 21m</div>
+      </div>
+      <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 1rem;">
+        <div style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.5; margin-bottom: 0.35rem;">MCP Servers</div>
+        <div style="font-size: 1.75rem; font-weight: 600; color: #4CAF7D;">2 <span style="font-size: 0.8rem; font-weight: 400; opacity: 0.5;">connected</span></div>
+      </div>
+    </div>
+
+    <!-- Quick Ask -->
+    <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 1rem; margin-bottom: 1.5rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+        <span style="font-weight: 600;">Quick Ask</span>
+        <span style="font-size: 0.8rem; opacity: 0.5; cursor: pointer;">Full chat →</span>
+      </div>
+      <div style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0.6rem 0.85rem; font-size: 0.9rem; opacity: 0.4; margin-bottom: 0.75rem;">
+        Ask about your team's work...
+      </div>
+      <div style="display: flex; gap: 0.5rem;">
+        <span style="font-size: 0.78rem; padding: 0.3rem 0.7rem; border-radius: 1rem; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); cursor: pointer;">💬 Team discussions this week</span>
+        <span style="font-size: 0.78rem; padding: 0.3rem 0.7rem; border-radius: 1rem; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); cursor: pointer;">💬 Recent emails about deadlines</span>
+        <span style="font-size: 0.78rem; padding: 0.3rem 0.7rem; border-radius: 1rem; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); cursor: pointer;">💬 Action items from meetings</span>
+      </div>
+    </div>
+
+    <!-- Two-column: Calendar + Tasks -->
+    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 0.75rem;">
+
+      <!-- Calendar tile -->
+      <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 1rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+          <span style="font-weight: 600;">Today's Schedule</span>
+          <span style="font-size: 0.8rem; opacity: 0.5; cursor: pointer;">View all →</span>
+        </div>
+
+        <!-- Past event with ✨ -->
+        <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.45rem 0; border-bottom: 1px solid rgba(255,255,255,0.05); opacity: 0.45;">
+          <span style="min-width: 5rem; font-size: 0.85rem;">9:30 AM</span>
+          <span style="flex: 1;">Team Standup</span>
+          <span style="font-size: 0.8rem; opacity: 0.5;">15min</span>
+          <span style="cursor: pointer;">✨</span>
+        </div>
+
+        <!-- Past event with ✨ -->
+        <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.45rem 0; border-bottom: 1px solid rgba(255,255,255,0.05); opacity: 0.45;">
+          <span style="min-width: 5rem; font-size: 0.85rem;">11:00 AM</span>
+          <span style="flex: 1;">GCP HCP Q2 Planning Session</span>
+          <span style="font-size: 0.8rem; opacity: 0.5;">90min</span>
+          <span style="cursor: pointer;">✨</span>
+        </div>
+
+        <!-- Future event -->
+        <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.45rem 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
+          <span style="min-width: 5rem; font-size: 0.85rem; font-weight: 600;">2:00 PM</span>
+          <span style="flex: 1; color: #e8e8e8;">1:1 with Sarah Chen</span>
+          <span style="font-size: 0.8rem; opacity: 0.5;">30min</span>
+        </div>
+
+        <!-- Future event -->
+        <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.45rem 0;">
+          <span style="min-width: 5rem; font-size: 0.85rem; font-weight: 600;">3:30 PM</span>
+          <span style="flex: 1; color: #e8e8e8;">Sprint Retro</span>
+          <span style="font-size: 0.8rem; opacity: 0.5;">60min</span>
+        </div>
+      </div>
+
+      <!-- Tasks tile -->
+      <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 1rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+          <span style="font-weight: 600;">Tasks</span>
+          <span style="font-size: 0.8rem; opacity: 0.5; cursor: pointer;">View all →</span>
+        </div>
+
+        <div style="padding: 0.35rem 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
+          <span style="color: #F44336; font-weight: 600; font-size: 0.8rem;">H</span>
+          <span style="margin-left: 0.5rem;">Update GCP 524 scope</span>
+        </div>
+        <div style="padding: 0.35rem 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
+          <span style="color: orange; font-weight: 600; font-size: 0.8rem;">M</span>
+          <span style="margin-left: 0.5rem;">Update Container Design Doc</span>
+        </div>
+        <div style="padding: 0.35rem 0;">
+          <span style="color: orange; font-weight: 600; font-size: 0.8rem;">M</span>
+          <span style="margin-left: 0.5rem;">Spike: BigQuery Observability</span>
+        </div>
+
+        <div style="text-align: center; margin-top: 0.75rem;">
+          <span style="font-size: 0.8rem; padding: 0.35rem 1rem; border-radius: 8px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); cursor: pointer;">+ New Task</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>Key changes from current</h3>
+  <ul>
+    <li><strong>Removed "Last Synced"</strong> and "Indexed Chunks" stat cards — replaced with "MCP Servers" showing connection count</li>
+    <li><strong>4 stat cards</strong> instead of 5 — cleaner proportions</li>
+    <li><strong>Date subtitle</strong> under "Dashboard" heading — gives temporal context</li>
+    <li><strong>"Today's Schedule"</strong> instead of "Today's Events" — warmer wording</li>
+    <li><strong>"Tasks"</strong> instead of "Recent Tasks" — simpler</li>
+    <li><strong>Tighter spacing</strong> — less whitespace between elements</li>
+    <li><strong>Stat card values colored</strong> — teal for pending, green for completed, green for MCP connected</li>
+  </ul>
+</div>
