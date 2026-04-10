@@ -180,20 +180,63 @@ button[data-testid="stBaseButton-secondary"][kind="secondary"]:hover {
 }
 
 /* ========== Section 6: Component Styles ========== */
-/* Card/Tile component */
+/* Card/Tile component — ROSA-inspired dense cards */
 div[data-testid="stVerticalBlockBorderWrapper"] {
     background: var(--bg-secondary);
-    border: 1px solid rgba(128, 128, 128, 0.15);
-    border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    border: 1px solid rgba(128, 128, 128, 0.12);
+    border-radius: 10px;
+    box-shadow: none;
     padding: var(--card-padding);
     transition: all var(--transition-smooth);
 }
 
 div[data-testid="stVerticalBlockBorderWrapper"]:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    border-color: rgba(128, 128, 128, 0.25);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
+
+/* Section divider — thin rule with label (ROSA-style) */
+.section-divider {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 1.5rem 0 1rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    opacity: 0.6;
+}
+.section-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(128, 128, 128, 0.25);
+}
+
+/* Warning banner — ROSA-style alert */
+.warning-banner {
+    background: rgba(251, 188, 4, 0.08);
+    border: 1px solid rgba(251, 188, 4, 0.25);
+    border-left: 3px solid #fbbc04;
+    border-radius: 6px;
+    padding: 0.6rem 1rem;
+    font-size: 0.85rem;
+    margin-bottom: 1rem;
+}
+
+/* Metric row — label left, value right (ROSA card style) */
+.metric-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 0.3rem 0;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.08);
+    font-size: 0.9rem;
+}
+.metric-row:last-child { border-bottom: none; }
+.metric-row .metric-label { opacity: 0.6; }
+.metric-row .metric-value { font-weight: 600; }
 
 /* Input focus states */
 input[type="text"]:focus,

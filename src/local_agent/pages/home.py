@@ -37,11 +37,13 @@ def home_page():
     calendar_service = st.session_state.get('_calendar_service')
     calendar_available = st.session_state.get('calendar_available', False)
     next_meeting_display = "—"
+    next_meeting_name = ""
     if calendar_available and calendar_service:
         try:
             upcoming = fetch_upcoming_events(calendar_service, days_ahead=1, max_results=5)
             timed = [e for e in upcoming if 'dateTime' in e.get('start', {})]
             if timed:
+                next_meeting_name = timed[0].get('summary', '')
                 event_start = get_event_start(timed[0])
                 now_utc = datetime.now(timezone.utc)
                 delta = event_start - now_utc
@@ -68,41 +70,40 @@ def home_page():
     except Exception:
         mcp_display = "—"
 
-    # Colored stat values
+    # Stat cards with secondary info (ROSA-style)
     stats = [
-        ("PENDING TASKS", str(todo_counts['pending']), "var(--accent-teal)"),
-        ("COMPLETED", str(todo_counts['done']), "var(--success-green)"),
-        ("NEXT MEETING", next_meeting_display, "var(--text-color)"),
-        ("MCP SERVERS", mcp_display, "var(--success-green)"),
+        ("PENDING TASKS", str(todo_counts['pending']), "var(--accent-teal)", f"{todo_counts['done']} completed"),
+        ("NEXT MEETING", next_meeting_display, "var(--text-color)", next_meeting_name),
+        ("MCP SERVERS", mcp_display, "var(--success-green)", "connected"),
     ]
 
     cols = st.columns(len(stats), gap="medium")
-    for col, (label, value, color) in zip(cols, stats):
+    for col, (label, value, color, secondary) in zip(cols, stats):
         with col:
             with st.container(border=True):
-                st.caption(label)
                 st.markdown(
-                    f"<span style='font-size:var(--text-display);font-weight:600;color:{color};'>{value}</span>",
+                    f"<div style='font-size:0.7rem;text-transform:uppercase;letter-spacing:0.05em;opacity:0.5;margin-bottom:0.25rem;'>{label}</div>"
+                    f"<div style='font-size:1.75rem;font-weight:600;color:{color};line-height:1.2;'>{value}</div>"
+                    f"<div style='font-size:0.75rem;opacity:0.4;margin-top:0.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'>{secondary}</div>",
                     unsafe_allow_html=True,
                 )
 
-    st.write("")
+    # --- Quick Ask section ---
+    st.markdown("<div class='section-divider'>Quick Ask</div>", unsafe_allow_html=True)
 
-    # --- Quick Ask ---
     with st.container(border=True):
         _qa_l, _qa_r = st.columns([4, 1], vertical_alignment="center")
         with _qa_l:
-            st.markdown("**Quick Ask**")
+            quick_q = st.text_input(
+                "Ask a question",
+                label_visibility="collapsed",
+                placeholder="Ask Rosie about your emails, meetings, or tasks...",
+                key="dashboard_quick_ask",
+            )
         with _qa_r:
             if st.button("Full chat →", key="nav_chat", type="tertiary"):
                 st.switch_page(st.session_state["_page_chat"])
 
-        quick_q = st.text_input(
-            "Ask a question",
-            label_visibility="collapsed",
-            placeholder="Ask about your team's work...",
-            key="dashboard_quick_ask",
-        )
         if quick_q:
             _navigate_to_chat(quick_q)
 
@@ -112,9 +113,9 @@ def home_page():
                 if st.button(f":material/chat: {q}", key=f"suggest_{i}", use_container_width=True):
                     _navigate_to_chat(q)
 
-    st.write("")
+    # --- Calendar + Tasks section ---
+    st.markdown("<div class='section-divider'>Today</div>", unsafe_allow_html=True)
 
-    # --- Calendar + Tasks ---
     col_cal, col_tasks = st.columns([2, 1], gap="medium")
 
     with col_cal:
@@ -132,9 +133,9 @@ def _render_calendar_tile():
     with st.container(border=True):
         _cal_l, _cal_r = st.columns([3, 2], vertical_alignment="center")
         with _cal_l:
-            st.markdown("**Today's Schedule**")
+            st.markdown("**Schedule**")
         with _cal_r:
-            if st.button("View all →", key="nav_calendar", type="tertiary"):
+            if st.button("Full calendar →", key="nav_calendar", type="tertiary"):
                 st.switch_page(st.session_state.get("_page_calendar"))
 
         if not calendar_available:
