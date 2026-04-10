@@ -1,6 +1,8 @@
 """Message data models and database operations."""
 import sqlite3
+import json
 from difflib import SequenceMatcher
+from local_agent.storage.encryption import encrypt_token, decrypt_token
 
 
 def insert_message(
@@ -656,3 +658,53 @@ def is_duplicate_suggestion(
                 return True
 
     return False
+
+
+def save_credential(conn: sqlite3.Connection, service: str, data: dict):
+    """Save encrypted credential for service (jira or github).
+
+    Encrypts the entire data dict as JSON, then stores in credentials table.
+    Uses INSERT ... ON CONFLICT for upsert behavior.
+
+    Args:
+        conn: SQLite connection
+        service: 'jira' or 'github'
+        data: dict with service-specific fields (e.g., {"email": "...", "token": "..."})
+    """
+    encrypted_json = encrypt_token(json.dumps(data))
+    conn.execute("""
+        INSERT INTO credentials (service, encrypted_data, updated_at)
+        VALUES (?, ?, strftime('%s', 'now'))
+        ON CONFLICT(service) DO UPDATE SET
+            encrypted_data = excluded.encrypted_data,
+            updated_at = strftime('%s', 'now')
+    """, (service, encrypted_json))
+    conn.commit()
+
+
+def get_credential(conn: sqlite3.Connection, service: str) -> dict | None:
+    """Get decrypted credential for service.
+
+    Returns:
+        dict with service-specific fields, or None if not found
+    """
+    cursor = conn.execute(
+        "SELECT encrypted_data FROM credentials WHERE service = ?",
+        (service,)
+    )
+    row = cursor.fetchone()
+    if not row:
+        return None
+    decrypted_json = decrypt_token(row[0] if isinstance(row[0], str) else row['encrypted_data'])
+    return json.loads(decrypted_json)
+
+
+def delete_credential(conn: sqlite3.Connection, service: str) -> bool:
+    """Delete credential for service.
+
+    Returns:
+        True if deleted, False if service not found
+    """
+    cursor = conn.execute("DELETE FROM credentials WHERE service = ?", (service,))
+    conn.commit()
+    return cursor.rowcount > 0

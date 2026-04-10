@@ -81,3 +81,43 @@ def end_of_day_local() -> datetime:
     local_now = datetime.now(tz)
     local_end = local_now.replace(hour=23, minute=59, second=59, microsecond=0)
     return local_end.astimezone(timezone.utc)
+
+
+def get_personality_text() -> str:
+    """Get user's chat personality customization text."""
+    config = _load_config()
+    return config.get("personality", "Friendly and helpful. Keep responses concise but thorough.")
+
+
+def set_personality_text(text: str):
+    """Set user's chat personality customization text."""
+    config = _load_config()
+    config["personality"] = text
+    _save_config(config)
+
+
+def get_integration_enabled(service: str) -> bool:
+    """Check if integration is enabled. Returns False if not configured.
+
+    Args:
+        service: Integration name ('jira', 'github')
+    """
+    config = _load_config()
+    integrations = config.get("integrations", {})
+    return integrations.get(service, {}).get("enabled", False)
+
+
+def set_integration_enabled(service: str, enabled: bool):
+    """Enable/disable an integration.
+
+    Args:
+        service: Integration name ('jira', 'github')
+        enabled: Whether integration is enabled
+    """
+    config = _load_config()
+    if "integrations" not in config:
+        config["integrations"] = {}
+    if service not in config["integrations"]:
+        config["integrations"][service] = {}
+    config["integrations"][service]["enabled"] = enabled
+    _save_config(config)
