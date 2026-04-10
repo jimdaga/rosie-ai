@@ -1,6 +1,6 @@
 """Calendar page with weekly grid view."""
 import streamlit as st
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from local_agent.calendar.client import (
     fetch_week_events, get_event_start, get_event_end,
     format_event_time, get_event_duration_minutes
@@ -130,6 +130,9 @@ def calendar_page():
             hour_label = f"{hour}:00a"
         grid_html += f'<div class="time-slot">{hour_label}</div>'
 
+        now_utc = datetime.now(timezone.utc)
+        past_meetings = []
+
         for day in days:
             day_events = event_grid.get(day, {}).get(hour, [])
             events_html = ''
@@ -138,6 +141,16 @@ def calendar_page():
                 html_link = ev.get('htmlLink', '')
                 duration = get_event_duration_minutes(ev)
                 dur_str = f"{duration}min" if duration > 0 else ""
+
+                # Check if past
+                try:
+                    ev_start = get_event_start(ev)
+                    is_past = ev_start < now_utc
+                except Exception:
+                    is_past = False
+
+                if is_past:
+                    past_meetings.append((summary, format_event_time(ev), ev_start))
 
                 if html_link:
                     events_html += (
@@ -164,6 +177,50 @@ def calendar_page():
             unsafe_allow_html=True
         )
 
+    # Past meetings with AI summary buttons
+    if past_meetings:
+        # Deduplicate by title+time
+        seen = set()
+        unique_past = []
+        for title, time_str, start_dt in past_meetings:
+            key = f"{title}:{time_str}"
+            if key not in seen:
+                seen.add(key)
+                unique_past.append((title, time_str, start_dt))
+
+        # Sort by start time descending (most recent first)
+        unique_past.sort(key=lambda x: x[2], reverse=True)
+
+        st.markdown("")
+        st.markdown("**Past Meetings** — click ✨ for an AI summary")
+        for idx, (title, time_str, _) in enumerate(unique_past):
+            col_title, col_btn = st.columns([20, 1], vertical_alignment="center")
+            with col_title:
+                st.markdown(
+                    f"<div style='display:flex;align-items:center;gap:0.75rem;padding:0.15rem 0;opacity:0.6;'>"
+                    f"<span style='min-width:5rem;font-size:0.9em;'>{time_str}</span>"
+                    f"<span style='flex:1;'>{title}</span>"
+                    f"</div>",
+                    unsafe_allow_html=True
+                )
+            with col_btn:
+                if st.button("✨", key=f"ai_summary_cal_{idx}", help=f"Get AI summary of {title}"):
+                    _navigate_to_chat_meeting(title, time_str)
+
     # External link
     st.markdown("")
     st.link_button(":material/open_in_new: Go to Google Calendar", "https://calendar.google.com", type="tertiary")
+
+
+def _navigate_to_chat_meeting(summary: str, time_str: str):
+    """Navigate to chat with a meeting summary prompt and context pill."""
+    if "messages" not in st.session_state:
+        st.session_state.messages = []
+    question = f"Summarize this meeting for me: {summary}"
+    st.session_state["_meeting_context"] = {
+        "title": summary,
+        "time": time_str,
+    }
+    st.session_state.messages.append({"role": "user", "content": question})
+    st.session_state["_pending_query"] = question
+    st.switch_page(st.session_state["_page_chat"])

@@ -335,6 +335,23 @@ div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid=
     color: rgba(128, 128, 128, 0.8) !important;
 }
 
+/* Meeting summary context pill (chat page) */
+.meeting-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(59, 107, 165, 0.15);
+    border: 1px solid rgba(59, 107, 165, 0.3);
+    border-radius: 999px;
+    padding: 0.35rem 0.85rem;
+    font-size: 0.8rem;
+    color: var(--accent-teal);
+    margin-bottom: 0.25rem;
+}
+.meeting-pill .pill-icon { font-size: 0.9rem; }
+.meeting-pill .pill-time { opacity: 0.7; }
+.meeting-pill .pill-title { font-weight: 500; }
+
 /* ========== Section 8: Skeleton Loaders ========== */
 .skeleton {
     background: linear-gradient(90deg, rgba(200, 200, 200, 0.15) 0%, rgba(200, 200, 200, 0.25) 50%, rgba(200, 200, 200, 0.15) 100%);

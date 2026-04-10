@@ -210,7 +210,7 @@ def _render_calendar_tile(conn):
                 if key not in seen:
                     seen.add(key)
                     unique_events.append(event)
-            for event in unique_events:
+            for idx, event in enumerate(unique_events):
                 summary = event.get('summary', 'No title')
                 time_str = format_event_time(event)
                 duration = get_event_duration_minutes(event)
@@ -228,14 +228,30 @@ def _render_calendar_tile(conn):
                 dur_str = f"<span style='font-size:0.85em;color:var(--text-secondary);'>{duration}min</span>" if duration > 0 and time_str != "All day" else ""
                 title_html = f"<a href='{html_link}' target='_blank' rel='noopener noreferrer'>{summary}</a>" if html_link else summary
 
-                st.markdown(
-                    f"<div class='{css_class}' style='display:flex;align-items:center;gap:1rem;padding:0.25rem 0;'>"
-                    f"<span style='min-width:5rem;{time_weight}'>{time_str}</span>"
-                    f"<span style='flex:1;'>{title_html}</span>"
-                    f"<span style='min-width:3rem;text-align:right;'>{dur_str}</span>"
-                    f"</div>",
-                    unsafe_allow_html=True
-                )
+                if is_past:
+                    # Past event: row with AI summary button
+                    row_l, row_r = st.columns([20, 1], vertical_alignment="center")
+                    with row_l:
+                        st.markdown(
+                            f"<div class='{css_class}' style='display:flex;align-items:center;gap:1rem;padding:0.25rem 0;'>"
+                            f"<span style='min-width:5rem;{time_weight}'>{time_str}</span>"
+                            f"<span style='flex:1;'>{title_html}</span>"
+                            f"<span style='min-width:3rem;text-align:right;'>{dur_str}</span>"
+                            f"</div>",
+                            unsafe_allow_html=True
+                        )
+                    with row_r:
+                        if st.button("✨", key=f"ai_summary_home_{idx}", help=f"Get AI summary of {summary}"):
+                            _navigate_to_chat_meeting(summary, time_str)
+                else:
+                    st.markdown(
+                        f"<div style='display:flex;align-items:center;gap:1rem;padding:0.25rem 0;'>"
+                        f"<span style='min-width:5rem;{time_weight}'>{time_str}</span>"
+                        f"<span style='flex:1;'>{title_html}</span>"
+                        f"<span style='min-width:3rem;text-align:right;'>{dur_str}</span>"
+                        f"</div>",
+                        unsafe_allow_html=True
+                    )
         else:
             st.markdown(
                 "<div class='empty-state'>No upcoming events</div>",
@@ -263,3 +279,13 @@ def _navigate_to_chat(question: str):
     st.session_state.messages.append({"role": "user", "content": question})
     st.session_state["_pending_query"] = question
     st.switch_page(st.session_state["_page_chat"])
+
+
+def _navigate_to_chat_meeting(summary: str, time_str: str):
+    """Navigate to chat with a meeting summary prompt and context pill."""
+    question = f"Summarize this meeting for me: {summary}"
+    st.session_state["_meeting_context"] = {
+        "title": summary,
+        "time": time_str,
+    }
+    _navigate_to_chat(question)
