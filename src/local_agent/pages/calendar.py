@@ -8,6 +8,14 @@ from local_agent.calendar.client import (
 
 def calendar_page():
     """Render weekly calendar grid view."""
+    # Check for AI summary request via query params (from ✨ link in grid)
+    summarize = st.query_params.get("summarize")
+    summarize_time = st.query_params.get("time", "")
+    if summarize:
+        st.query_params.clear()
+        _navigate_to_chat_meeting(summarize, summarize_time)
+        return
+
     calendar_service = st.session_state.get('_calendar_service')
     calendar_available = st.session_state.get('calendar_available', False)
 
@@ -123,7 +131,7 @@ def calendar_page():
 
     # Time rows (8am - 5pm)
     now_utc = datetime.now(timezone.utc)
-    past_meetings = []
+    from urllib.parse import quote
 
     for hour in range(8, 18):
         hour_label = f"{hour}:00" if hour <= 12 else f"{hour-12}:00p"
@@ -149,18 +157,25 @@ def calendar_page():
                 except Exception:
                     is_past = False
 
+                # Build AI summary link for past events
+                ai_link = ""
                 if is_past:
-                    past_meetings.append((summary, format_event_time(ev), ev_start))
+                    time_str = format_event_time(ev)
+                    ai_link = (
+                        f' <a href="?summarize={quote(summary)}&time={quote(time_str)}" '
+                        f'title="Get AI summary" style="text-decoration:none;font-size:0.9em;">✨</a>'
+                    )
 
                 if html_link:
                     events_html += (
                         f'<div class="event-block">'
                         f'<a href="{html_link}" target="_blank" rel="noopener noreferrer">{summary}</a>'
+                        f'{ai_link}'
                         f'<br/><small>{dur_str}</small></div>'
                     )
                 else:
                     events_html += (
-                        f'<div class="event-block">{summary}'
+                        f'<div class="event-block">{summary}{ai_link}'
                         f'<br/><small>{dur_str}</small></div>'
                     )
 
@@ -176,36 +191,6 @@ def calendar_page():
             "No events this week<br/>Your calendar is clear.</div>",
             unsafe_allow_html=True
         )
-
-    # Past meetings with AI summary buttons
-    if past_meetings:
-        # Deduplicate by title+time
-        seen = set()
-        unique_past = []
-        for title, time_str, start_dt in past_meetings:
-            key = f"{title}:{time_str}"
-            if key not in seen:
-                seen.add(key)
-                unique_past.append((title, time_str, start_dt))
-
-        # Sort by start time descending (most recent first)
-        unique_past.sort(key=lambda x: x[2], reverse=True)
-
-        st.markdown("")
-        st.markdown("**Past Meetings** — click ✨ for an AI summary")
-        for idx, (title, time_str, _) in enumerate(unique_past):
-            col_title, col_btn = st.columns([20, 1], vertical_alignment="center")
-            with col_title:
-                st.markdown(
-                    f"<div style='display:flex;align-items:center;gap:0.75rem;padding:0.15rem 0;opacity:0.6;'>"
-                    f"<span style='min-width:5rem;font-size:0.9em;'>{time_str}</span>"
-                    f"<span style='flex:1;'>{title}</span>"
-                    f"</div>",
-                    unsafe_allow_html=True
-                )
-            with col_btn:
-                if st.button("✨", key=f"ai_summary_cal_{idx}", help=f"Get AI summary of {title}"):
-                    _navigate_to_chat_meeting(title, time_str)
 
     # External link
     st.markdown("")
