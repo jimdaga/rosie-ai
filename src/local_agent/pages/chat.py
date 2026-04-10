@@ -74,7 +74,26 @@ def chat_page():
         for message in st.session_state.messages:
             avatar = _get_user_avatar() if message["role"] == "user" else _ASSISTANT_AVATAR
             with st.chat_message(message["role"], avatar=avatar):
+                # Show meeting context pill above user message if applicable
+                if message["role"] == "user" and message.get("meeting_context"):
+                    ctx = message["meeting_context"]
+                    st.markdown(
+                        f"<div class='meeting-pill'>"
+                        f"<span class='pill-icon'>📅</span>"
+                        f"<span class='pill-time'>{ctx['time']}</span>"
+                        f"<span class='pill-title'>{ctx['title']}</span>"
+                        f"</div>",
+                        unsafe_allow_html=True
+                    )
                 st.markdown(message["content"])
+
+        # Attach meeting context to the most recent user message if available
+        meeting_ctx = st.session_state.pop("_meeting_context", None)
+        if meeting_ctx and st.session_state.messages:
+            last_msg = st.session_state.messages[-1]
+            if last_msg["role"] == "user" and "meeting_context" not in last_msg:
+                last_msg["meeting_context"] = meeting_ctx
+                st.rerun()  # Re-render to show the pill
 
         # Process pending query (from Quick Ask on dashboard OR regular chat input)
         pending = st.session_state.pop("_pending_query", None)
