@@ -67,9 +67,11 @@ def tasks_page():
 
     # LEFT COLUMN: Task list with filter tabs
     with list_col:
+        todo_counts = get_todo_counts(conn)
         st.title("Tasks")
+        st.caption(f"{todo_counts['pending']} pending · {todo_counts['done']} completed")
 
-        # NEW: Suggestions section (above task list)
+        # Suggestions section (above task list)
         _render_suggestions_section(conn)
 
         # Filter tabs

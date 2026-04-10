@@ -28,6 +28,7 @@ def _get_user_avatar():
 def chat_page():
     """Render chat page with assistant interface and stale data warning."""
     st.title("Chat")
+    st.caption("Ask Rosie about your emails, meetings, and tasks")
 
     # Import shared resources (cached, no circular import)
     from local_agent.resources import get_vector_store, get_services, get_mcp_client

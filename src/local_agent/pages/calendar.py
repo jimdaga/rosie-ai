@@ -21,7 +21,6 @@ def calendar_page():
     calendar_available = st.session_state.get('calendar_available', False)
 
     st.title("Calendar")
-    st.caption("Your weekly schedule")
 
     if not calendar_available:
         st.info("Calendar features require re-authentication. Go to Settings to re-authorize with calendar permissions.")
@@ -36,22 +35,23 @@ def calendar_page():
     adjusted_start = week_start + timedelta(weeks=offset)
     adjusted_friday = adjusted_start + timedelta(days=4)
 
-    # Row 1: centered date
-    date_label = f"{adjusted_start.strftime('%b %d')} - {adjusted_friday.strftime('%b %d, %Y')}"
-    st.markdown(
-        f"<div style='text-align: center; font-weight: 600; font-size: 1.1rem;'>{date_label}</div>",
-        unsafe_allow_html=True
-    )
-
-    # Row 2: prev / today / next (today column always same width, button hidden when on current week)
-    nav_prev, nav_today, nav_next = st.columns([1, 1, 1], vertical_alignment="center")
+    # Navigation: prev | date range | next
+    nav_prev, nav_center, nav_next = st.columns([1, 3, 1], vertical_alignment="center")
     with nav_prev:
         if st.button(":material/chevron_left: Prev", key="prev_week", use_container_width=True):
             st.session_state['_cal_week_offset'] = offset - 1
             st.rerun()
-    with nav_today:
+    with nav_center:
+        date_label = f"{adjusted_start.strftime('%b %d')} — {adjusted_friday.strftime('%b %d, %Y')}"
+        today_btn = ""
         if offset != 0:
-            if st.button(":material/today: Today", key="today_btn", use_container_width=True, type="primary"):
+            today_btn = " &nbsp; · &nbsp; <a href='#' style='font-size:0.85rem;'>Today</a>"
+        st.markdown(
+            f"<div style='text-align:center;font-weight:600;font-size:1.05rem;'>{date_label}</div>",
+            unsafe_allow_html=True,
+        )
+        if offset != 0:
+            if st.button(":material/today: Today", key="today_btn", use_container_width=True, type="tertiary"):
                 st.session_state['_cal_week_offset'] = 0
                 st.rerun()
     with nav_next:

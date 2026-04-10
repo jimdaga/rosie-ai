@@ -5,6 +5,7 @@ import streamlit as st
 def settings_page():
     """Render settings page with configuration options."""
     st.title("Settings")
+    st.caption("Configuration and system status")
 
     from local_agent.resources import get_services, get_mcp_client, get_vector_store
     vector_store = get_vector_store()
