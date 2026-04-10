@@ -273,3 +273,12 @@ def sample_allday_event():
         'end': {'date': '2026-04-11'},
         'htmlLink': 'https://calendar.google.com/calendar/event?eid=def456',
     }
+
+
+@pytest.fixture
+def mock_encryption_key(monkeypatch, tmp_path):
+    """Set a test Fernet key via environment variable."""
+    from cryptography.fernet import Fernet
+    test_key = Fernet.generate_key().decode()
+    monkeypatch.setenv("LOCAL_AGENT_ENCRYPTION_KEY", test_key)
+    return test_key

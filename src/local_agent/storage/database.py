@@ -136,3 +136,20 @@ def init_schema(conn: sqlite3.Connection) -> None:
         """)
         conn.execute("PRAGMA user_version = 4")
         conn.commit()
+
+    # Version 4 -> 5: Add credentials table for encrypted API tokens
+    if current_version < 5:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS credentials (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                service TEXT NOT NULL UNIQUE CHECK (service IN ('jira', 'github')),
+                encrypted_data TEXT NOT NULL,
+                created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
+                updated_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_credentials_service
+                ON credentials(service);
+        """)
+        conn.execute("PRAGMA user_version = 5")
+        conn.commit()
