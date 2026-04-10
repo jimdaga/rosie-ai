@@ -18,9 +18,9 @@ Requirements for v3.0 Integrations & Agents milestone. Each maps to roadmap phas
 
 - [ ] **SETT-01**: User can navigate to a settings section with per-integration config pages (Jira, GitHub, Google)
 - [ ] **SETT-02**: User can enable/disable each integration via toggle on its settings page
-- [ ] **SETT-03**: API tokens are stored encrypted in SQLite (Fernet), never in plaintext
-- [ ] **SETT-04**: User can click "Test Connection" on any integration page and see success/failure feedback
-- [ ] **SETT-05**: User can customize Rosie's chat personality via a settings field (tone, style injected into system prompt)
+- [x] **SETT-03**: API tokens are stored encrypted in SQLite (Fernet), never in plaintext
+- [x] **SETT-04**: User can click "Test Connection" on any integration page and see success/failure feedback
+- [x] **SETT-05**: User can customize Rosie's chat personality via a settings field (tone, style injected into system prompt)
 
 ### Jira Integration
 
@@ -96,9 +96,9 @@ Deferred to v4.0+.
 | REPO-04 | Phase 14 | Pending |
 | SETT-01 | Phase 10 | Pending |
 | SETT-02 | Phase 10 | Pending |
-| SETT-03 | Phase 10 | Pending |
-| SETT-04 | Phase 10 | Pending |
-| SETT-05 | Phase 10 | Pending |
+| SETT-03 | Phase 10 | Complete |
+| SETT-04 | Phase 10 | Complete |
+| SETT-05 | Phase 10 | Complete |
 | JIRA-01 | Phase 11 | Pending |
 | JIRA-02 | Phase 11 | Pending |
 | JIRA-03 | Phase 11 | Pending |
