@@ -1,30 +1,31 @@
 """Tests for query engine with AnthropicVertex streaming."""
 import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, AsyncMock, patch
 from local_agent.query.engine import QueryEngine
-from local_agent.query.prompts import SYSTEM_PROMPT, NO_INFO_RESPONSE
+from local_agent.query.prompts import SYSTEM_PROMPT
 
 
 @pytest.fixture
-def mock_db_conn():
-    """Mock database connection for tests."""
-    return MagicMock()
+def mock_mcp_client():
+    """Mock MCP client for tests."""
+    mock_client = MagicMock()
+    mock_client.get_claude_tools.return_value = [
+        {
+            "name": "search_knowledge",
+            "description": "Search knowledge base",
+            "input_schema": {
+                "type": "object",
+                "properties": {"query": {"type": "string"}},
+                "required": ["query"]
+            }
+        }
+    ]
+    mock_client.call_tool = AsyncMock(return_value='[1] Email: "Test Email" (2026-04-01)\nchunk 1\n\n[2] Email: "Another Email" (2026-04-02)\nchunk 2\n\n[3] Doc: "Test Doc"\nchunk 3')
+    return mock_client
 
 
-def test_query_with_tool_use_search(mock_vector_store, mock_db_conn):
+def test_query_with_tool_use_search(mock_vector_store, mock_mcp_client):
     """QueryEngine.query() uses search_knowledge tool and yields final response."""
-    # Mock vector store to return results
-    mock_vector_store.query.return_value = {
-        'documents': ['chunk 1', 'chunk 2', 'chunk 3'],
-        'metadatas': [
-            {'source_type': 'email', 'subject': 'Test Email', 'date': '2026-04-01'},
-            {'source_type': 'email', 'subject': 'Another Email', 'date': '2026-04-02'},
-            {'source_type': 'gdoc_summary', 'doc_title': 'Test Doc'}
-        ],
-        'distances': [0.1, 0.2, 0.3],
-        'ids': ['id1', 'id2', 'id3']
-    }
-
     # Mock AnthropicVertex client
     with patch('local_agent.query.engine.AnthropicVertex') as mock_vertex:
         # First call: Claude decides to use search_knowledge tool
@@ -58,13 +59,13 @@ def test_query_with_tool_use_search(mock_vector_store, mock_db_conn):
         # Return both responses in sequence
         mock_vertex.return_value.messages.create.side_effect = [mock_response_1, mock_response_2]
 
-        engine = QueryEngine(mock_vector_store, mock_db_conn, project_id="test-project", region="us-east5")
+        engine = QueryEngine(mcp_client=mock_mcp_client, project_id="test-project", region="us-east5")
 
         # Execute query
         chunks = list(engine.query("What is Bob working on?"))
 
-        # Verify retrieval called via tool execution
-        mock_vector_store.query.assert_called_once_with("What is Bob working on?", n_results=10, where=None)
+        # Verify MCP client tool was called
+        mock_mcp_client.call_tool.assert_called_once_with("search_knowledge", {"query": "What is Bob working on?"})
 
         # Verify final output
         assert chunks == ["Hello world"]
@@ -73,7 +74,7 @@ def test_query_with_tool_use_search(mock_vector_store, mock_db_conn):
         assert mock_vertex.return_value.messages.create.call_count == 2
 
 
-def test_query_direct_response(mock_vector_store, mock_db_conn):
+def test_query_direct_response(mock_mcp_client):
     """QueryEngine.query() yields direct text response when no tools are used."""
     with patch('local_agent.query.engine.AnthropicVertex') as mock_vertex:
         # Claude responds directly without using tools
@@ -90,7 +91,7 @@ def test_query_direct_response(mock_vector_store, mock_db_conn):
         mock_response.usage = mock_usage
         mock_vertex.return_value.messages.create.return_value = mock_response
 
-        engine = QueryEngine(mock_vector_store, mock_db_conn, project_id="test-project", region="us-east5")
+        engine = QueryEngine(mcp_client=mock_mcp_client, project_id="test-project", region="us-east5")
 
         # Execute query
         chunks = list(engine.query("What is Bob working on?"))
@@ -102,7 +103,7 @@ def test_query_direct_response(mock_vector_store, mock_db_conn):
         mock_vertex.return_value.messages.create.assert_called_once()
 
 
-def test_conversation_history(mock_vector_store, mock_db_conn):
+def test_conversation_history(mock_mcp_client):
     """After 6 Q&A turns, only last 5 are included in Claude messages."""
     with patch('local_agent.query.engine.AnthropicVertex') as mock_vertex:
         # Claude responds directly without using tools
@@ -119,7 +120,7 @@ def test_conversation_history(mock_vector_store, mock_db_conn):
         mock_response.usage = mock_usage
         mock_vertex.return_value.messages.create.return_value = mock_response
 
-        engine = QueryEngine(mock_vector_store, mock_db_conn, project_id="test-project", region="us-east5")
+        engine = QueryEngine(mcp_client=mock_mcp_client, project_id="test-project", region="us-east5")
 
         # Simulate 6 Q&A turns
         for i in range(6):
@@ -139,50 +140,10 @@ def test_conversation_history(mock_vector_store, mock_db_conn):
         assert len(messages) == 11
 
 
-def test_format_context_email(mock_vector_store, mock_db_conn):
-    """_format_context produces numbered email entries."""
-    with patch('local_agent.query.engine.AnthropicVertex'):
-        engine = QueryEngine(mock_vector_store, mock_db_conn, project_id="test-project", region="us-east5")
-
-        results = {
-            'documents': ['Email body text'],
-            'metadatas': [
-                {'source_type': 'email', 'subject': 'Weekly Update', 'date': '2026-04-01'}
-            ],
-            'distances': [0.1],
-            'ids': ['id1']
-        }
-
-        context = engine._format_context(results)
-
-        assert '[1] Email: "Weekly Update" (2026-04-01)' in context
-        assert 'Email body text' in context
-
-
-def test_format_context_gdoc(mock_vector_store, mock_db_conn):
-    """_format_context produces numbered doc entries."""
-    with patch('local_agent.query.engine.AnthropicVertex'):
-        engine = QueryEngine(mock_vector_store, mock_db_conn, project_id="test-project", region="us-east5")
-
-        results = {
-            'documents': ['Doc content'],
-            'metadatas': [
-                {'source_type': 'gdoc_summary', 'doc_title': 'Team Roadmap'}
-            ],
-            'distances': [0.1],
-            'ids': ['id1']
-        }
-
-        context = engine._format_context(results)
-
-        assert '[1] Doc: "Team Roadmap"' in context
-        assert 'Doc content' in context
-
-
-def test_vertex_client_init(mock_vector_store, mock_db_conn):
+def test_vertex_client_init(mock_mcp_client):
     """QueryEngine uses AnthropicVertex with project_id and region, NOT Anthropic with api_key."""
     with patch('local_agent.query.engine.AnthropicVertex') as mock_vertex:
-        engine = QueryEngine(mock_vector_store, mock_db_conn, project_id="my-project", region="us-central1")
+        engine = QueryEngine(mcp_client=mock_mcp_client, project_id="my-project", region="us-central1")
 
         # Verify AnthropicVertex was initialized with correct params
         mock_vertex.assert_called_once_with(project_id="my-project", region="us-central1")

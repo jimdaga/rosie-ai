@@ -59,23 +59,13 @@ def test_session_state_messages_persist():
     assert "st.session_state" in chat_source
 
 
-def test_chat_page_has_stale_banner():
-    """Chat page includes stale data warning banner."""
-    import inspect
-    from local_agent.pages.chat import chat_page
-
-    source = inspect.getsource(chat_page)
-    assert "st.warning" in source, "Chat page must show stale data warning"
-    assert "Go to Settings" in source, "Stale banner must direct to Settings page"
-
-
-def test_settings_page_has_sync():
-    """Settings page has Sync Now button."""
+def test_settings_page_has_mcp_status():
+    """Settings page has MCP status section."""
     import inspect
     from local_agent.pages.settings import settings_page
 
     source = inspect.getsource(settings_page)
-    assert "Sync Now" in source, "Settings page must have Sync Now button"
+    assert "MCP" in source or "mcp" in source, "Settings page must show MCP status"
 
 
 def test_no_ui_in_entrypoint():

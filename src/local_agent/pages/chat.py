@@ -1,9 +1,6 @@
 """Chat page with AI assistant."""
 import streamlit as st
-from datetime import datetime, timedelta
-import humanize
 from local_agent.query import QueryEngine
-from local_agent.storage.models import get_sync_state, get_todo_counts
 
 _ASSISTANT_AVATAR = "🤖"
 
@@ -33,14 +30,13 @@ def chat_page():
     st.title("Chat")
 
     # Import shared resources (cached, no circular import)
-    from local_agent.resources import get_vector_store, get_services, get_sync_daemon
+    from local_agent.resources import get_vector_store, get_services, get_mcp_client
     vector_store = get_vector_store()
-    conn, gmail_service, docs_service, calendar_service = get_services()
-    daemon = get_sync_daemon(vector_store, conn, gmail_service, docs_service, calendar_service)
+    conn, calendar_service = get_services()
+    mcp_client, mcp_loop = get_mcp_client(conn, vector_store)
 
     user_info = st.session_state.get('_user_info', {})
-    engine = QueryEngine(vector_store=vector_store, conn=conn, calendar_service=calendar_service,
-                         user_name=user_info.get('name'))
+    engine = QueryEngine(mcp_client=mcp_client, mcp_loop=mcp_loop, user_name=user_info.get('name'))
 
     # Initialize session state for messages
     if "messages" not in st.session_state:
@@ -53,18 +49,6 @@ def chat_page():
         if msgs[i]["role"] == "user" and msgs[i + 1]["role"] == "assistant":
             history.append((msgs[i]["content"], msgs[i + 1]["content"]))
     engine.conversation_history = history
-
-    # Stale data warning banner (chat page ONLY, per user decision)
-    sync_state = get_sync_state(conn)
-    if sync_state['last_synced_at']:
-        last_sync = datetime.fromtimestamp(sync_state['last_synced_at'])
-        time_since_sync = datetime.now() - last_sync
-        if time_since_sync > timedelta(minutes=10):
-            st.warning(
-                f"Data may be stale. Last sync was {humanize.naturaltime(last_sync)}. "
-                'Go to Settings to sync.',
-                icon="\u26a0\ufe0f"
-            )
 
     # Empty knowledge base guard
     chunk_count = vector_store.count()
