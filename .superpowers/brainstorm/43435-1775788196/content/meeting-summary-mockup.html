@@ -1,0 +1,130 @@
+<h2>AI Meeting Summary — Dashboard & Chat Design</h2>
+<p class="subtitle">How the AI summary icon and context pill would look. Click to select your preference.</p>
+
+<!-- Dashboard Calendar Tile Mockup -->
+<div class="section">
+  <h3>Dashboard: Today's Events (with AI summary icon)</h3>
+  <div class="mockup">
+    <div class="mockup-header">Dashboard — Today's Events tile</div>
+    <div class="mockup-body" style="padding: 1rem; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px;">
+
+      <!-- Header -->
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <strong style="font-size: 15px;">Today's Events</strong>
+        <span style="font-size: 13px; opacity: 0.6; cursor: pointer;">View all →</span>
+      </div>
+
+      <!-- Future event (no AI icon) -->
+      <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid rgba(128,128,128,0.15);">
+        <span style="min-width: 5rem; font-weight: 600; font-size: 13px;">2:00 PM</span>
+        <span style="flex: 1; color: #e0e0e0;">1:1 with Sarah Chen</span>
+        <span style="min-width: 3rem; text-align: right; font-size: 12px; opacity: 0.5;">30min</span>
+        <span style="width: 24px;"></span>
+      </div>
+
+      <!-- Future event (no AI icon) -->
+      <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid rgba(128,128,128,0.15);">
+        <span style="min-width: 5rem; font-weight: 600; font-size: 13px;">3:30 PM</span>
+        <span style="flex: 1; color: #e0e0e0;">Sprint Retro</span>
+        <span style="min-width: 3rem; text-align: right; font-size: 12px; opacity: 0.5;">60min</span>
+        <span style="width: 24px;"></span>
+      </div>
+
+      <!-- Past event (lighter + AI icon) -->
+      <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid rgba(128,128,128,0.15); opacity: 0.55;">
+        <span style="min-width: 5rem; font-size: 13px;">11:00 AM</span>
+        <span style="flex: 1;">GCP HCP Q2 Planning Session</span>
+        <span style="min-width: 3rem; text-align: right; font-size: 12px; opacity: 0.5;">60min</span>
+        <span style="width: 24px; text-align: center; cursor: pointer; font-size: 16px;" title="Get AI summary">✨</span>
+      </div>
+
+      <!-- Past event (lighter + AI icon) -->
+      <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid rgba(128,128,128,0.15); opacity: 0.55;">
+        <span style="min-width: 5rem; font-size: 13px;">9:30 AM</span>
+        <span style="flex: 1;">Team Standup</span>
+        <span style="min-width: 3rem; text-align: right; font-size: 12px; opacity: 0.5;">15min</span>
+        <span style="width: 24px; text-align: center; cursor: pointer; font-size: 16px;" title="Get AI summary">✨</span>
+      </div>
+
+      <!-- Past event (lighter + AI icon) -->
+      <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0; opacity: 0.55;">
+        <span style="min-width: 5rem; font-size: 13px;">8:00 AM</span>
+        <span style="flex: 1;">Sync Up On GitOps + *KS & Lifecycle</span>
+        <span style="min-width: 3rem; text-align: right; font-size: 12px; opacity: 0.5;">45min</span>
+        <span style="width: 24px; text-align: center; cursor: pointer; font-size: 16px;" title="Get AI summary">✨</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Chat Context Pill Mockup -->
+<div class="section">
+  <h3>Chat Page: Context Pill (after clicking AI icon)</h3>
+  <div class="mockup">
+    <div class="mockup-header">Chat — with meeting context pill</div>
+    <div class="mockup-body" style="padding: 1rem; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px;">
+
+      <!-- Context pill above the user message -->
+      <div style="display: flex; justify-content: flex-end; margin-bottom: 0.5rem;">
+        <div style="display: inline-flex; align-items: center; gap: 0.5rem; background: rgba(59,107,165,0.15); border: 1px solid rgba(59,107,165,0.3); border-radius: 999px; padding: 0.35rem 0.85rem; font-size: 12px; color: #7ab0e0;">
+          <span style="font-size: 14px;">📅</span>
+          <span style="opacity: 0.7;">11:00 AM</span>
+          <span style="font-weight: 500;">GCP HCP Q2 Planning Session</span>
+        </div>
+      </div>
+
+      <!-- User message -->
+      <div style="display: flex; justify-content: flex-end; margin-bottom: 1rem;">
+        <div style="background: rgba(59,107,165,0.2); border-radius: 1rem 1rem 0.25rem 1rem; padding: 0.75rem 1rem; max-width: 80%;">
+          Summarize this meeting for me
+        </div>
+      </div>
+
+      <!-- AI response -->
+      <div style="display: flex; gap: 0.5rem; align-items: flex-start;">
+        <span style="font-size: 20px;">🤖</span>
+        <div style="background: rgba(128,128,128,0.1); border-radius: 0.25rem 1rem 1rem 1rem; padding: 0.75rem 1rem; max-width: 85%; line-height: 1.5;">
+          <strong>GCP HCP Q2 Planning Session — Summary</strong><br/><br/>
+          <strong>Key decisions:</strong><br/>
+          • Prioritize BigQuery observability lake for Q2<br/>
+          • Jim to spike on AI diagnostics integration<br/>
+          • Target container slim images for all new services<br/><br/>
+          <strong>Action items:</strong><br/>
+          • Update Jira epics for Q2/Q3 targets<br/>
+          • Schedule follow-up with SRE team on monitoring<br/><br/>
+          <span style="opacity: 0.5; font-size: 12px;">Sources: [1] Doc: "GCP HCP Q2 Planning" [2] Email: "Q2 Priorities" (Apr 9)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Icon style options -->
+<div class="section">
+  <h3>Which AI icon style do you prefer?</h3>
+  <p class="subtitle">The icon appears on past events to indicate "get AI summary"</p>
+</div>
+
+<div class="options">
+  <div class="option" data-choice="sparkles" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>✨ Sparkles Emoji</h3>
+      <p>Simple, universally recognized as "AI magic". No extra dependencies.</p>
+    </div>
+  </div>
+  <div class="option" data-choice="material" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>auto_awesome (Material Icon)</h3>
+      <p>Streamlit's built-in Material icon <code>:material/auto_awesome:</code> — the standard Google AI star. Consistent with the app's icon system.</p>
+    </div>
+  </div>
+  <div class="option" data-choice="robot" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>🤖 Robot + sparkle</h3>
+      <p>Matches Rosie's chat avatar. Could use a smaller version as the summary trigger.</p>
+    </div>
+  </div>
+</div>

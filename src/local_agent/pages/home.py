@@ -197,7 +197,7 @@ def _render_calendar_tile(conn):
             return
 
         if events:
-            now = datetime.now(timezone.utc)
+            now = datetime.now(timezone.utc)  # UTC is correct for comparing with event start times
             # Deduplicate: all-day events by summary, timed events by ID
             seen = set()
             unique_events = []

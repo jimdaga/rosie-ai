@@ -26,6 +26,44 @@ def settings_page():
     vector_count = vector_store.count()
     st.metric("Indexed Chunks", vector_count)
 
+    # Timezone
+    st.divider()
+    st.subheader("Timezone")
+    from local_agent.config import get_user_timezone, set_user_timezone
+    from zoneinfo import available_timezones
+
+    current_tz = str(get_user_timezone())
+    # Common US timezones first, then all others
+    common_tzs = [
+        "US/Eastern", "US/Central", "US/Mountain", "US/Pacific",
+        "Europe/London", "Europe/Berlin", "Asia/Tokyo", "Asia/Kolkata",
+        "Australia/Sydney", "UTC",
+    ]
+    all_tzs = sorted(available_timezones())
+    # Build ordered list: common first (if valid), then rest
+    tz_options = [tz for tz in common_tzs if tz in all_tzs]
+    for tz in all_tzs:
+        if tz not in tz_options:
+            tz_options.append(tz)
+
+    # Find current index
+    try:
+        current_idx = tz_options.index(current_tz)
+    except ValueError:
+        current_idx = 0
+
+    selected_tz = st.selectbox(
+        "Your timezone (used for calendar day boundaries)",
+        options=tz_options,
+        index=current_idx,
+        key="tz_select",
+    )
+    if selected_tz != current_tz:
+        set_user_timezone(selected_tz)
+        st.success(f"Timezone updated to {selected_tz}")
+        st.cache_resource.clear()
+        st.rerun()
+
     # Theme toggle
     st.divider()
     st.subheader("Appearance")

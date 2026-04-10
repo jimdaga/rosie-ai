@@ -1,0 +1,4 @@
+{"type":"server-started","port":65111,"host":"127.0.0.1","url_host":"localhost","url":"http://localhost:65111","screen_dir":"/Users/jdagosti/git/jimdaga/local-agent/.superpowers/brainstorm/43435-1775788196/content","state_dir":"/Users/jdagosti/git/jimdaga/local-agent/.superpowers/brainstorm/43435-1775788196/state"}
+{"type":"screen-added","file":"/Users/jdagosti/git/jimdaga/local-agent/.superpowers/brainstorm/43435-1775788196/content/meeting-summary-mockup.html"}
+{"source":"user-event","type":"click","text":"A\n    \n      ✨ Sparkles Emoji\n      Simple, universally recognized as \"AI magic\". No extra dependencies.","choice":"sparkles","id":null,"timestamp":1775788363860}
+{"type":"screen-added","file":"/Users/jdagosti/git/jimdaga/local-agent/.superpowers/brainstorm/43435-1775788196/content/waiting.html"}

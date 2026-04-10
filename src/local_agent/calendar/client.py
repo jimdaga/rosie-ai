@@ -13,18 +13,19 @@ def build_calendar_service(credentials):
 
 
 def fetch_today_events(service, max_results=5, include_past=False):
-    """Fetch events for today.
+    """Fetch events for today in the user's configured timezone.
     If include_past=True, returns ALL events from start of day.
     Otherwise returns only remaining events (now -> end of day).
     Returns list of Calendar API event dicts.
     Used by homepage calendar tile.
     """
+    from local_agent.config import start_of_day_local, end_of_day_local
     now = datetime.now(timezone.utc)
     if include_past:
-        time_min = now.replace(hour=0, minute=0, second=0)
+        time_min = start_of_day_local()
     else:
         time_min = now
-    end_of_day = now.replace(hour=23, minute=59, second=59)
+    end_of_day = end_of_day_local()
     response = service.events().list(
         calendarId='primary',
         timeMin=time_min.isoformat(),
