@@ -1,16 +1,76 @@
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Testing
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.project
+.settings/
+
+# OS files
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Environment and secrets
 .env
+.env.local
+.env.*.local
 token.json
 credentials.json
+*.key
+
+# Database files
 *.db
 *.db-wal
 *.db-shm
-.venv/
-dist/
-*.egg-info/
-.pytest_cache/
-.coverage
-README.md
-*.png
+*.sqlite
+*.sqlite3
+
+# Playwright MCP artifacts
 .playwright-mcp/
+
+# Screenshots (root-level test artifacts)
+/*.png
+
+# Build artifacts
+dist/
+
+# Project-specific
+README.md
