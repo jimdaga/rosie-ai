@@ -52,11 +52,12 @@
   4. User can click "Test Connection" on any integration page and see success/failure feedback within seconds
   5. User can customize Rosie's chat personality and see the new tone in subsequent chat responses
   6. Repository has no committed secrets, temp files, or sensitive data (cleaned .gitignore)
-**Plans**: TBD
+**Plans:** 3 plans
 
 Plans:
-- [ ] 10-01: TBD
-- [ ] 10-02: TBD
+- [ ] 10-01-PLAN.md — Backend foundation: encryption, DB v5 migration, config extensions, connection testers
+- [ ] 10-02-PLAN.md — Settings UI: 5-tab rewrite with forms, save+test, personality injection
+- [ ] 10-03-PLAN.md — Repo cleanup: delete temp files, expand .gitignore
 
 ### Phase 11: Jira Integration
 **Goal**: User can track active sprint work from Jira Cloud alongside local tasks with AI-powered sprint summaries
@@ -136,7 +137,7 @@ Phases execute in numeric order: 10 → 11 → 12 → 13 → 14
 | 7. Calendar Integration | v2.0 | 4/4 | Complete | 2026-04-07 |
 | 8. Agentic Behavior | v2.0 | 3/3 | Complete | 2026-04-08 |
 | 9. Visual Polish | v2.0 | 2/2 | Complete | 2026-04-08 |
-| 10. Settings & Foundation | v3.0 | 0/2 | Not started | - |
+| 10. Settings & Foundation | v3.0 | 0/3 | Not started | - |
 | 11. Jira Integration | v3.0 | 0/2 | Not started | - |
 | 12. GitHub Integration | v3.0 | 0/2 | Not started | - |
 | 13. AI Scheduled Agents | v3.0 | 0/2 | Not started | - |
@@ -149,4 +150,4 @@ Phases execute in numeric order: 10 → 11 → 12 → 13 → 14
 **v3.0 Requirements:** 24 mapped (100%) - see REQUIREMENTS.md
 
 ---
-*Last updated: 2026-04-08 after v3.0 roadmap creation*
+*Last updated: 2026-04-10 after Phase 10 planning*
