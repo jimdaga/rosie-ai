@@ -147,14 +147,12 @@ class TestQueryEngineInit:
 
             assert engine.mcp_client is mock_mcp_client
 
-    def test_no_vector_store_or_conn_params(self, mock_mcp_client):
-        """QueryEngine constructor no longer accepts vector_store or conn."""
+    def test_vector_store_optional(self, mock_mcp_client):
+        """QueryEngine works without vector_store (on-demand indexing disabled)."""
         with patch('local_agent.query.engine.AnthropicVertex'):
-            # Should work with just mcp_client
             engine = QueryEngine(mock_mcp_client, project_id="test", region="us-east5")
             assert hasattr(engine, 'mcp_client')
-            assert not hasattr(engine, 'vector_store')
-            assert not hasattr(engine, 'conn')
+            assert engine.vector_store is None
 
     def test_user_name_injected_into_system_prompt(self, mock_mcp_client):
         """user_name is prepended to system prompt when provided."""
