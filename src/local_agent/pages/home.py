@@ -281,9 +281,11 @@ def _navigate_to_chat(question: str):
     st.switch_page(st.session_state["_page_chat"])
 
 
-def _navigate_to_chat_meeting(summary: str, time_str: str):
+def _navigate_to_chat_meeting(summary: str, time_str: str, date_str: str = ""):
     """Navigate to chat with a meeting summary prompt and context pill."""
-    question = f"Summarize this meeting for me: {summary}"
+    if not date_str:
+        date_str = datetime.now().strftime("%B %d, %Y")
+    question = f"Summarize this meeting for me: {summary} on {date_str}"
     st.session_state["_meeting_context"] = {
         "title": summary,
         "time": time_str,

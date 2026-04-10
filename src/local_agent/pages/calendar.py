@@ -11,9 +11,10 @@ def calendar_page():
     # Check for AI summary request via query params (from ✨ link in grid)
     summarize = st.query_params.get("summarize")
     summarize_time = st.query_params.get("time", "")
+    summarize_date = st.query_params.get("date", "")
     if summarize:
         st.query_params.clear()
-        _navigate_to_chat_meeting(summarize, summarize_time)
+        _navigate_to_chat_meeting(summarize, summarize_time, summarize_date)
         return
 
     calendar_service = st.session_state.get('_calendar_service')
@@ -161,8 +162,9 @@ def calendar_page():
                 ai_link = ""
                 if is_past:
                     time_str = format_event_time(ev)
+                    date_str = day.strftime("%B %d, %Y")
                     ai_link = (
-                        f' <a href="?summarize={quote(summary)}&time={quote(time_str)}" '
+                        f' <a href="?summarize={quote(summary)}&time={quote(time_str)}&date={quote(date_str)}" '
                         f'title="Get AI summary" style="text-decoration:none;font-size:0.9em;">✨</a>'
                     )
 
@@ -197,11 +199,14 @@ def calendar_page():
     st.link_button(":material/open_in_new: Go to Google Calendar", "https://calendar.google.com", type="tertiary")
 
 
-def _navigate_to_chat_meeting(summary: str, time_str: str):
+def _navigate_to_chat_meeting(summary: str, time_str: str, date_str: str = ""):
     """Navigate to chat with a meeting summary prompt and context pill."""
     if "messages" not in st.session_state:
         st.session_state.messages = []
-    question = f"Summarize this meeting for me: {summary}"
+    if date_str:
+        question = f"Summarize this meeting for me: {summary} on {date_str}"
+    else:
+        question = f"Summarize this meeting for me: {summary}"
     st.session_state["_meeting_context"] = {
         "title": summary,
         "time": time_str,
