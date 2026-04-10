@@ -120,6 +120,13 @@ body, h1, h2, h3, h4, h5, h6 {
 [data-testid="stSidebarNavItems"] > div > header {
     display: none;
 }
+/* Make nav separator match the greeting border style */
+[data-testid="stSidebarNavSeparator"] {
+    border-bottom: 1px solid rgba(128, 128, 128, 0.25) !important;
+    margin: 0 !important;
+    padding: 0.5rem 0 0 !important;
+}
+
 /* Push Settings section to bottom */
 [data-testid="stSidebarNavItems"] > div:last-child {
     margin-top: auto;
