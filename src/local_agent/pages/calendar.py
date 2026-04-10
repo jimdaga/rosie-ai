@@ -122,6 +122,9 @@ def calendar_page():
         grid_html += f'<div class="event-cell">{events_html}</div>'
 
     # Time rows (8am - 5pm)
+    now_utc = datetime.now(timezone.utc)
+    past_meetings = []
+
     for hour in range(8, 18):
         hour_label = f"{hour}:00" if hour <= 12 else f"{hour-12}:00p"
         if hour == 12:
@@ -129,9 +132,6 @@ def calendar_page():
         elif hour < 12:
             hour_label = f"{hour}:00a"
         grid_html += f'<div class="time-slot">{hour_label}</div>'
-
-        now_utc = datetime.now(timezone.utc)
-        past_meetings = []
 
         for day in days:
             day_events = event_grid.get(day, {}).get(hour, [])
