@@ -30,6 +30,7 @@ class QueryEngine:
         project_id: str = None,
         region: str = None,
         user_name: str = None,
+        user_email: str = None,
     ):
         """
         Initialize QueryEngine with AnthropicVertex client and MCP tool routing.
@@ -40,6 +41,7 @@ class QueryEngine:
             project_id: GCP project ID (defaults to ANTHROPIC_VERTEX_PROJECT_ID env var)
             region: GCP region (defaults to CLOUD_ML_REGION env var)
             user_name: Logged-in user's display name (injected into system prompt)
+            user_email: Logged-in user's Google email (used for Workspace MCP tools)
         """
         project_id = project_id or os.getenv("ANTHROPIC_VERTEX_PROJECT_ID", "itpc-gcp-hcm-pe-eng-claude")
         region = region or os.getenv("CLOUD_ML_REGION", "us-east5")
@@ -50,8 +52,13 @@ class QueryEngine:
         self.conversation_history: list[tuple[str, str]] = []
         self.model = os.getenv("CLAUDE_MODEL", "claude-haiku-4-5@20251001")
         self.system_prompt = SYSTEM_PROMPT
+        user_context = []
         if user_name:
-            self.system_prompt = f"The current user is {user_name}.\n\n{SYSTEM_PROMPT}"
+            user_context.append(f"The current user is {user_name}.")
+        if user_email:
+            user_context.append(f"Their Google email is {user_email}. Always use this email for Google Workspace tool calls (e.g., user_google_email parameter).")
+        if user_context:
+            self.system_prompt = " ".join(user_context) + "\n\n" + SYSTEM_PROMPT
 
         logger.info("query_engine_initialized", project_id=project_id, region=region, model=self.model)
 

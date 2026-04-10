@@ -93,6 +93,7 @@ def get_user_profile(credentials) -> dict:
         return {
             'name': info.get('name', ''),
             'given_name': info.get('given_name', ''),
+            'email': info.get('email', ''),
             'picture': info.get('picture', ''),
         }
     except Exception as e:

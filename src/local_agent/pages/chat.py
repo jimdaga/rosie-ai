@@ -36,7 +36,7 @@ def chat_page():
     mcp_client, mcp_loop = get_mcp_client(conn, vector_store)
 
     user_info = st.session_state.get('_user_info', {})
-    engine = QueryEngine(mcp_client=mcp_client, mcp_loop=mcp_loop, user_name=user_info.get('name'))
+    engine = QueryEngine(mcp_client=mcp_client, mcp_loop=mcp_loop, user_name=user_info.get('name'), user_email=user_info.get('email'))
 
     # Initialize session state for messages
     if "messages" not in st.session_state:
