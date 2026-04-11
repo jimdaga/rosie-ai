@@ -282,6 +282,11 @@ div[data-testid="stChatMessage"] > div:first-child {
     background: transparent !important;
 }
 
+/* User avatar: nudge down to align with tail curve */
+div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) > div:first-child {
+    margin-bottom: -14px !important;
+}
+
 /* --- User messages: blue bubble, right-aligned with tail --- */
 div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) {
     flex-direction: row-reverse !important;
