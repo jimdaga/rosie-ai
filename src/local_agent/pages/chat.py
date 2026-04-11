@@ -4,16 +4,17 @@ from local_agent.query import QueryEngine
 
 _ASSISTANT_AVATAR = "🤖"
 
-_THINKING_HTML = """<div class="thinking-dots"><span>.</span><span>.</span><span>.</span></div>
+_THINKING_HTML = """<div class="thinking-dots"><span>&bull;</span><span>&bull;</span><span>&bull;</span></div>
 <style>
 .thinking-dots {
     display: flex;
     align-items: center;
-    min-height: 1.8rem;
-    padding: 0.2rem 0;
+    gap: 0.15rem;
+    min-height: 1.4rem;
+    padding: 0.3rem 0;
 }
 .thinking-dots span {
-    font-size: 1.5rem; font-weight: bold; opacity: 0;
+    font-size: 1.2rem; font-weight: bold; opacity: 0;
     line-height: 1;
     animation: dot-fade 1.4s infinite;
 }
