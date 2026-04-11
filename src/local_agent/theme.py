@@ -258,7 +258,13 @@ button:hover {
 }
 
 /* ========== Section 7: Page-Specific Styles ========== */
-/* Chat page: iMessage-style bubbles */
+/* Chat page: iMessage-style bubbles with tails */
+
+/* Bubble color variables */
+:root {
+    --bubble-user: var(--primary-blue);
+    --bubble-assistant: #1F2733;
+}
 
 /* Strip default chat message chrome */
 div[data-testid="stChatMessage"] {
@@ -267,6 +273,7 @@ div[data-testid="stChatMessage"] {
     box-shadow: none !important;
     gap: 0.5rem !important;
     padding: 0.15rem 0 !important;
+    overflow: visible !important;
 }
 
 /* Avatar: pin to bottom of bubble */
@@ -275,17 +282,44 @@ div[data-testid="stChatMessage"] > div:first-child {
     background: transparent !important;
 }
 
-/* --- User messages: blue bubble, right-aligned --- */
+/* --- User messages: blue bubble, right-aligned with tail --- */
 div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) {
     flex-direction: row-reverse !important;
 }
 
 div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) > div:last-child {
-    background: var(--primary-blue) !important;
-    border-radius: 18px 18px 4px 18px !important;
+    background: var(--bubble-user) !important;
+    border-radius: 18px 18px 0 18px !important;
     padding: 0.6rem 1rem !important;
     max-width: 75% !important;
     margin-left: auto !important;
+    margin-right: 8px !important;
+    position: relative !important;
+    overflow: visible !important;
+}
+
+/* User tail: bubble-colored extension */
+div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) > div:last-child::before {
+    content: '' !important;
+    position: absolute !important;
+    bottom: 0 !important;
+    right: -8px !important;
+    width: 20px !important;
+    height: 20px !important;
+    background: var(--bubble-user) !important;
+    border-bottom-left-radius: 16px !important;
+}
+
+/* User tail: background mask that carves the curve */
+div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) > div:last-child::after {
+    content: '' !important;
+    position: absolute !important;
+    bottom: 0 !important;
+    right: -16px !important;
+    width: 16px !important;
+    height: 20px !important;
+    background: var(--background-color, #151921) !important;
+    border-bottom-left-radius: 12px !important;
 }
 
 div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) > div:last-child p,
@@ -295,12 +329,39 @@ div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) >
     color: #ffffff !important;
 }
 
-/* --- Assistant messages: dark bubble, left-aligned --- */
+/* --- Assistant messages: dark bubble, left-aligned with tail --- */
 div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from assistant"]) > div:last-child {
-    background: rgba(128, 128, 128, 0.1) !important;
-    border-radius: 18px 18px 18px 4px !important;
+    background: var(--bubble-assistant) !important;
+    border-radius: 18px 18px 18px 0 !important;
     padding: 0.6rem 1rem !important;
     max-width: 85% !important;
+    margin-left: 8px !important;
+    position: relative !important;
+    overflow: visible !important;
+}
+
+/* Assistant tail: bubble-colored extension */
+div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from assistant"]) > div:last-child::before {
+    content: '' !important;
+    position: absolute !important;
+    bottom: 0 !important;
+    left: -8px !important;
+    width: 20px !important;
+    height: 20px !important;
+    background: var(--bubble-assistant) !important;
+    border-bottom-right-radius: 16px !important;
+}
+
+/* Assistant tail: background mask that carves the curve */
+div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from assistant"]) > div:last-child::after {
+    content: '' !important;
+    position: absolute !important;
+    bottom: 0 !important;
+    left: -16px !important;
+    width: 16px !important;
+    height: 20px !important;
+    background: var(--background-color, #151921) !important;
+    border-bottom-right-radius: 12px !important;
 }
 
 /* Code blocks inside assistant bubbles — slightly darker inset */
