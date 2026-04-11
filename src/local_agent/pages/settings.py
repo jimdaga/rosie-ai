@@ -29,6 +29,37 @@ def _render_status_badge(service: str, conn):
     )
 
 
+def _render_mcp_card(name: str, tool_count: int, detail: str = ""):
+    """Render a styled MCP server status card."""
+    detail_text = detail or f"{tool_count} tools available"
+    st.markdown(
+        f'<div class="mcp-server-card">'
+        f'<div class="mcp-server-header">'
+        f'<span class="mcp-dot active"></span>'
+        f'<span class="mcp-name">{name}</span>'
+        f'<span class="mcp-badge active">Active</span>'
+        f'</div>'
+        f'<div class="mcp-server-detail">{detail_text}</div>'
+        f'</div>',
+        unsafe_allow_html=True
+    )
+
+
+def _render_mcp_card_inactive(name: str, detail: str = ""):
+    """Render a styled MCP server card in inactive state."""
+    st.markdown(
+        f'<div class="mcp-server-card inactive">'
+        f'<div class="mcp-server-header">'
+        f'<span class="mcp-dot inactive"></span>'
+        f'<span class="mcp-name">{name}</span>'
+        f'<span class="mcp-badge inactive">Inactive</span>'
+        f'</div>'
+        f'<div class="mcp-server-detail">{detail}</div>'
+        f'</div>',
+        unsafe_allow_html=True
+    )
+
+
 def settings_page():
     """Render settings page with 5-tab layout."""
     st.title("Settings")
@@ -50,14 +81,18 @@ def settings_page():
     conn, _calendar_service = get_services()
     mcp_client, _loop = get_mcp_client(conn, vector_store)
 
-    # Create 5 tabs
+    # Create 5 tabs with Material icons (consistent with sidebar nav)
     tab1, tab2, tab3, tab4, tab5 = st.tabs([
-        "👤 User", "⚙️ General", "🎫 Jira", "🐙 GitHub", "🔵 Google"
+        ":material/person: User",
+        ":material/tune: General",
+        ":material/work: Jira",
+        ":material/code: GitHub",
+        ":material/cloud: Google"
     ])
 
     # --- Tab 1: User Preferences ---
     with tab1:
-        st.subheader("User Preferences")
+        st.markdown("<div class='section-divider'>Preferences</div>", unsafe_allow_html=True)
 
         # Timezone picker
         current_tz = str(get_user_timezone())
@@ -78,18 +113,17 @@ def settings_page():
             current_idx = 0
 
         selected_tz = st.selectbox(
-            "Your timezone (used for calendar day boundaries)",
+            "Timezone",
             options=tz_options,
             index=current_idx,
             key="tz_select",
+            help="Used for calendar day boundaries and scheduling"
         )
         if selected_tz != current_tz:
             set_user_timezone(selected_tz)
             st.success(f"Timezone updated to {selected_tz}")
             st.cache_resource.clear()
             st.rerun()
-
-        st.divider()
 
         # Dark mode toggle
         _config_path = Path(__file__).parents[3] / ".streamlit" / "config.toml"
@@ -113,44 +147,61 @@ def settings_page():
             _config_path.write_text(toml.dumps(config))
             st.info("Switched to light mode. Refresh the page to apply.")
 
-        st.divider()
+        st.markdown("<div class='section-divider'>Chat Personality</div>", unsafe_allow_html=True)
 
-        # Personality text area
+        st.markdown(
+            "<p style='font-size: 0.85rem; opacity: 0.5; margin-bottom: 0.75rem;'>"
+            "Customize how Rosie responds &mdash; tone, style, and focus areas.</p>",
+            unsafe_allow_html=True
+        )
+
         personality_text = st.text_area(
-            "Chat Personality — Customize how Rosie responds to you",
+            "Chat Personality",
             value=get_personality_text(),
             height=120,
-            key="personality_text"
+            key="personality_text",
+            label_visibility="collapsed"
         )
-        if st.button("Save Personality", key="save_personality"):
+        if st.button("Save Personality", key="save_personality", type="primary"):
             set_personality_text(st.session_state.personality_text)
             st.success("Personality saved")
 
     # --- Tab 2: General (System Status) ---
     with tab2:
-        st.subheader("System Status")
+        st.markdown("<div class='section-divider'>MCP Servers</div>", unsafe_allow_html=True)
 
-        # Rosie MCP server status (filter out gmail/calendar servers)
-        st.markdown("**Rosie MCP Servers**")
         servers = mcp_client.connected_servers
-        rosie_servers = [s for s in servers if 'gmail' not in s.lower() and 'calendar' not in s.lower()]
+        # Show non-Google servers here (Google workspace MCP shown on Google tab)
+        rosie_servers = [s for s in servers if s != 'google-workspace']
+
         if rosie_servers:
             for name in rosie_servers:
-                st.success(f":material/check_circle: **{name}** — connected")
+                tools = mcp_client._server_tools.get(name, [])
+                _render_mcp_card(name, len(tools))
         else:
-            st.warning("No Rosie MCP servers connected")
+            st.markdown(
+                '<div class="mcp-empty">No MCP servers connected</div>',
+                unsafe_allow_html=True
+            )
 
-        st.divider()
+        st.markdown("<div class='section-divider'>Knowledge Base</div>", unsafe_allow_html=True)
 
-        # Knowledge Base stats
-        st.markdown("**Knowledge Base**")
         vector_count = vector_store.count()
-        st.metric("Indexed Chunks", vector_count)
+        st.markdown(
+            f'<div class="metric-row">'
+            f'<span class="metric-label">Indexed chunks</span>'
+            f'<span class="metric-value">{vector_count:,}</span>'
+            f'</div>',
+            unsafe_allow_html=True
+        )
 
     # --- Tab 3: Jira Integration ---
     with tab3:
-        st.subheader("Jira Integration")
-        _render_status_badge("jira", conn)
+        _col_title, _col_badge = st.columns([3, 1])
+        with _col_title:
+            st.markdown("<div class='section-divider'>Connection</div>", unsafe_allow_html=True)
+        with _col_badge:
+            _render_status_badge("jira", conn)
 
         # Enable/disable toggle
         jira_enabled = st.toggle(
@@ -163,6 +214,8 @@ def settings_page():
 
         # Load existing credential
         existing_jira = get_credential(conn, "jira")
+
+        st.markdown("<div class='section-divider'>Credentials</div>", unsafe_allow_html=True)
 
         # Form inputs
         server_url = st.text_input(
@@ -204,7 +257,7 @@ def settings_page():
         )
 
         # Save & Test button
-        if st.button("Save & Test Connection", key="jira_save_test", disabled=not jira_enabled):
+        if st.button("Save & Test Connection", key="jira_save_test", disabled=not jira_enabled, type="primary"):
             email_val = st.session_state.jira_email
             token_val = st.session_state.jira_token
             server_val = st.session_state.jira_server_url
@@ -225,14 +278,17 @@ def settings_page():
             # Test connection
             try:
                 display_name = test_jira_connection(email_val, token_val, server_val)
-                st.success(f"✓ Connected as {display_name}")
+                st.success(f"Connected as {display_name}")
             except Exception as e:
-                st.error(f"⚠ Saved, but connection failed: {e}")
+                st.error(f"Saved, but connection failed: {e}")
 
     # --- Tab 4: GitHub Integration ---
     with tab4:
-        st.subheader("GitHub Integration")
-        _render_status_badge("github", conn)
+        _col_title_gh, _col_badge_gh = st.columns([3, 1])
+        with _col_title_gh:
+            st.markdown("<div class='section-divider'>Connection</div>", unsafe_allow_html=True)
+        with _col_badge_gh:
+            _render_status_badge("github", conn)
 
         # Enable/disable toggle
         github_enabled = st.toggle(
@@ -245,6 +301,8 @@ def settings_page():
 
         # Load existing credential
         existing_gh = get_credential(conn, "github")
+
+        st.markdown("<div class='section-divider'>Credentials</div>", unsafe_allow_html=True)
 
         # PAT input with masked display hint
         pat_help = "Generate at https://github.com/settings/tokens"
@@ -271,7 +329,7 @@ def settings_page():
         )
 
         # Save & Test button
-        if st.button("Save & Test Connection", key="github_save_test", disabled=not github_enabled):
+        if st.button("Save & Test Connection", key="github_save_test", disabled=not github_enabled, type="primary"):
             pat_val = st.session_state.github_pat
             repos_val = st.session_state.github_repos
 
@@ -288,39 +346,70 @@ def settings_page():
             # Test connection
             try:
                 result = test_github_connection(pat_val)
-                st.success(f"✓ Connected as {result['username']}")
+                st.success(f"Connected as {result['username']}")
             except Exception as e:
-                st.error(f"⚠ Saved, but connection failed: {e}")
+                st.error(f"Saved, but connection failed: {e}")
 
     # --- Tab 5: Google ---
     with tab5:
-        st.subheader("Google Integration")
+        st.markdown("<div class='section-divider'>Account</div>", unsafe_allow_html=True)
 
-        # OAuth status
+        # OAuth status — show user email
         user_info = st.session_state.get('_user_info', {})
-        if user_info:
-            st.success(f"✓ Connected via OAuth as {user_info.get('email', 'Unknown')}")
+        user_email = user_info.get('email', '')
+        if user_email:
+            photo_url = user_info.get('picture', '')
+            photo_html = (
+                f'<img src="{photo_url}" width="28" height="28" '
+                f'style="border-radius: 50%; border: 2px solid rgba(76, 175, 125, 0.4);">'
+            ) if photo_url else ''
+            st.markdown(
+                f'<div class="oauth-card">'
+                f'<span class="mcp-dot active"></span>'
+                f'{photo_html}'
+                f'<span class="oauth-email">{user_email}</span>'
+                f'<span class="mcp-badge active">Authenticated</span>'
+                f'</div>',
+                unsafe_allow_html=True
+            )
         else:
-            st.info("Google OAuth managed externally")
+            st.markdown(
+                '<div class="oauth-card inactive">'
+                '<span class="mcp-dot inactive"></span>'
+                '<span class="oauth-label">Google OAuth not connected</span>'
+                '</div>',
+                unsafe_allow_html=True
+            )
 
-        st.divider()
+        st.markdown("<div class='section-divider'>Workspace MCP</div>", unsafe_allow_html=True)
 
-        # Gmail MCP server status
-        st.markdown("**Gmail MCP Server**")
-        gmail_servers = [s for s in mcp_client.connected_servers if 'gmail' in s.lower()]
-        if gmail_servers:
-            for name in gmail_servers:
-                st.success(f":material/check_circle: **{name}** — connected")
+        # Single google-workspace MCP — provides Gmail, Calendar, Docs
+        servers = mcp_client.connected_servers
+        gws_connected = 'google-workspace' in servers
+
+        if gws_connected:
+            tools = mcp_client._server_tools.get('google-workspace', [])
+            _render_mcp_card('google-workspace', len(tools))
+
+            # Show capability chips for the services this MCP provides
+            st.markdown(
+                '<div class="capability-chips">'
+                '<span class="capability-chip">Gmail</span>'
+                '<span class="capability-chip">Calendar</span>'
+                '<span class="capability-chip">Docs</span>'
+                '</div>',
+                unsafe_allow_html=True
+            )
         else:
-            st.warning("No Gmail MCP server connected")
+            _render_mcp_card_inactive(
+                'google-workspace',
+                'Requires Google OAuth credentials to activate'
+            )
 
-        st.divider()
-
-        # Calendar MCP server status
-        st.markdown("**Calendar MCP Server**")
-        cal_servers = [s for s in mcp_client.connected_servers if 'calendar' in s.lower()]
-        if cal_servers:
-            for name in cal_servers:
-                st.success(f":material/check_circle: **{name}** — connected")
-        else:
-            st.warning("No Calendar MCP server connected")
+        st.markdown(
+            "<p style='font-size: 0.8rem; opacity: 0.4; margin-top: 1rem;'>"
+            "Powered by <a href='https://github.com/taylorwilsdon/google_workspace_mcp' "
+            "target='_blank' style='color: var(--accent-teal); opacity: 0.7;'>"
+            "google_workspace_mcp</a></p>",
+            unsafe_allow_html=True
+        )

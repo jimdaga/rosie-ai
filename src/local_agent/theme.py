@@ -491,5 +491,169 @@ div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid=
     transform: scale(1.05);
     pointer-events: auto;
 }
+
+/* ========== Section 11: Settings Page ========== */
+/* Tab bar — clear navigation with active indicator */
+[data-baseweb="tab-list"] {
+    gap: 0 !important;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.15) !important;
+    background: transparent !important;
+}
+
+[data-baseweb="tab"] {
+    font-size: 0.85rem !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.02em;
+    padding: 0.75rem 1.5rem !important;
+    color: rgba(232, 232, 232, 0.4) !important;
+    border-bottom: 2px solid transparent !important;
+    margin-bottom: -1px !important;
+    transition: all 150ms ease !important;
+    background: transparent !important;
+}
+
+[data-baseweb="tab"]:hover {
+    color: rgba(232, 232, 232, 0.75) !important;
+    background: rgba(128, 128, 128, 0.06) !important;
+}
+
+[data-baseweb="tab"][aria-selected="true"] {
+    color: var(--accent-teal) !important;
+    border-bottom-color: var(--accent-teal) !important;
+    font-weight: 600 !important;
+}
+
+/* Hide default Streamlit tab highlight bar */
+[data-baseweb="tab-highlight"] {
+    display: none !important;
+}
+
+/* MCP Server Cards */
+.mcp-server-card {
+    background: rgba(128, 128, 128, 0.05);
+    border: 1px solid rgba(128, 128, 128, 0.12);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    margin-bottom: 0.5rem;
+    transition: border-color var(--transition-smooth);
+}
+
+.mcp-server-card:hover {
+    border-color: rgba(128, 128, 128, 0.25);
+}
+
+.mcp-server-card.inactive {
+    opacity: 0.6;
+}
+
+.mcp-server-header {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.mcp-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.mcp-dot.active {
+    background: var(--success-green);
+    box-shadow: 0 0 6px rgba(76, 175, 125, 0.4);
+}
+
+.mcp-dot.inactive {
+    background: rgba(128, 128, 128, 0.35);
+}
+
+.mcp-name {
+    font-weight: 600;
+    font-size: 0.9rem;
+    flex: 1;
+}
+
+.mcp-badge {
+    font-size: 0.72rem;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.mcp-badge.active {
+    background: rgba(76, 175, 125, 0.12);
+    color: var(--success-green);
+    border: 1px solid rgba(76, 175, 125, 0.3);
+}
+
+.mcp-badge.inactive {
+    background: rgba(128, 128, 128, 0.1);
+    color: rgba(128, 128, 128, 0.6);
+    border: 1px solid rgba(128, 128, 128, 0.2);
+}
+
+.mcp-server-detail {
+    font-size: 0.8rem;
+    opacity: 0.45;
+    margin-top: 0.3rem;
+    padding-left: 1.15rem;
+}
+
+.mcp-empty {
+    text-align: center;
+    padding: 1.5rem;
+    color: rgba(128, 128, 128, 0.45);
+    font-size: 0.85rem;
+}
+
+/* Google Workspace capability chips */
+.capability-chips {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    padding-left: 1.15rem;
+    flex-wrap: wrap;
+}
+
+.capability-chip {
+    font-size: 0.72rem;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    background: rgba(59, 107, 165, 0.1);
+    color: var(--accent-teal);
+    border: 1px solid rgba(59, 107, 165, 0.2);
+    font-weight: 500;
+    letter-spacing: 0.02em;
+}
+
+/* OAuth card */
+.oauth-card {
+    background: rgba(76, 175, 125, 0.06);
+    border: 1px solid rgba(76, 175, 125, 0.15);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.oauth-card.inactive {
+    background: rgba(128, 128, 128, 0.05);
+    border-color: rgba(128, 128, 128, 0.12);
+}
+
+.oauth-label {
+    font-size: 0.85rem;
+    opacity: 0.5;
+}
+
+.oauth-email {
+    font-weight: 600;
+    font-size: 0.9rem;
+    flex: 1;
+}
 </style>
 """

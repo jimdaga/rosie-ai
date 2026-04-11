@@ -113,18 +113,18 @@ def test_settings_page_has_all_required_imports():
 
 
 def test_settings_page_has_tabs():
-    """Test that settings_page uses st.tabs with 5 tabs."""
+    """Test that settings_page uses st.tabs with 5 Material icon tabs."""
     from local_agent.pages.settings import settings_page
     import inspect
 
     source = inspect.getsource(settings_page)
 
     assert "st.tabs" in source
-    assert "👤 User" in source
-    assert "⚙️ General" in source
-    assert "🎫 Jira" in source
-    assert "🐙 GitHub" in source
-    assert "🔵 Google" in source
+    assert ":material/person: User" in source
+    assert ":material/tune: General" in source
+    assert ":material/work: Jira" in source
+    assert ":material/code: GitHub" in source
+    assert ":material/cloud: Google" in source
 
 
 def test_settings_page_no_st_form():
