@@ -238,19 +238,36 @@ def _render_detail_panel(conn, task: dict):
         if secondary_refs:
             st.caption(f"Also mentioned in: {', '.join(secondary_refs)}")
 
-    # Editable title + priority on one row
-    with st.form("edit_task_form"):
-        _title_col, _pri_col = st.columns([3, 1])
-        with _title_col:
+    # Title as header with inline edit toggle
+    edit_key = f"_editing_task_{task['id']}"
+    is_editing = st.session_state.get(edit_key, False)
+
+    if is_editing:
+        with st.form("edit_task_form"):
             new_title = st.text_input("Title", value=task['title'], label_visibility="collapsed")
-        with _pri_col:
             priority_options = ["high", "medium", "low"]
             current_idx = priority_options.index(task['priority'])
             new_priority = st.selectbox("Priority", priority_options, index=current_idx, label_visibility="collapsed", format_func=lambda p: _PRIORITY_LABELS[p])
-
-        if st.form_submit_button("Save", use_container_width=True) and new_title:
-            update_todo(conn, task['id'], title=new_title, priority=new_priority)
-            st.rerun()
+            col_save, col_cancel = st.columns(2)
+            with col_save:
+                if st.form_submit_button(":material/check: Save", use_container_width=True, type="primary") and new_title:
+                    update_todo(conn, task['id'], title=new_title, priority=new_priority)
+                    st.session_state[edit_key] = False
+                    st.rerun()
+            with col_cancel:
+                if st.form_submit_button(":material/close: Cancel", use_container_width=True):
+                    st.session_state[edit_key] = False
+                    st.rerun()
+    else:
+        _title_col, _edit_col = st.columns([20, 1], vertical_alignment="center")
+        with _title_col:
+            priority_colors = {"high": "red", "medium": "orange", "low": "gray"}
+            p_color = priority_colors.get(task['priority'], 'gray')
+            st.markdown(f"### :{p_color}[{task['priority'][0].upper()}] {task['title']}")
+        with _edit_col:
+            if st.button(":material/edit:", key="edit_title_btn", type="tertiary"):
+                st.session_state[edit_key] = True
+                st.rerun()
 
     # Action buttons — transitions depend on current status
     status = task['status']
