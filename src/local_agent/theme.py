@@ -284,7 +284,7 @@ div[data-testid="stChatMessage"] > div:first-child {
 
 /* User avatar: nudge down to align with tail curve */
 div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) > div:first-child {
-    margin-bottom: -14px !important;
+    margin-bottom: -24px !important;
 }
 
 /* --- User messages: blue bubble, right-aligned with tail --- */
