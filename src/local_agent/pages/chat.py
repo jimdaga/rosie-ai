@@ -1,8 +1,9 @@
 """Chat page with AI assistant."""
 import streamlit as st
+from pathlib import Path
 from local_agent.query import QueryEngine
 
-_ASSISTANT_AVATAR = "🤖"
+_ASSISTANT_AVATAR = str(Path(__file__).parent.parent / "assets" / "rosie.webp")
 
 _THINKING_HTML = """<div class="thinking-dots"><span>.</span><span>.</span><span>.</span></div>
 <style>
@@ -22,7 +23,7 @@ _THINKING_HTML = """<div class="thinking-dots"><span>.</span><span>.</span><span
 def _get_user_avatar():
     """Get user avatar — Google profile photo if available, fallback to emoji."""
     user_info = st.session_state.get('_user_info', {})
-    return user_info.get('picture') or "👤"
+    return user_info.get('picture') or ":material/person:"
 
 
 def chat_page():
