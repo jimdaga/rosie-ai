@@ -18,6 +18,40 @@ CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly'
 PROFILE_SCOPE = 'https://www.googleapis.com/auth/userinfo.profile'
 
 
+def has_valid_credentials(token_path: Path) -> bool:
+    """Check if a valid (or refreshable) token exists without triggering browser flow.
+
+    Args:
+        token_path: Path to token.json
+
+    Returns:
+        True if valid or refreshable credentials exist on disk
+    """
+    if not token_path.exists():
+        return False
+    try:
+        creds = Credentials.from_authorized_user_file(str(token_path), SCOPES)
+        if creds.valid:
+            return True
+        if creds.expired and creds.refresh_token:
+            creds.refresh(Request())
+            token_path.write_text(creds.to_json())
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def clear_credentials(token_path: Path) -> None:
+    """Remove stored credentials to log the user out.
+
+    Args:
+        token_path: Path to token.json
+    """
+    if token_path.exists():
+        token_path.unlink()
+
+
 def get_credentials(
     client_secrets_path: Path,
     token_path: Path,
