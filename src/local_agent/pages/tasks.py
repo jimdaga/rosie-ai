@@ -23,7 +23,7 @@ def _render_suggestions_section(conn):
     if not pending:
         return  # Section completely hidden when no suggestions
 
-    st.subheader(f"Suggestions ({len(pending)})")
+    st.markdown(f"<div class='section-divider'>Suggestions ({len(pending)})</div>", unsafe_allow_html=True)
     st.caption("Review these task suggestions from your emails and docs")
 
     for suggestion in pending:
@@ -75,7 +75,11 @@ def tasks_page():
         _render_suggestions_section(conn)
 
         # Filter tabs
-        tab_pending, tab_completed, tab_all = st.tabs(["Pending", "Completed", "All"])
+        tab_pending, tab_completed, tab_all = st.tabs([
+            ":material/pending: Pending",
+            ":material/check_circle: Completed",
+            ":material/list: All"
+        ])
 
         with tab_pending:
             pending_todos = db_list_todos(conn, status="pending")
@@ -90,8 +94,7 @@ def tasks_page():
             _render_task_list(all_todos, conn, "all")
 
         # Quick add at bottom
-        st.divider()
-        st.markdown("**New Task**")
+        st.markdown("<div class='section-divider'>New Task</div>", unsafe_allow_html=True)
         with st.form("add_task_form", clear_on_submit=True, border=False):
             new_task = st.text_input(
                 "Title", label_visibility="collapsed",
@@ -135,7 +138,7 @@ def _render_task_list(todos: list[dict], conn, filter_name: str):
         priority_colors = {"high": "red", "medium": "orange", "low": "gray"}
         color = priority_colors.get(todo['priority'], 'gray')
         priority_letter = todo['priority'][0].upper()
-        robot_emoji = "🤖 " if todo['source'] == 'ai' else ""
+        robot_emoji = ":material/smart_toy: " if todo['source'] == 'ai' else ""
 
         # Colored priority badge + task title (matches dashboard style)
         if todo['status'] == 'done':
@@ -160,9 +163,9 @@ def _render_detail_panel(conn, task: dict):
     else:
         source_url = get_source_url(task)
         if source_url:
-            source_label = f"[🤖 AI-extracted]({source_url}) · {humanize.naturaldate(created_dt)}"
+            source_label = f"[:material/smart_toy: AI-extracted]({source_url}) · {humanize.naturaldate(created_dt)}"
         else:
-            source_label = f"🤖 AI-extracted · {humanize.naturaldate(created_dt)}"
+            source_label = f":material/smart_toy: AI-extracted · {humanize.naturaldate(created_dt)}"
     st.caption(source_label)
 
     # Multi-source provenance: check if source_doc_id contains comma-separated values
