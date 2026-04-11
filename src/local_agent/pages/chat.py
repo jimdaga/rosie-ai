@@ -1,9 +1,8 @@
 """Chat page with AI assistant."""
 import streamlit as st
-from pathlib import Path
 from local_agent.query import QueryEngine
 
-_ASSISTANT_AVATAR = str(Path(__file__).parent.parent / "assets" / "rosie.webp")
+_ASSISTANT_AVATAR = "🤖"
 
 _THINKING_HTML = """<div class="thinking-dots"><span>.</span><span>.</span><span>.</span></div>
 <style>
