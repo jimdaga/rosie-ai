@@ -258,10 +258,60 @@ button:hover {
 }
 
 /* ========== Section 7: Page-Specific Styles ========== */
-/* Chat page: Assistant avatar — subtle contrast background */
-div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from assistant"]) > div:first-child {
-    background-color: rgba(128, 128, 128, 0.15) !important;
-    border-radius: 0.5rem;
+/* Chat page: iMessage-style bubbles */
+
+/* Strip default chat message chrome */
+div[data-testid="stChatMessage"] {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    gap: 0.5rem !important;
+    padding: 0.15rem 0 !important;
+}
+
+/* Avatar: pin to bottom of bubble */
+div[data-testid="stChatMessage"] > div:first-child {
+    align-self: flex-end !important;
+    background: transparent !important;
+}
+
+/* --- User messages: blue bubble, right-aligned --- */
+div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) {
+    flex-direction: row-reverse !important;
+}
+
+div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) > div:last-child {
+    background: var(--primary-blue) !important;
+    border-radius: 18px 18px 4px 18px !important;
+    padding: 0.6rem 1rem !important;
+    max-width: 75% !important;
+    margin-left: auto !important;
+}
+
+div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) > div:last-child p,
+div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) > div:last-child li,
+div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) > div:last-child span,
+div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) > div:last-child a {
+    color: #ffffff !important;
+}
+
+/* --- Assistant messages: dark bubble, left-aligned --- */
+div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from assistant"]) > div:last-child {
+    background: rgba(128, 128, 128, 0.1) !important;
+    border-radius: 18px 18px 18px 4px !important;
+    padding: 0.6rem 1rem !important;
+    max-width: 85% !important;
+}
+
+/* Code blocks inside assistant bubbles — slightly darker inset */
+div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from assistant"]) pre {
+    background: rgba(0, 0, 0, 0.2) !important;
+    border-radius: 8px !important;
+}
+
+/* Meeting context pill floats above user bubble */
+div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) .meeting-pill {
+    margin-bottom: 0.4rem;
 }
 
 /* Tasks page: Compact task list styling */
