@@ -11,7 +11,8 @@ _THINKING_HTML = """<div class="thinking-dots"><span>&bull;</span><span>&bull;</
     align-items: center;
     gap: 0.15rem;
     min-height: 1.4rem;
-    padding: 0.3rem 0;
+    padding: 0.3rem 0 0.6rem 0;
+    margin-bottom: 0.25rem;
 }
 .thinking-dots span {
     font-size: 1.2rem; font-weight: bold; opacity: 0;
