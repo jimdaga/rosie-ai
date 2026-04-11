@@ -87,7 +87,8 @@ def tasks_page():
 
         with tab_completed:
             completed_todos = db_list_todos(conn, status="done")
-            _render_task_list(completed_todos, conn, "completed")
+            with st.container(height=400, border=False):
+                _render_completed_list(completed_todos, conn)
 
         with tab_all:
             all_todos = db_list_todos(conn)
@@ -150,6 +151,52 @@ def _render_task_list(todos: list[dict], conn, filter_name: str):
         button_type = "primary" if is_selected else "secondary"
 
         if st.button(label, key=f"task_{filter_name}_{todo['id']}", use_container_width=True, type=button_type):
+            st.session_state.selected_task_id = todo['id']
+            st.rerun()
+
+
+def _render_completed_list(todos: list[dict], conn):
+    """Render completed tasks grouped by completion date, last 7 days only."""
+    if not todos:
+        st.info("No completed tasks yet.")
+        return
+
+    from datetime import timedelta
+    cutoff = datetime.now() - timedelta(days=7)
+    cutoff_ts = cutoff.timestamp()
+
+    # Filter to last 7 days and group by date
+    recent = [t for t in todos if t.get('completed_at') and t['completed_at'] >= cutoff_ts]
+
+    if not recent:
+        st.info("No tasks completed in the last 7 days.")
+        return
+
+    # Sort by completed_at descending
+    recent.sort(key=lambda t: t['completed_at'], reverse=True)
+
+    current_date = None
+    for todo in recent:
+        completed_dt = datetime.fromtimestamp(todo['completed_at'])
+        task_date = completed_dt.strftime("%a %b %-d")
+
+        if task_date != current_date:
+            current_date = task_date
+            st.markdown(
+                f"<div class='section-divider'>{task_date}</div>",
+                unsafe_allow_html=True
+            )
+
+        priority_colors = {"high": "red", "medium": "orange", "low": "gray"}
+        color = priority_colors.get(todo['priority'], 'gray')
+        priority_letter = todo['priority'][0].upper()
+        robot_emoji = ":material/smart_toy: " if todo['source'] == 'ai' else ""
+        label = f":{color}[**{priority_letter}**] &nbsp; {robot_emoji}~~{todo['title']}~~"
+
+        is_selected = st.session_state.selected_task_id == todo['id']
+        button_type = "primary" if is_selected else "secondary"
+
+        if st.button(label, key=f"task_completed_{todo['id']}", use_container_width=True, type=button_type):
             st.session_state.selected_task_id = todo['id']
             st.rerun()
 
