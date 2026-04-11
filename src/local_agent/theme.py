@@ -277,13 +277,13 @@ div[data-testid="stChatMessage"] {
 }
 
 /* Avatar: pin to bottom of bubble */
-div[data-testid="stChatMessage"] > div:first-child {
+div[data-testid="stChatMessage"] > :first-child {
     align-self: flex-end !important;
     background: transparent !important;
 }
 
-/* User avatar: nudge down to align with tail curve */
-div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) > div:first-child {
+/* User avatar: nudge down to align with tail curve (IMG element, not div) */
+div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) > :first-child {
     transform: translateY(10px) !important;
 }
 
