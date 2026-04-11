@@ -282,6 +282,13 @@ div[data-testid="stChatMessage"] > :first-child {
     background: transparent !important;
 }
 
+/* Assistant avatar: match user avatar size */
+div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from assistant"]) > :first-child {
+    font-size: 1.75rem !important;
+    width: 2.25rem !important;
+    height: 2.25rem !important;
+}
+
 /* User avatar: nudge down to align with tail curve (IMG element, not div) */
 div[data-testid="stChatMessage"]:has(div[aria-label="Chat message from user"]) > :first-child {
     transform: translateY(4px) !important;
