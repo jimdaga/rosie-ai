@@ -153,3 +153,31 @@ def init_schema(conn: sqlite3.Connection) -> None:
         """)
         conn.execute("PRAGMA user_version = 5")
         conn.commit()
+
+    # Version 5 -> 6: Add 'in_progress' status to todos
+    if current_version < 6:
+        # SQLite doesn't support ALTER CHECK, so recreate the table
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS todos_new (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'in_progress', 'done')),
+                priority TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('high', 'medium', 'low')),
+                source TEXT NOT NULL CHECK (source IN ('user', 'ai')),
+                source_ref TEXT,
+                source_doc_id TEXT,
+                created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
+                completed_at INTEGER,
+                event_id TEXT
+            );
+
+            INSERT INTO todos_new (id, title, status, priority, source, source_ref, source_doc_id, created_at, completed_at, event_id)
+                SELECT id, title, status, priority, source, source_ref, source_doc_id, created_at, completed_at, event_id FROM todos;
+
+            DROP TABLE todos;
+            ALTER TABLE todos_new RENAME TO todos;
+
+            CREATE INDEX IF NOT EXISTS idx_todos_status ON todos(status, priority);
+        """)
+        conn.execute("PRAGMA user_version = 6")
+        conn.commit()

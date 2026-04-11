@@ -69,30 +69,35 @@ def tasks_page():
     with list_col:
         todo_counts = get_todo_counts(conn)
         st.title("Tasks")
-        st.caption(f"{todo_counts['pending']} pending · {todo_counts['done']} completed")
+        in_prog = todo_counts['in_progress']
+        status_parts = [f"{todo_counts['pending']} pending"]
+        if in_prog:
+            status_parts.append(f"{in_prog} in progress")
+        status_parts.append(f"{todo_counts['done']} completed")
+        st.caption(" · ".join(status_parts))
 
         # Suggestions section (above task list)
         _render_suggestions_section(conn)
 
         # Filter tabs
-        tab_pending, tab_completed, tab_all = st.tabs([
+        tab_pending, tab_in_progress, tab_completed = st.tabs([
             ":material/pending: Pending",
+            ":material/play_circle: In Progress",
             ":material/check_circle: Completed",
-            ":material/list: All"
         ])
 
         with tab_pending:
             pending_todos = db_list_todos(conn, status="pending")
             _render_task_list(pending_todos, conn, "pending")
 
+        with tab_in_progress:
+            in_progress_todos = db_list_todos(conn, status="in_progress")
+            _render_task_list(in_progress_todos, conn, "in_progress")
+
         with tab_completed:
             completed_todos = db_list_todos(conn, status="done")
             with st.container(height=400, border=False):
                 _render_completed_list(completed_todos, conn)
-
-        with tab_all:
-            all_todos = db_list_todos(conn)
-            _render_task_list(all_todos, conn, "all")
 
         # Quick add at bottom
         st.markdown("<div class='section-divider'>New Task</div>", unsafe_allow_html=True)
@@ -129,6 +134,8 @@ def _render_task_list(todos: list[dict], conn, filter_name: str):
     if not todos:
         if filter_name == "pending":
             st.info("No pending tasks yet.")
+        elif filter_name == "in_progress":
+            st.info("No tasks in progress.")
         elif filter_name == "completed":
             st.info("No completed tasks yet.")
         else:
@@ -245,24 +252,59 @@ def _render_detail_panel(conn, task: dict):
             update_todo(conn, task['id'], title=new_title, priority=new_priority)
             st.rerun()
 
-    # Action buttons
-    col_action1, col_action2 = st.columns(2)
-    with col_action1:
-        if task['status'] == 'pending':
+    # Action buttons — transitions depend on current status
+    status = task['status']
+    if status == 'pending':
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            if st.button(":material/play_circle: Start", key="start_btn", use_container_width=True, type="primary"):
+                update_todo_status(conn, task['id'], "in_progress")
+                st.rerun()
+        with col2:
+            if st.button(":material/check_circle: Complete", key="complete_btn", use_container_width=True):
+                update_todo_status(conn, task['id'], "done")
+                st.rerun()
+        with col3:
+            with st.popover(":material/delete: Delete", use_container_width=True):
+                st.warning(f"Delete **{task['title']}**? This cannot be undone.")
+                if st.button("Yes, delete", key="confirm_delete_btn", type="primary", use_container_width=True):
+                    delete_todo(conn, task['id'])
+                    st.session_state.selected_task_id = None
+                    st.rerun()
+    elif status == 'in_progress':
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            if st.button(":material/undo: Back to Pending", key="back_pending_btn", use_container_width=True):
+                update_todo_status(conn, task['id'], "pending")
+                st.rerun()
+        with col2:
             if st.button(":material/check_circle: Complete", key="complete_btn", use_container_width=True, type="primary"):
                 update_todo_status(conn, task['id'], "done")
                 st.rerun()
-        else:
-            if st.button(":material/undo: Reopen", key="reopen_btn", use_container_width=True, type="primary"):
+        with col3:
+            with st.popover(":material/delete: Delete", use_container_width=True):
+                st.warning(f"Delete **{task['title']}**? This cannot be undone.")
+                if st.button("Yes, delete", key="confirm_delete_btn", type="primary", use_container_width=True):
+                    delete_todo(conn, task['id'])
+                    st.session_state.selected_task_id = None
+                    st.rerun()
+    else:  # done
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            if st.button(":material/undo: Reopen", key="reopen_btn", use_container_width=True):
                 update_todo_status(conn, task['id'], "pending")
                 st.rerun()
-    with col_action2:
-        with st.popover(":material/delete: Delete", use_container_width=True):
-            st.warning(f"Delete **{task['title']}**? This cannot be undone.")
-            if st.button("Yes, delete", key="confirm_delete_btn", type="primary", use_container_width=True):
-                delete_todo(conn, task['id'])
-                st.session_state.selected_task_id = None
+        with col2:
+            if st.button(":material/play_circle: Resume", key="resume_btn", use_container_width=True):
+                update_todo_status(conn, task['id'], "in_progress")
                 st.rerun()
+        with col3:
+            with st.popover(":material/delete: Delete", use_container_width=True):
+                st.warning(f"Delete **{task['title']}**? This cannot be undone.")
+                if st.button("Yes, delete", key="confirm_delete_btn", type="primary", use_container_width=True):
+                    delete_todo(conn, task['id'])
+                    st.session_state.selected_task_id = None
+                    st.rerun()
 
     # Notes
     notes = list_notes(conn, task['id'])

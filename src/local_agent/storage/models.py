@@ -176,7 +176,7 @@ def list_todos(
 
     Args:
         conn: SQLite connection
-        status: Optional status filter ('pending' or 'done')
+        status: Optional status filter ('pending', 'in_progress', or 'done')
         source: Optional source filter ('user' or 'ai')
 
     Returns:
@@ -196,10 +196,11 @@ def list_todos(
         query += " AND source = ?"
         params.append(source)
 
-    # Order: pending first, then by priority (high=1, medium=2, low=3), then newest first
+    # Order: pending first, in_progress second, done last;
+    # within each status: high > medium > low priority; newest first
     query += """
         ORDER BY
-            CASE status WHEN 'pending' THEN 0 ELSE 1 END,
+            CASE status WHEN 'pending' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END,
             CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 END,
             created_at DESC
     """
@@ -212,12 +213,12 @@ def update_todo_status(conn: sqlite3.Connection, todo_id: int, status: str) -> b
     """Update the status of a todo.
 
     When status is set to 'done', sets completed_at to current timestamp.
-    When status is set to 'pending', clears completed_at.
+    When status is set to 'pending' or 'in_progress', clears completed_at.
 
     Args:
         conn: SQLite connection
         todo_id: ID of the todo to update
-        status: New status ('pending' or 'done')
+        status: New status ('pending', 'in_progress', or 'done')
 
     Returns:
         True if todo was updated, False if todo_id does not exist
@@ -231,7 +232,7 @@ def update_todo_status(conn: sqlite3.Connection, todo_id: int, status: str) -> b
             """,
             (status, todo_id)
         )
-    else:  # status == 'pending'
+    else:  # 'pending' or 'in_progress'
         cursor = conn.execute(
             """
             UPDATE todos
@@ -267,21 +268,23 @@ def get_todo_counts(conn: sqlite3.Connection) -> dict:
         conn: SQLite connection
 
     Returns:
-        Dict with 'pending' and 'done' counts
+        Dict with 'pending', 'in_progress', and 'done' counts
     """
     cursor = conn.execute(
         """
         SELECT
             SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending,
+            SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) as in_progress,
             SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END) as done
         FROM todos
         """
     )
     row = cursor.fetchone()
-    # Handle case when table is empty (returns None, None)
+    # Handle case when table is empty (returns None, None, None)
     return {
         'pending': row[0] if row[0] is not None else 0,
-        'done': row[1] if row[1] is not None else 0
+        'in_progress': row[1] if row[1] is not None else 0,
+        'done': row[2] if row[2] is not None else 0
     }
 
 
