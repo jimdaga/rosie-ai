@@ -354,10 +354,10 @@ def settings_page():
     with tab5:
         st.markdown("<div class='section-divider'>Account</div>", unsafe_allow_html=True)
 
-        # OAuth status — show user email
+        # OAuth status — show user identity
         user_info = st.session_state.get('_user_info', {})
-        user_email = user_info.get('email', '')
-        if user_email:
+        user_display = user_info.get('email') or user_info.get('name') or user_info.get('given_name', '')
+        if user_display:
             photo_url = user_info.get('picture', '')
             photo_html = (
                 f'<img src="{photo_url}" width="28" height="28" '
@@ -367,7 +367,7 @@ def settings_page():
                 f'<div class="oauth-card">'
                 f'<span class="mcp-dot active"></span>'
                 f'{photo_html}'
-                f'<span class="oauth-email">{user_email}</span>'
+                f'<span class="oauth-email">{user_display}</span>'
                 f'<span class="mcp-badge active">Authenticated</span>'
                 f'</div>',
                 unsafe_allow_html=True
