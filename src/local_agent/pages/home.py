@@ -116,7 +116,7 @@ def home_page():
     # --- Calendar + Tasks section ---
     st.markdown("<div class='section-divider'>Today</div>", unsafe_allow_html=True)
 
-    col_cal, col_tasks = st.columns([2, 1], gap="medium")
+    col_cal, col_tasks = st.columns([3, 2], gap="medium")
 
     with col_cal:
         _render_calendar_tile()
