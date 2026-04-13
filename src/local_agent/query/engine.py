@@ -203,6 +203,8 @@ class QueryEngine:
     def _build_messages(self, question: str) -> list[dict]:
         """
         Build messages array with conversation history and current question.
+        Truncates long history entries and limits total history to stay under
+        the model's context window.
 
         Args:
             question: Current user question
@@ -212,10 +214,24 @@ class QueryEngine:
         """
         messages = []
 
-        # Add last 5 turns from conversation history
-        for user_q, assistant_a in self.conversation_history[-5:]:
-            messages.append({"role": "user", "content": user_q})
-            messages.append({"role": "assistant", "content": assistant_a})
+        # Add recent turns from conversation history, truncating long responses
+        # to prevent prompt overflow. Work backwards to prioritize recent turns.
+        max_chars_per_entry = 4000  # ~1000 tokens per entry
+        max_history_chars = 40000  # ~10K tokens total for history
+        total_chars = 0
+
+        recent_history = self.conversation_history[-5:]
+        for user_q, assistant_a in recent_history:
+            truncated_q = user_q[:max_chars_per_entry]
+            truncated_a = assistant_a[:max_chars_per_entry]
+            entry_chars = len(truncated_q) + len(truncated_a)
+
+            if total_chars + entry_chars > max_history_chars:
+                break
+
+            messages.append({"role": "user", "content": truncated_q})
+            messages.append({"role": "assistant", "content": truncated_a})
+            total_chars += entry_chars
 
         # Add current question (no context prepending - context comes from tools)
         messages.append({"role": "user", "content": question})
@@ -230,11 +246,12 @@ class QueryEngine:
             question: User question
             answer: Assistant's full response text
         """
-        self.conversation_history.append((question, answer))
+        # Truncate long answers before storing to prevent history bloat
+        self.conversation_history.append((question, answer[:8000]))
 
-        # Prune to last 50 turns to avoid unbounded growth
-        if len(self.conversation_history) > 50:
-            self.conversation_history = self.conversation_history[-50:]
+        # Prune to last 20 turns to avoid unbounded growth
+        if len(self.conversation_history) > 20:
+            self.conversation_history = self.conversation_history[-20:]
 
     def reset_history(self):
         """Clear conversation history (for session reset)."""
