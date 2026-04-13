@@ -16,20 +16,28 @@ from local_agent.storage.models import (
 @st.dialog("New Task")
 def _new_task_dialog():
     """Modal dialog for creating a new task."""
+    from datetime import date
     from local_agent.resources import get_services
     conn = get_services()[0]
 
     new_task = st.text_input("Title", placeholder="What needs to be done?", key="home_dialog_task_title")
-    new_priority = st.selectbox(
-        "Priority", ["high", "medium", "low"], index=1,
-        format_func=lambda p: _PRIORITY_LABELS[p], key="home_dialog_task_priority"
-    )
-    new_notes = st.text_area("Notes (optional)", placeholder="Add context...", key="home_dialog_task_notes", height=100)
+    new_desc = st.text_area("Description (optional)", placeholder="Add details...", key="home_dialog_task_desc", height=80)
+    _pri_col, _due_col = st.columns(2)
+    with _pri_col:
+        new_priority = st.selectbox(
+            "Priority", ["high", "medium", "low"], index=1,
+            format_func=lambda p: _PRIORITY_LABELS[p], key="home_dialog_task_priority"
+        )
+    with _due_col:
+        new_due = st.date_input("Due date", value=None, key="home_dialog_task_due", min_value=date.today())
+    new_notes = st.text_area("Notes (optional)", placeholder="Add a note...", key="home_dialog_task_notes", height=68)
 
     col1, col2 = st.columns(2)
     with col1:
         if st.button("Create", type="primary", use_container_width=True) and new_task:
-            new_id = db_create_todo(conn, title=new_task, source="user", priority=new_priority)
+            due_ts = int(datetime.combine(new_due, datetime.min.time()).timestamp()) if new_due else None
+            desc = new_desc.strip() if new_desc else None
+            new_id = db_create_todo(conn, title=new_task, source="user", priority=new_priority, due_date=due_ts, description=desc)
             if new_notes.strip():
                 add_note(conn, new_id, new_notes.strip(), author="user")
             st.rerun()

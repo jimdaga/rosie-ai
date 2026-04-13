@@ -181,3 +181,12 @@ def init_schema(conn: sqlite3.Connection) -> None:
         """)
         conn.execute("PRAGMA user_version = 6")
         conn.commit()
+
+    # Version 6 -> 7: Add due_date and description columns to todos
+    if current_version < 7:
+        conn.executescript("""
+            ALTER TABLE todos ADD COLUMN due_date INTEGER;
+            ALTER TABLE todos ADD COLUMN description TEXT;
+        """)
+        conn.execute("PRAGMA user_version = 7")
+        conn.commit()

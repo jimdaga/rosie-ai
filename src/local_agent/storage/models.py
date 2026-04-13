@@ -137,7 +137,9 @@ def create_todo(
     priority: str = 'medium',
     source_ref: str | None = None,
     source_doc_id: str | None = None,
-    event_id: str | None = None
+    event_id: str | None = None,
+    due_date: int | None = None,
+    description: str | None = None
 ) -> int:
     """Create a new todo item.
 
@@ -149,16 +151,18 @@ def create_todo(
         source_ref: Optional reference to source location (e.g., line number)
         source_doc_id: Optional document ID that generated this todo
         event_id: Optional calendar event ID to link this todo to
+        due_date: Optional due date as unix timestamp
+        description: Optional detailed description
 
     Returns:
         ID of the newly created todo
     """
     cursor = conn.execute(
         """
-        INSERT INTO todos (title, source, priority, source_ref, source_doc_id, event_id)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO todos (title, source, priority, source_ref, source_doc_id, event_id, due_date, description)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
-        (title, source, priority, source_ref, source_doc_id, event_id)
+        (title, source, priority, source_ref, source_doc_id, event_id, due_date, description)
     )
     conn.commit()
     return cursor.lastrowid
@@ -356,14 +360,19 @@ def list_notes(conn: sqlite3.Connection, todo_id: int) -> list[dict]:
     return [dict(row) for row in cursor.fetchall()]
 
 
+_SENTINEL = object()  # distinguishes "not passed" from None (clear a field)
+
+
 def update_todo(
     conn: sqlite3.Connection,
     todo_id: int,
     title: str | None = None,
     priority: str | None = None,
-    event_id: str | None = None
+    event_id: str | None = None,
+    due_date=_SENTINEL,
+    description=_SENTINEL
 ) -> bool:
-    """Update a todo's title and/or priority and/or event_id.
+    """Update a todo's fields. Pass None for due_date/description to clear them.
 
     Args:
         conn: SQLite connection
@@ -371,6 +380,8 @@ def update_todo(
         title: New title (optional)
         priority: New priority (optional)
         event_id: New calendar event ID (optional)
+        due_date: New due date as unix timestamp, or None to clear
+        description: New description text, or None to clear
 
     Returns:
         True if todo was updated, False if todo_id does not exist
@@ -390,6 +401,14 @@ def update_todo(
     if event_id is not None:
         updates.append("event_id = ?")
         params.append(event_id)
+
+    if due_date is not _SENTINEL:
+        updates.append("due_date = ?")
+        params.append(due_date)
+
+    if description is not _SENTINEL:
+        updates.append("description = ?")
+        params.append(description)
 
     # If no updates specified, return False
     if not updates:

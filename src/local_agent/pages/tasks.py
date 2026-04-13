@@ -1,6 +1,6 @@
 """Tasks page with enhanced detail view and notes."""
 import streamlit as st
-from datetime import datetime
+from datetime import datetime, date, timedelta
 import humanize
 from local_agent.storage.models import (
     get_todo_counts, list_todos as db_list_todos,
@@ -20,22 +20,48 @@ def _new_task_dialog():
     conn = get_services()[0]
 
     new_task = st.text_input("Title", placeholder="What needs to be done?", key="dialog_task_title")
-    new_priority = st.selectbox(
-        "Priority", ["high", "medium", "low"], index=1,
-        format_func=lambda p: _PRIORITY_LABELS[p], key="dialog_task_priority"
-    )
-    new_notes = st.text_area("Notes (optional)", placeholder="Add context...", key="dialog_task_notes", height=100)
+    new_desc = st.text_area("Description (optional)", placeholder="Add details...", key="dialog_task_desc", height=80)
+    _pri_col, _due_col = st.columns(2)
+    with _pri_col:
+        new_priority = st.selectbox(
+            "Priority", ["high", "medium", "low"], index=1,
+            format_func=lambda p: _PRIORITY_LABELS[p], key="dialog_task_priority"
+        )
+    with _due_col:
+        new_due = st.date_input("Due date", value=None, key="dialog_task_due", min_value=date.today())
+    new_notes = st.text_area("Notes (optional)", placeholder="Add a note...", key="dialog_task_notes", height=68)
 
     col1, col2 = st.columns(2)
     with col1:
         if st.button("Create", type="primary", use_container_width=True) and new_task:
-            new_id = db_create_todo(conn, title=new_task, source="user", priority=new_priority)
+            due_ts = int(datetime.combine(new_due, datetime.min.time()).timestamp()) if new_due else None
+            desc = new_desc.strip() if new_desc else None
+            new_id = db_create_todo(conn, title=new_task, source="user", priority=new_priority, due_date=due_ts, description=desc)
             if new_notes.strip():
                 add_note(conn, new_id, new_notes.strip(), author="user")
             st.rerun()
     with col2:
         if st.button("Cancel", use_container_width=True):
             st.rerun()
+
+
+def _due_date_badge(todo: dict) -> str:
+    """Return a due date badge string for a task, or empty if no due date."""
+    due_ts = todo.get('due_date')
+    if not due_ts or todo.get('status') == 'done':
+        return ""
+    due = date.fromtimestamp(due_ts)
+    today = date.today()
+    days_left = (due - today).days
+
+    if days_left < 0:
+        return f" :red[Overdue ({abs(days_left)}d)]"
+    elif days_left == 0:
+        return " :orange[Due today]"
+    elif days_left <= 2:
+        return f" :orange[Due in {days_left}d]"
+    else:
+        return ""
 
 
 def _render_suggestions_section(conn):
@@ -159,11 +185,12 @@ def _render_task_list(todos: list[dict], conn, filter_name: str):
         priority_letter = todo['priority'][0].upper()
         robot_emoji = ":material/smart_toy: " if todo['source'] == 'ai' else ""
 
-        # Colored priority badge + task title (matches dashboard style)
+        # Colored priority badge + task title + due date warning
+        due_badge = _due_date_badge(todo)
         if todo['status'] == 'done':
             label = f":{color}[**{priority_letter}**] &nbsp; {robot_emoji}~~{todo['title']}~~"
         else:
-            label = f":{color}[**{priority_letter}**] &nbsp; {robot_emoji}{todo['title']}"
+            label = f":{color}[**{priority_letter}**] &nbsp; {robot_emoji}{todo['title']}{due_badge}"
 
         is_selected = st.session_state.selected_task_id == todo['id']
         button_type = "primary" if is_selected else "secondary"
@@ -256,13 +283,21 @@ def _render_detail_panel(conn, task: dict):
     if is_editing:
         with st.form("edit_task_form"):
             new_title = st.text_input("Title", value=task['title'], label_visibility="collapsed")
-            priority_options = ["high", "medium", "low"]
-            current_idx = priority_options.index(task['priority'])
-            new_priority = st.selectbox("Priority", priority_options, index=current_idx, label_visibility="collapsed", format_func=lambda p: _PRIORITY_LABELS[p])
+            new_desc = st.text_area("Description", value=task.get('description') or '', placeholder="Add a description...", height=80, label_visibility="collapsed")
+            _pri_col, _due_col = st.columns(2)
+            with _pri_col:
+                priority_options = ["high", "medium", "low"]
+                current_idx = priority_options.index(task['priority'])
+                new_priority = st.selectbox("Priority", priority_options, index=current_idx, label_visibility="collapsed", format_func=lambda p: _PRIORITY_LABELS[p])
+            with _due_col:
+                current_due = date.fromtimestamp(task['due_date']) if task.get('due_date') else None
+                new_due = st.date_input("Due date", value=current_due, key="edit_due_date")
             col_save, col_cancel = st.columns(2)
             with col_save:
                 if st.form_submit_button(":material/check: Save", use_container_width=True, type="primary") and new_title:
-                    update_todo(conn, task['id'], title=new_title, priority=new_priority)
+                    due_ts = int(datetime.combine(new_due, datetime.min.time()).timestamp()) if new_due else None
+                    desc = new_desc.strip() if new_desc.strip() else None
+                    update_todo(conn, task['id'], title=new_title, priority=new_priority, due_date=due_ts, description=desc)
                     st.session_state[edit_key] = False
                     st.rerun()
             with col_cancel:
@@ -274,11 +309,22 @@ def _render_detail_panel(conn, task: dict):
         with _title_col:
             priority_colors = {"high": "red", "medium": "orange", "low": "gray"}
             p_color = priority_colors.get(task['priority'], 'gray')
+            due_badge = _due_date_badge(task)
+            due_text = ""
+            if task.get('due_date'):
+                due_date_str = date.fromtimestamp(task['due_date']).strftime("%b %-d")
+                due_text = f" · Due {due_date_str}"
             st.markdown(f"### :{p_color}[{task['priority'][0].upper()}] {task['title']}")
+            if due_badge or due_text:
+                st.caption(f":material/event:{due_text}{due_badge}")
         with _edit_col:
             if st.button(":material/edit:", key="edit_title_btn", type="tertiary"):
                 st.session_state[edit_key] = True
                 st.rerun()
+
+        # Description below title
+        if task.get('description'):
+            st.markdown(task['description'])
 
     # Action buttons — transitions depend on current status
     status = task['status']
