@@ -283,7 +283,7 @@ def _render_detail_panel(conn, task: dict):
     # Action buttons — transitions depend on current status
     status = task['status']
     if status == 'pending':
-        col1, col2, col_del = st.columns([2, 2, 1])
+        col1, col2 = st.columns(2)
         with col1:
             if st.button(":material/play_circle: Start", key="start_btn", use_container_width=True, type="primary"):
                 update_todo_status(conn, task['id'], "in_progress")
@@ -293,17 +293,17 @@ def _render_detail_panel(conn, task: dict):
                 update_todo_status(conn, task['id'], "done")
                 st.rerun()
     elif status == 'in_progress':
-        col1, col2, col_del = st.columns([2, 2, 1])
+        col1, col2 = st.columns(2)
         with col1:
-            if st.button(":material/undo: Pending", key="back_pending_btn", use_container_width=True, type="secondary"):
-                update_todo_status(conn, task['id'], "pending")
-                st.rerun()
-        with col2:
             if st.button(":material/check_circle: Complete", key="complete_btn", use_container_width=True, type="primary"):
                 update_todo_status(conn, task['id'], "done")
                 st.rerun()
+        with col2:
+            if st.button(":material/undo: Pending", key="back_pending_btn", use_container_width=True, type="secondary"):
+                update_todo_status(conn, task['id'], "pending")
+                st.rerun()
     else:  # done
-        col1, col2, col_del = st.columns([2, 2, 1])
+        col1, col2 = st.columns(2)
         with col1:
             if st.button(":material/undo: Reopen", key="reopen_btn", use_container_width=True, type="secondary"):
                 update_todo_status(conn, task['id'], "pending")
@@ -311,14 +311,6 @@ def _render_detail_panel(conn, task: dict):
         with col2:
             if st.button(":material/play_circle: Resume", key="resume_btn", use_container_width=True, type="secondary"):
                 update_todo_status(conn, task['id'], "in_progress")
-                st.rerun()
-
-    with col_del:
-        with st.popover(":material/delete:", help="Delete task"):
-            st.warning(f"Delete **{task['title']}**? This cannot be undone.")
-            if st.button("Yes, delete", key="confirm_delete_btn", type="primary", use_container_width=True):
-                delete_todo(conn, task['id'])
-                st.session_state.selected_task_id = None
                 st.rerun()
 
     # Notes
@@ -413,3 +405,12 @@ def _render_detail_panel(conn, task: dict):
                         st.caption("No upcoming events in the next 7 days.")
                 except Exception as e:
                     st.warning(f"Could not load events: {e}")
+
+    # Delete — at bottom, out of the way
+    st.markdown("")
+    with st.popover(":material/delete: Delete task", use_container_width=False):
+        st.warning(f"Delete **{task['title']}**? This cannot be undone.")
+        if st.button("Yes, delete", key="confirm_delete_btn", type="primary", use_container_width=True):
+            delete_todo(conn, task['id'])
+            st.session_state.selected_task_id = None
+            st.rerun()
