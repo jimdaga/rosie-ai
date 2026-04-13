@@ -72,5 +72,17 @@ credentials.json
 # Build artifacts
 dist/
 
-# Project-specific
-README.md
+# Planning and development docs (local only)
+.planning/
+.planning/**
+.superpowers/
+docs/superpowers/
+
+# Claude Code local config
+.claude/
+
+# Lock file (users should generate their own)
+uv.lock
+
+# Heap snapshots
+*.heapsnapshot
