@@ -13,6 +13,31 @@ from local_agent.calendar.client import fetch_upcoming_events, get_event_by_id, 
 _PRIORITY_LABELS = {"high": "H · High", "medium": "M · Medium", "low": "L · Low"}
 
 
+@st.dialog("New Task")
+def _new_task_dialog():
+    """Modal dialog for creating a new task."""
+    from local_agent.resources import get_services
+    conn = get_services()[0]
+
+    new_task = st.text_input("Title", placeholder="What needs to be done?", key="dialog_task_title")
+    new_priority = st.selectbox(
+        "Priority", ["high", "medium", "low"], index=1,
+        format_func=lambda p: _PRIORITY_LABELS[p], key="dialog_task_priority"
+    )
+    new_notes = st.text_area("Notes (optional)", placeholder="Add context...", key="dialog_task_notes", height=100)
+
+    col1, col2 = st.columns(2)
+    with col1:
+        if st.button("Create", type="primary", use_container_width=True) and new_task:
+            new_id = db_create_todo(conn, title=new_task, source="user", priority=new_priority)
+            if new_notes.strip():
+                add_note(conn, new_id, new_notes.strip(), author="user")
+            st.rerun()
+    with col2:
+        if st.button("Cancel", use_container_width=True):
+            st.rerun()
+
+
 def _render_suggestions_section(conn):
     """Render pending suggestions with approve/dismiss buttons above task list."""
     try:
@@ -75,15 +100,8 @@ def tasks_page():
             status_parts.append(f"{in_prog} in progress")
         status_parts.append(f"{todo_counts['done']} completed")
         st.caption(" · ".join(status_parts))
-        with st.popover(":material/add: New Task"):
-            new_task = st.text_input("Task title", label_visibility="collapsed", placeholder="Enter task title...", key="tasks_new_task_input")
-            new_priority = st.selectbox("Priority", ["high", "medium", "low"], index=1, key="tasks_new_task_priority", label_visibility="collapsed", format_func=lambda p: _PRIORITY_LABELS[p])
-            new_notes = st.text_area("Notes", label_visibility="collapsed", placeholder="Notes (optional)...", key="tasks_new_task_notes", height=68)
-            if st.button("Add", key="tasks_add_task_submit", type="primary", use_container_width=True) and new_task:
-                new_id = db_create_todo(conn, title=new_task, source="user", priority=new_priority)
-                if new_notes.strip():
-                    add_note(conn, new_id, new_notes.strip(), author="user")
-                st.rerun()
+        if st.button(":material/add: New Task", key="open_new_task_dialog"):
+            _new_task_dialog()
 
         # Suggestions section (above task list)
         _render_suggestions_section(conn)
