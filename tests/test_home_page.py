@@ -16,8 +16,8 @@ def test_dashboard_title():
 def test_stat_cards_row():
     """Dashboard has stat cards for key metrics."""
     source = _get_module_source()
-    assert "ACTIVE TASKS" in source, "Must show active tasks stat"
-    assert "in progress" in source, "Must show in progress count"
+    assert "PENDING" in source, "Must show pending tasks stat"
+    assert "IN PROGRESS" in source, "Must show in progress stat"
     assert "NEXT MEETING" in source, "Must show next meeting stat"
     assert "MCP SERVERS" in source, "Must show MCP servers stat"
     assert "st.columns(len(stats)" in source, "Stats must use dynamic column layout"

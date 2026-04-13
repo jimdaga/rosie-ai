@@ -207,6 +207,17 @@ def _render_calendar_tile():
             st.markdown("<div class='empty-state'>No events today</div>", unsafe_allow_html=True)
 
 
+def _render_task_button(todo, prefix):
+    """Render a single task button in the dashboard tile."""
+    priority_colors = {"high": "red", "medium": "orange", "low": "gray"}
+    color = priority_colors.get(todo['priority'], 'gray')
+    source_icon = ":material/smart_toy: " if todo['source'] == 'ai' else ""
+    label = f":{color}[**{todo['priority'][0].upper()}**] &nbsp; {source_icon}{todo['title']}"
+    if st.button(label, key=f"task_{prefix}_{todo['id']}", use_container_width=True, type="tertiary"):
+        st.session_state.selected_task_id = todo['id']
+        st.switch_page(st.session_state["_page_tasks"])
+
+
 def _render_tasks_tile(conn):
     """Render the tasks tile."""
     with st.container(border=True):
@@ -230,18 +241,21 @@ def _render_tasks_tile(conn):
                 st.session_state.selected_task_id = None
                 st.switch_page(st.session_state["_page_tasks"])
 
+        in_progress_todos = db_list_todos(conn, status="in_progress")[:5]
         pending_todos = db_list_todos(conn, status="pending")[:5]
-        if pending_todos:
-            for todo in pending_todos:
-                priority_colors = {"high": "red", "medium": "orange", "low": "gray"}
-                color = priority_colors.get(todo['priority'], 'gray')
-                source_icon = ":material/smart_toy: " if todo['source'] == 'ai' else ""
-                label = f":{color}[**{todo['priority'][0].upper()}**] &nbsp; {source_icon}{todo['title']}"
-                if st.button(label, key=f"task_{todo['id']}", use_container_width=True, type="tertiary"):
-                    st.session_state.selected_task_id = todo['id']
-                    st.switch_page(st.session_state["_page_tasks"])
-        else:
+
+        if not in_progress_todos and not pending_todos:
             st.markdown("<div class='empty-state'>No tasks yet</div>", unsafe_allow_html=True)
+        else:
+            if in_progress_todos:
+                st.markdown("<div class='section-divider'>In Progress</div>", unsafe_allow_html=True)
+                for todo in in_progress_todos:
+                    _render_task_button(todo, "ip")
+
+            if pending_todos:
+                st.markdown("<div class='section-divider'>Pending</div>", unsafe_allow_html=True)
+                for todo in pending_todos:
+                    _render_task_button(todo, "pend")
 
         # New Task popover
         _, btn_center, _ = st.columns([1, 2, 1])
