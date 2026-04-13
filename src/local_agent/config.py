@@ -11,7 +11,7 @@ _CONFIG_PATH = None
 def _get_config_path() -> Path:
     global _CONFIG_PATH
     if _CONFIG_PATH is None:
-        data_dir = Path(os.getenv('LOCAL_AGENT_DATA_DIR', '~/.local-agent/data')).expanduser()
+        data_dir = Path(os.getenv('ROSIE_DATA_DIR', os.getenv('LOCAL_AGENT_DATA_DIR', '~/.rosie/data'))).expanduser()
         _CONFIG_PATH = data_dir.parent / 'config.json'
     return _CONFIG_PATH
 

@@ -226,7 +226,7 @@ if __name__ == "__main__":
     from local_agent.storage.database import get_db_connection, init_schema
 
     load_dotenv()
-    data_dir = Path(os.getenv('LOCAL_AGENT_DATA_DIR', '~/.local-agent/data')).expanduser()
+    data_dir = Path(os.getenv('ROSIE_DATA_DIR', os.getenv('LOCAL_AGENT_DATA_DIR', '~/.rosie/data'))).expanduser()
 
     conn = get_db_connection(data_dir / 'emails.db')
     init_schema(conn)

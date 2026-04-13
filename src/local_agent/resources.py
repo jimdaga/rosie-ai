@@ -18,7 +18,7 @@ from local_agent.mcp_layer.config import load_mcp_config
 def get_vector_store():
     """Initialize VectorStore as cached resource."""
     load_dotenv()
-    data_dir = Path(os.getenv('LOCAL_AGENT_DATA_DIR', '~/.local-agent/data')).expanduser()
+    data_dir = Path(os.getenv('ROSIE_DATA_DIR', os.getenv('LOCAL_AGENT_DATA_DIR', '~/.rosie/data'))).expanduser()
     chroma_path = str(data_dir / 'chroma_db')
     return VectorStore(persist_path=chroma_path)
 
@@ -27,7 +27,7 @@ def get_vector_store():
 def get_services():
     """Initialize DB connection and Calendar service as cached resources."""
     load_dotenv()
-    data_dir = Path(os.getenv('LOCAL_AGENT_DATA_DIR', '~/.local-agent/data')).expanduser()
+    data_dir = Path(os.getenv('ROSIE_DATA_DIR', os.getenv('LOCAL_AGENT_DATA_DIR', '~/.rosie/data'))).expanduser()
     secrets_path = Path(os.getenv('GOOGLE_CLIENT_SECRETS_PATH', 'credentials.json'))
     token_path = data_dir / 'token.json'
     db_path = data_dir / 'emails.db'
@@ -48,7 +48,7 @@ def get_services():
 def get_user_info():
     """Fetch and cache Google user profile (name, photo URL)."""
     load_dotenv()
-    data_dir = Path(os.getenv('LOCAL_AGENT_DATA_DIR', '~/.local-agent/data')).expanduser()
+    data_dir = Path(os.getenv('ROSIE_DATA_DIR', os.getenv('LOCAL_AGENT_DATA_DIR', '~/.rosie/data'))).expanduser()
     secrets_path = Path(os.getenv('GOOGLE_CLIENT_SECRETS_PATH', 'credentials.json'))
     token_path = data_dir / 'token.json'
     creds = get_credentials(secrets_path, token_path)

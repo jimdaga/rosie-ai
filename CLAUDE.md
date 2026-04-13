@@ -7,8 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 uv sync                                    # Install deps (or: pip install -e ".[dev]")
 streamlit run src/local_agent/app.py       # Run the app
-local-agent index                          # Build knowledge base from Gmail/Docs
-local-agent auth                           # Validate OAuth credentials
+rosie index                                # Build knowledge base from Gmail/Docs
+rosie auth                                 # Validate OAuth credentials
 ```
 
 ## Test
@@ -49,7 +49,7 @@ Model is `claude-haiku-4-5@20251001` via `AnthropicVertex` (project/region in en
 
 - **MCPClientManager** (`mcp_layer/client.py`): Connects to stdio-based MCP servers, discovers tools, builds routing map (tool_name → server_name), dispatches `call_tool()` to correct server.
 - **Rosie Server** (`mcp_layer/rosie_server.py`): FastMCP server exposing todo management + knowledge search. Runs as subprocess. Logs to stderr (stdout reserved for JSON-RPC).
-- **Config** (`mcp_layer/config.py`): Defaults to rosie-tools + google-workspace (if OAuth creds found). Override via `~/.local-agent/mcp_servers.json`.
+- **Config** (`mcp_layer/config.py`): Defaults to rosie-tools + google-workspace (if OAuth creds found). Override via `~/.rosie/mcp_servers.json`.
 
 ### Database Migrations
 
@@ -68,7 +68,7 @@ Single `get_theme_css()` function in `theme.py` returns all CSS. Uses CSS variab
 ## Key Conventions
 
 - **No ORM**: Storage layer uses plain functions that accept `sqlite3.Connection` as first arg and return `sqlite3.Row` dicts.
-- **Credential encryption**: `storage/encryption.py` uses Fernet symmetric encryption. Key from `LOCAL_AGENT_ENCRYPTION_KEY` env var or auto-generated file.
+- **Credential encryption**: `storage/encryption.py` uses Fernet symmetric encryption. Key from `ROSIE_ENCRYPTION_KEY` env var or auto-generated file.
 - **Calendar scope is optional**: `calendar_service` can be `None`. Pages handle this gracefully.
 - **Structured logging**: All modules use `structlog.get_logger()`.
 - **Task statuses**: `pending` → `in_progress` → `done` (transitions handled by `update_todo_status()`).
@@ -76,9 +76,9 @@ Single `get_theme_css()` function in `theme.py` returns all CSS. Uses CSS variab
 
 ## Environment Variables
 
-- `LOCAL_AGENT_DATA_DIR` — Data directory (default: `~/.local-agent/data`)
+- `ROSIE_DATA_DIR` — Data directory (default: `~/.rosie/data`)
 - `GOOGLE_CLIENT_SECRETS_PATH` — OAuth credentials JSON (default: `credentials.json`)
 - `ANTHROPIC_VERTEX_PROJECT_ID` — GCP project for Claude access
 - `CLOUD_ML_REGION` — Vertex AI region (default: `us-east5`)
 - `CLAUDE_MODEL` — Model ID (default: `claude-haiku-4-5@20251001`)
-- `LOCAL_AGENT_ENCRYPTION_KEY` — Fernet key for credential storage
+- `ROSIE_ENCRYPTION_KEY` — Fernet key for credential storage

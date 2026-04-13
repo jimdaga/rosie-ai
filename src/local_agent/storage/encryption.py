@@ -8,20 +8,20 @@ def get_fernet_key() -> bytes:
     """Get Fernet encryption key from env var or file, generating if needed.
 
     Checks in order:
-    1. LOCAL_AGENT_ENCRYPTION_KEY environment variable
-    2. ~/.local-agent/encryption.key file
+    1. ROSIE_ENCRYPTION_KEY environment variable
+    2. ~/.rosie/encryption.key file
     3. Generates new key and saves to file if neither exists
 
     Returns:
         Fernet key as bytes
     """
     # Check environment variable first
-    env_key = os.getenv("LOCAL_AGENT_ENCRYPTION_KEY")
+    env_key = os.getenv("ROSIE_ENCRYPTION_KEY") or os.getenv("LOCAL_AGENT_ENCRYPTION_KEY")
     if env_key:
         return env_key.encode()
 
     # Check file-based key
-    data_dir = Path(os.getenv('LOCAL_AGENT_DATA_DIR', '~/.local-agent/data')).expanduser()
+    data_dir = Path(os.getenv('ROSIE_DATA_DIR', os.getenv('LOCAL_AGENT_DATA_DIR', '~/.rosie/data'))).expanduser()
     key_file = data_dir.parent / 'encryption.key'
 
     if key_file.exists():

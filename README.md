@@ -58,7 +58,7 @@ Rosie AI acts as your daily work companion, pulling context from across your too
 
 5. Build the knowledge base (indexes your emails and docs):
    ```bash
-   local-agent index
+   rosie index
    ```
 
 6. Run the app:
@@ -69,9 +69,9 @@ Rosie AI acts as your daily work companion, pulling context from across your too
 ## Project Structure
 
 ```
-src/local_agent/
+src/
   app.py            # Streamlit application entry point
-  cli.py            # CLI commands (index, sync, etc.)
+  cli.py            # CLI commands (rosie index, rosie auth)
   config.py         # Configuration and environment loading
   theme.py          # UI theme and styling
   auth/             # Google OAuth authentication

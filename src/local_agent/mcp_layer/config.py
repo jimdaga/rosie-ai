@@ -62,7 +62,7 @@ def load_mcp_config(config_path: Path | str | None = None) -> dict:
 
     Args:
         config_path: Path to JSON config file. If None, derives from
-                     LOCAL_AGENT_DATA_DIR env var's parent directory,
+                     ROSIE_DATA_DIR env var's parent directory,
                      defaulting to ~/.local-agent/mcp_servers.json
 
     Returns:
@@ -72,7 +72,7 @@ def load_mcp_config(config_path: Path | str | None = None) -> dict:
     # Determine config path
     if config_path is None:
         data_dir = Path(
-            os.getenv('LOCAL_AGENT_DATA_DIR', '~/.local-agent/data')
+            os.getenv('ROSIE_DATA_DIR', os.getenv('LOCAL_AGENT_DATA_DIR', '~/.rosie/data'))
         ).expanduser()
         config_path = data_dir.parent / "mcp_servers.json"
     else:

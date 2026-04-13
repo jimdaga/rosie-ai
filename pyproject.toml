@@ -1,7 +1,7 @@
 [project]
-name = "local-agent"
+name = "rosie-ai"
 version = "0.1.0"
-description = "Local AI personal knowledge agent with MCP-based tool architecture"
+description = "Personal AI work assistant that connects Google Workspace, Jira, and GitHub — powered by Claude and Streamlit"
 readme = "README.md"
 authors = [
     { name = "Jim DAgostino", email = "jdagosti@redhat.com" }
@@ -31,7 +31,7 @@ dev = [
 ]
 
 [project.scripts]
-local-agent = "local_agent.cli:main"
+rosie = "local_agent.cli:main"
 
 [build-system]
 requires = ["hatchling"]

@@ -20,7 +20,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 _ASSETS_DIR = Path(__file__).parent / "assets"
-_DATA_DIR = Path(os.getenv('LOCAL_AGENT_DATA_DIR', '~/.local-agent/data')).expanduser()
+_DATA_DIR = Path(os.getenv('ROSIE_DATA_DIR', os.getenv('LOCAL_AGENT_DATA_DIR', '~/.rosie/data'))).expanduser()
 _TOKEN_PATH = _DATA_DIR / 'token.json'
 _SECRETS_PATH = Path(os.getenv('GOOGLE_CLIENT_SECRETS_PATH', 'credentials.json'))
 
