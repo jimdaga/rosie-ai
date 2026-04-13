@@ -13,7 +13,7 @@ logger = structlog.get_logger()
 
 # Safety guardrails for agentic loop
 MAX_TOOL_TURNS = 5      # Max tool calls per query (user locked decision)
-MAX_TOKENS_PER_QUERY = 50000  # Total input+output token budget per query
+MAX_TOKENS_PER_QUERY = 150000  # Total input+output token budget per query
 
 
 class QueryEngine:
