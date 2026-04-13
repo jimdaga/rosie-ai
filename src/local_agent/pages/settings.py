@@ -200,6 +200,7 @@ def settings_page():
         with _btn_col:
             if st.button(":material/add:", key="add_prompt_btn", type="primary") and new_prompt:
                 add_quick_prompt(new_prompt, source="user")
+                del st.session_state["new_quick_prompt"]
                 st.rerun()
 
     # --- Tab 2: General (System Status) ---
