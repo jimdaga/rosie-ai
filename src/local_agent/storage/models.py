@@ -778,3 +778,36 @@ def delete_conversation(conn: sqlite3.Connection, conversation_id: int) -> bool:
     )
     conn.commit()
     return cursor.rowcount > 0
+
+
+def insert_chat_message(
+    conn: sqlite3.Connection,
+    conversation_id: int,
+    role: str,
+    content: str,
+    meeting_context: str | None = None,
+) -> int:
+    """Insert a chat message and bump the conversation's updated_at."""
+    cursor = conn.execute(
+        "INSERT INTO chat_messages (conversation_id, role, content, meeting_context) "
+        "VALUES (?, ?, ?, ?)",
+        (conversation_id, role, content, meeting_context),
+    )
+    conn.execute(
+        "UPDATE conversations SET updated_at = strftime('%s', 'now') WHERE id = ?",
+        (conversation_id,),
+    )
+    conn.commit()
+    return cursor.lastrowid
+
+
+def get_conversation_messages(
+    conn: sqlite3.Connection,
+    conversation_id: int,
+) -> list[dict]:
+    """Get all messages for a conversation, oldest first."""
+    cursor = conn.execute(
+        "SELECT * FROM chat_messages WHERE conversation_id = ? ORDER BY created_at ASC",
+        (conversation_id,),
+    )
+    return [dict(row) for row in cursor.fetchall()]

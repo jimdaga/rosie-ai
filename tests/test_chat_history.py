@@ -7,6 +7,8 @@ from local_agent.storage.models import (
     list_conversations,
     delete_conversation,
     update_conversation_title,
+    insert_chat_message,
+    get_conversation_messages,
 )
 
 
@@ -135,3 +137,85 @@ class TestConversationCRUD:
             "SELECT title FROM conversations WHERE id = ?", (conv_id,)
         ).fetchone()
         assert row["title"] == "New title"
+
+
+class TestChatMessageCRUD:
+    """CRUD operations for the chat_messages table."""
+
+    def test_insert_chat_message_returns_id(self, db_conn):
+        conv_id = create_conversation(db_conn, "user@example.com")
+        msg_id = insert_chat_message(db_conn, conv_id, "user", "Hello")
+        assert isinstance(msg_id, int)
+        assert msg_id > 0
+
+    def test_get_conversation_messages_ordered_by_created_at(self, db_conn):
+        conv_id = create_conversation(db_conn, "user@example.com")
+        insert_chat_message(db_conn, conv_id, "user", "First")
+        insert_chat_message(db_conn, conv_id, "assistant", "Second")
+        insert_chat_message(db_conn, conv_id, "user", "Third")
+
+        msgs = get_conversation_messages(db_conn, conv_id)
+        assert len(msgs) == 3
+        assert msgs[0]["content"] == "First"
+        assert msgs[1]["content"] == "Second"
+        assert msgs[2]["content"] == "Third"
+
+    def test_get_conversation_messages_returns_all_fields(self, db_conn):
+        conv_id = create_conversation(db_conn, "user@example.com")
+        insert_chat_message(db_conn, conv_id, "user", "Hello")
+
+        msgs = get_conversation_messages(db_conn, conv_id)
+        msg = msgs[0]
+        assert msg["role"] == "user"
+        assert msg["content"] == "Hello"
+        assert msg["conversation_id"] == conv_id
+        assert "created_at" in msg
+
+    def test_insert_chat_message_with_meeting_context(self, db_conn):
+        conv_id = create_conversation(db_conn, "user@example.com")
+        ctx = json.dumps({"title": "Standup", "time": "9:00 AM"})
+        insert_chat_message(db_conn, conv_id, "user", "Summarize", meeting_context=ctx)
+
+        msgs = get_conversation_messages(db_conn, conv_id)
+        assert msgs[0]["meeting_context"] == ctx
+        parsed = json.loads(msgs[0]["meeting_context"])
+        assert parsed["title"] == "Standup"
+
+    def test_insert_chat_message_bumps_updated_at(self, db_conn):
+        conv_id = create_conversation(db_conn, "user@example.com")
+
+        # Force updated_at to be older
+        db_conn.execute(
+            "UPDATE conversations SET updated_at = updated_at - 10 WHERE id = ?",
+            (conv_id,),
+        )
+        db_conn.commit()
+
+        before = db_conn.execute(
+            "SELECT updated_at FROM conversations WHERE id = ?", (conv_id,)
+        ).fetchone()["updated_at"]
+
+        insert_chat_message(db_conn, conv_id, "user", "Hello")
+
+        after = db_conn.execute(
+            "SELECT updated_at FROM conversations WHERE id = ?", (conv_id,)
+        ).fetchone()["updated_at"]
+        assert after > before
+
+    def test_get_messages_empty_conversation(self, db_conn):
+        conv_id = create_conversation(db_conn, "user@example.com")
+        msgs = get_conversation_messages(db_conn, conv_id)
+        assert msgs == []
+
+    def test_messages_scoped_to_conversation(self, db_conn):
+        conv1 = create_conversation(db_conn, "user@example.com")
+        conv2 = create_conversation(db_conn, "user@example.com")
+        insert_chat_message(db_conn, conv1, "user", "In conv1")
+        insert_chat_message(db_conn, conv2, "user", "In conv2")
+
+        msgs1 = get_conversation_messages(db_conn, conv1)
+        msgs2 = get_conversation_messages(db_conn, conv2)
+        assert len(msgs1) == 1
+        assert msgs1[0]["content"] == "In conv1"
+        assert len(msgs2) == 1
+        assert msgs2[0]["content"] == "In conv2"
