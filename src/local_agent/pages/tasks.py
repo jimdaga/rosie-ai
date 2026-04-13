@@ -68,9 +68,15 @@ def tasks_page():
     # LEFT COLUMN: Task list with filter tabs
     with list_col:
         todo_counts = get_todo_counts(conn)
-        _title_col, _add_col = st.columns([3, 1], vertical_alignment="bottom")
-        with _title_col:
-            st.title("Tasks")
+        st.title("Tasks")
+        in_prog = todo_counts['in_progress']
+        status_parts = [f"{todo_counts['pending']} pending"]
+        if in_prog:
+            status_parts.append(f"{in_prog} in progress")
+        status_parts.append(f"{todo_counts['done']} completed")
+        _cap_col, _add_col = st.columns([4, 1], vertical_alignment="center")
+        with _cap_col:
+            st.caption(" · ".join(status_parts))
         with _add_col:
             with st.popover(":material/add:", help="New Task"):
                 new_task = st.text_input("Task title", label_visibility="collapsed", placeholder="Enter task title...", key="tasks_new_task_input")
@@ -81,12 +87,6 @@ def tasks_page():
                     if new_notes.strip():
                         add_note(conn, new_id, new_notes.strip(), author="user")
                     st.rerun()
-        in_prog = todo_counts['in_progress']
-        status_parts = [f"{todo_counts['pending']} pending"]
-        if in_prog:
-            status_parts.append(f"{in_prog} in progress")
-        status_parts.append(f"{todo_counts['done']} completed")
-        st.caption(" · ".join(status_parts))
 
         # Suggestions section (above task list)
         _render_suggestions_section(conn)
