@@ -74,19 +74,16 @@ def tasks_page():
         if in_prog:
             status_parts.append(f"{in_prog} in progress")
         status_parts.append(f"{todo_counts['done']} completed")
-        _cap_col, _btn_col = st.columns([3, 1], vertical_alignment="center")
-        with _cap_col:
-            st.caption(" · ".join(status_parts))
-        with _btn_col:
-            with st.popover(":material/add: New Task", use_container_width=True):
-                new_task = st.text_input("Task title", label_visibility="collapsed", placeholder="Enter task title...", key="tasks_new_task_input")
-                new_priority = st.selectbox("Priority", ["high", "medium", "low"], index=1, key="tasks_new_task_priority", label_visibility="collapsed", format_func=lambda p: _PRIORITY_LABELS[p])
-                new_notes = st.text_area("Notes", label_visibility="collapsed", placeholder="Notes (optional)...", key="tasks_new_task_notes", height=68)
-                if st.button("Add", key="tasks_add_task_submit", type="primary", use_container_width=True) and new_task:
-                    new_id = db_create_todo(conn, title=new_task, source="user", priority=new_priority)
-                    if new_notes.strip():
-                        add_note(conn, new_id, new_notes.strip(), author="user")
-                    st.rerun()
+        st.caption(" · ".join(status_parts))
+        with st.popover(":material/add: New Task"):
+            new_task = st.text_input("Task title", label_visibility="collapsed", placeholder="Enter task title...", key="tasks_new_task_input")
+            new_priority = st.selectbox("Priority", ["high", "medium", "low"], index=1, key="tasks_new_task_priority", label_visibility="collapsed", format_func=lambda p: _PRIORITY_LABELS[p])
+            new_notes = st.text_area("Notes", label_visibility="collapsed", placeholder="Notes (optional)...", key="tasks_new_task_notes", height=68)
+            if st.button("Add", key="tasks_add_task_submit", type="primary", use_container_width=True) and new_task:
+                new_id = db_create_todo(conn, title=new_task, source="user", priority=new_priority)
+                if new_notes.strip():
+                    add_note(conn, new_id, new_notes.strip(), author="user")
+                st.rerun()
 
         # Suggestions section (above task list)
         _render_suggestions_section(conn)
