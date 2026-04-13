@@ -72,7 +72,8 @@ def home_page():
 
     # Stat cards with secondary info (ROSA-style)
     stats = [
-        ("ACTIVE TASKS", str(todo_counts['pending'] + todo_counts['in_progress']), "var(--accent-teal)", f"{todo_counts['in_progress']} in progress · {todo_counts['done']} done"),
+        ("PENDING", str(todo_counts['pending']), "var(--accent-teal)", f"{todo_counts['done']} completed"),
+        ("IN PROGRESS", str(todo_counts['in_progress']), "var(--primary-blue)", f"{todo_counts['pending'] + todo_counts['in_progress']} active"),
         ("NEXT MEETING", next_meeting_display, "var(--text-color)", next_meeting_name),
         ("MCP SERVERS", mcp_display, "var(--success-green)", "connected"),
     ]
