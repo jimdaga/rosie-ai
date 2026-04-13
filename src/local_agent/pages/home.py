@@ -85,7 +85,7 @@ def home_page():
                 st.markdown(
                     f"<div style='font-size:0.7rem;text-transform:uppercase;letter-spacing:0.05em;opacity:0.5;margin-bottom:0.25rem;'>{label}</div>"
                     f"<div style='font-size:1.75rem;font-weight:600;color:{color};line-height:1.2;'>{value}</div>"
-                    f"<div style='font-size:0.75rem;opacity:0.4;margin-top:0.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'>{secondary}</div>",
+                    f"<div style='font-size:0.75rem;opacity:0.4;margin-top:0.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'>{secondary or '&nbsp;'}</div>",
                     unsafe_allow_html=True,
                 )
 
