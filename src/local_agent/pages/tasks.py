@@ -100,7 +100,7 @@ def tasks_page():
             status_parts.append(f"{in_prog} in progress")
         status_parts.append(f"{todo_counts['done']} completed")
         st.caption(" · ".join(status_parts))
-        if st.button(":material/add: New Task", key="open_new_task_dialog"):
+        if st.button(":material/add: New Task", key="open_new_task_dialog", type="primary"):
             _new_task_dialog()
 
         # Suggestions section (above task list)

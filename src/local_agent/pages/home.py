@@ -8,8 +8,34 @@ from local_agent.storage.models import (
     get_todo_counts,
     list_todos as db_list_todos,
     create_todo as db_create_todo,
+    add_note,
     get_suggestion_count,
 )
+
+
+@st.dialog("New Task")
+def _new_task_dialog():
+    """Modal dialog for creating a new task."""
+    from local_agent.resources import get_services
+    conn = get_services()[0]
+
+    new_task = st.text_input("Title", placeholder="What needs to be done?", key="home_dialog_task_title")
+    new_priority = st.selectbox(
+        "Priority", ["high", "medium", "low"], index=1,
+        format_func=lambda p: _PRIORITY_LABELS[p], key="home_dialog_task_priority"
+    )
+    new_notes = st.text_area("Notes (optional)", placeholder="Add context...", key="home_dialog_task_notes", height=100)
+
+    col1, col2 = st.columns(2)
+    with col1:
+        if st.button("Create", type="primary", use_container_width=True) and new_task:
+            new_id = db_create_todo(conn, title=new_task, source="user", priority=new_priority)
+            if new_notes.strip():
+                add_note(conn, new_id, new_notes.strip(), author="user")
+            st.rerun()
+    with col2:
+        if st.button("Cancel", use_container_width=True):
+            st.rerun()
 from local_agent.calendar.client import (
     fetch_today_events, fetch_upcoming_events,
     format_event_time, get_event_duration_minutes, get_event_start
@@ -257,19 +283,11 @@ def _render_tasks_tile(conn):
                 for todo in pending_todos:
                     _render_task_button(todo, "pend")
 
-        # New Task popover
+        # New Task button → modal dialog
         _, btn_center, _ = st.columns([1, 2, 1])
         with btn_center:
-            with st.popover(":material/add: New Task", use_container_width=True):
-                new_task = st.text_input("Task title", label_visibility="collapsed", placeholder="Enter task title...", key="home_new_task_input")
-                new_priority = st.selectbox("Priority", ["high", "medium", "low"], index=1, key="home_new_task_priority", label_visibility="collapsed", format_func=lambda p: _PRIORITY_LABELS[p])
-                new_notes = st.text_area("Notes", label_visibility="collapsed", placeholder="Notes (optional)...", key="home_new_task_notes", height=68)
-                if st.button("Add", key="home_add_task_submit", type="primary", use_container_width=True) and new_task:
-                    new_id = db_create_todo(conn, title=new_task, source="user", priority=new_priority)
-                    if new_notes.strip():
-                        from local_agent.storage.models import add_note
-                        add_note(conn, new_id, new_notes.strip(), author="user")
-                    st.rerun()
+            if st.button(":material/add: New Task", key="home_open_new_task", use_container_width=True, type="primary"):
+                _new_task_dialog()
 
 
 def _show_calendar_error(e: Exception):
