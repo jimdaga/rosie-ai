@@ -251,6 +251,11 @@ button[data-testid="stBaseButton-header"] {
     transition: all var(--transition-quick);
 }
 
+/* Popover dialogs — wider than default button width */
+[data-testid="stPopover"] > div {
+    min-width: 320px !important;
+}
+
 /* Button hover states */
 button:hover {
     opacity: 0.9;
