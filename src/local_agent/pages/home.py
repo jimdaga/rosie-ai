@@ -41,11 +41,7 @@ from local_agent.calendar.client import (
     format_event_time, get_event_duration_minutes, get_event_start
 )
 
-SUGGESTED_QUESTIONS = [
-    "Team discussions this week",
-    "Recent emails about deadlines",
-    "Action items from meetings",
-]
+from local_agent.config import get_quick_prompts
 
 
 def home_page():
@@ -134,11 +130,13 @@ def home_page():
         if quick_q:
             _navigate_to_chat(quick_q)
 
-        chip_cols = st.columns(len(SUGGESTED_QUESTIONS))
-        for i, q in enumerate(SUGGESTED_QUESTIONS):
-            with chip_cols[i]:
-                if st.button(f":material/chat: {q}", key=f"suggest_{i}", use_container_width=True):
-                    _navigate_to_chat(q)
+        quick_prompts = get_quick_prompts()
+        if quick_prompts:
+            chip_cols = st.columns(len(quick_prompts))
+            for i, prompt in enumerate(quick_prompts):
+                with chip_cols[i]:
+                    if st.button(f":material/chat: {prompt['text']}", key=f"suggest_{i}", use_container_width=True):
+                        _navigate_to_chat(prompt['text'])
 
     # --- Calendar + Tasks section ---
     st.markdown("<div class='section-divider'>Today</div>", unsafe_allow_html=True)

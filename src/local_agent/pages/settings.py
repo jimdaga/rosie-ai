@@ -69,7 +69,8 @@ def settings_page():
     from local_agent.config import (
         get_user_timezone, set_user_timezone,
         get_personality_text, set_personality_text,
-        get_integration_enabled, set_integration_enabled
+        get_integration_enabled, set_integration_enabled,
+        get_quick_prompts, set_quick_prompts, add_quick_prompt, remove_quick_prompt
     )
     from local_agent.storage.models import save_credential, get_credential
     from local_agent.integrations.jira import test_jira_connection
@@ -165,6 +166,41 @@ def settings_page():
         if st.button("Save Personality", key="save_personality", type="primary"):
             set_personality_text(st.session_state.personality_text)
             st.success("Personality saved")
+
+        st.markdown("<div class='section-divider'>Quick Ask Prompts</div>", unsafe_allow_html=True)
+
+        st.markdown(
+            "<p style='font-size: 0.85rem; opacity: 0.5; margin-bottom: 0.75rem;'>"
+            "Manage the suggested prompts shown on the Dashboard.</p>",
+            unsafe_allow_html=True
+        )
+
+        prompts = get_quick_prompts()
+        prompts_changed = False
+
+        for i, prompt in enumerate(prompts):
+            _p_col, _del_col = st.columns([6, 1], vertical_alignment="center")
+            with _p_col:
+                source_badge = ""
+                if prompt.get("source") == "ai":
+                    source_badge = " :material/smart_toy:"
+                st.markdown(f":material/chat: {prompt['text']}{source_badge}")
+            with _del_col:
+                if st.button(":material/close:", key=f"del_prompt_{i}", type="tertiary"):
+                    remove_quick_prompt(i)
+                    st.rerun()
+
+        # Add new prompt
+        _add_col, _btn_col = st.columns([5, 1], vertical_alignment="bottom")
+        with _add_col:
+            new_prompt = st.text_input(
+                "New prompt", placeholder="e.g., Summarize yesterday's emails",
+                key="new_quick_prompt", label_visibility="collapsed"
+            )
+        with _btn_col:
+            if st.button(":material/add:", key="add_prompt_btn", type="primary") and new_prompt:
+                add_quick_prompt(new_prompt, source="user")
+                st.rerun()
 
     # --- Tab 2: General (System Status) ---
     with tab2:

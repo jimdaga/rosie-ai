@@ -96,6 +96,57 @@ def set_personality_text(text: str):
     _save_config(config)
 
 
+_DEFAULT_QUICK_PROMPTS = [
+    {"text": "Team discussions this week", "source": "default"},
+    {"text": "Recent emails about deadlines", "source": "default"},
+    {"text": "Action items from meetings", "source": "default"},
+]
+
+
+def get_quick_prompts() -> list[dict]:
+    """Get Quick Ask prompts. Each entry has 'text' and 'source' (default/user/ai).
+
+    Returns:
+        List of prompt dicts with 'text' and 'source' keys
+    """
+    config = _load_config()
+    prompts = config.get("quick_prompts")
+    if prompts is None:
+        return list(_DEFAULT_QUICK_PROMPTS)
+    return prompts
+
+
+def set_quick_prompts(prompts: list[dict]):
+    """Save Quick Ask prompts.
+
+    Args:
+        prompts: List of dicts with 'text' and 'source' keys
+    """
+    config = _load_config()
+    config["quick_prompts"] = prompts
+    _save_config(config)
+
+
+def add_quick_prompt(text: str, source: str = "user"):
+    """Add a new Quick Ask prompt.
+
+    Args:
+        text: Prompt text
+        source: Origin — 'user', 'ai', or 'default'
+    """
+    prompts = get_quick_prompts()
+    prompts.append({"text": text, "source": source})
+    set_quick_prompts(prompts)
+
+
+def remove_quick_prompt(index: int):
+    """Remove a Quick Ask prompt by index."""
+    prompts = get_quick_prompts()
+    if 0 <= index < len(prompts):
+        prompts.pop(index)
+        set_quick_prompts(prompts)
+
+
 def get_integration_enabled(service: str) -> bool:
     """Check if integration is enabled. Returns False if not configured.
 
