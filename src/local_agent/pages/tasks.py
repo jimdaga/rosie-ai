@@ -99,21 +99,18 @@ def tasks_page():
             with st.container(height=400, border=False):
                 _render_completed_list(completed_todos, conn)
 
-        # Quick add at bottom
-        st.markdown("<div class='section-divider'>New Task</div>", unsafe_allow_html=True)
-        with st.form("add_task_form", clear_on_submit=True, border=False):
-            new_task = st.text_input(
-                "Title", label_visibility="collapsed",
-                placeholder="Task title...",
-            )
-            new_priority = st.selectbox("Priority", ["high", "medium", "low"], index=1, label_visibility="collapsed", format_func=lambda p: _PRIORITY_LABELS[p])
-            new_notes = st.text_area("Notes", label_visibility="collapsed", placeholder="Notes (optional)...", height=68)
-            submitted = st.form_submit_button("Add", use_container_width=True)
-            if submitted and new_task:
-                new_id = db_create_todo(conn, title=new_task, source="user", priority=new_priority)
-                if new_notes.strip():
-                    add_note(conn, new_id, new_notes.strip(), author="user")
-                st.rerun()
+        # Quick add popover
+        _, btn_center, _ = st.columns([1, 2, 1])
+        with btn_center:
+            with st.popover(":material/add: New Task", use_container_width=True):
+                new_task = st.text_input("Task title", label_visibility="collapsed", placeholder="Enter task title...", key="tasks_new_task_input")
+                new_priority = st.selectbox("Priority", ["high", "medium", "low"], index=1, key="tasks_new_task_priority", label_visibility="collapsed", format_func=lambda p: _PRIORITY_LABELS[p])
+                new_notes = st.text_area("Notes", label_visibility="collapsed", placeholder="Notes (optional)...", key="tasks_new_task_notes", height=68)
+                if st.button("Add", key="tasks_add_task_submit", type="primary", use_container_width=True) and new_task:
+                    new_id = db_create_todo(conn, title=new_task, source="user", priority=new_priority)
+                    if new_notes.strip():
+                        add_note(conn, new_id, new_notes.strip(), author="user")
+                    st.rerun()
 
     # RIGHT COLUMN: Detail panel (marker for CSS border-left scoping)
     with detail_col:
