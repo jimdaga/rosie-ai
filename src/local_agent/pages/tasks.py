@@ -80,19 +80,19 @@ def tasks_page():
         _render_suggestions_section(conn)
 
         # Filter tabs
-        tab_pending, tab_in_progress, tab_completed = st.tabs([
-            ":material/pending: Pending",
+        tab_in_progress, tab_pending, tab_completed = st.tabs([
             ":material/play_circle: In Progress",
+            ":material/pending: Pending",
             ":material/check_circle: Completed",
         ])
-
-        with tab_pending:
-            pending_todos = db_list_todos(conn, status="pending")
-            _render_task_list(pending_todos, conn, "pending")
 
         with tab_in_progress:
             in_progress_todos = db_list_todos(conn, status="in_progress")
             _render_task_list(in_progress_todos, conn, "in_progress")
+
+        with tab_pending:
+            pending_todos = db_list_todos(conn, status="pending")
+            _render_task_list(pending_todos, conn, "pending")
 
         with tab_completed:
             completed_todos = db_list_todos(conn, status="done")
