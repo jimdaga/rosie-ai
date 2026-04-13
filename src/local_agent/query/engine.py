@@ -143,7 +143,7 @@ class QueryEngine:
                 for block in response.content:
                     if block.type == "text":
                         yield block.text
-                yield f"\n\n[Reached token limit ({total_tokens}/{MAX_TOKENS_PER_QUERY}). Stopping here.]"
+                yield "\n\n---\n*I've gathered a lot of information for this response and need to stop here. Try a more specific question if you need more detail.*"
                 self._add_to_history(user_question, "[token limit reached]")
                 return
 
@@ -172,7 +172,7 @@ class QueryEngine:
                     if block.type == "text":
                         full_response_text += block.text
                         yield block.text
-                yield f"\n\n[Reached turn limit ({turn_count}/{MAX_TOOL_TURNS}). Here's what I found so far.]"
+                yield "\n\n---\n*That's everything I could find. Let me know if you'd like me to dig deeper into any of these.*"
                 self._add_to_history(user_question, full_response_text)
                 return
 
