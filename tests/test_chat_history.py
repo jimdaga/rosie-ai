@@ -2,6 +2,12 @@
 import json
 import time
 from local_agent.storage.database import init_schema
+from local_agent.storage.models import (
+    create_conversation,
+    list_conversations,
+    delete_conversation,
+    update_conversation_title,
+)
 
 
 class TestChatHistorySchema:
@@ -70,3 +76,62 @@ class TestChatHistorySchema:
             "SELECT COUNT(*) FROM chat_messages WHERE conversation_id = ?", (conv_id,)
         ).fetchone()[0]
         assert count == 0
+
+
+class TestConversationCRUD:
+    """CRUD operations for the conversations table."""
+
+    def test_create_conversation_returns_id(self, db_conn):
+        conv_id = create_conversation(db_conn, "user@example.com", title="Test")
+        assert isinstance(conv_id, int)
+        assert conv_id > 0
+
+    def test_create_conversation_default_title_none(self, db_conn):
+        conv_id = create_conversation(db_conn, "user@example.com")
+        row = db_conn.execute(
+            "SELECT title FROM conversations WHERE id = ?", (conv_id,)
+        ).fetchone()
+        assert row["title"] is None
+
+    def test_list_conversations_ordered_by_updated_at(self, db_conn):
+        id1 = create_conversation(db_conn, "user@example.com", title="Older")
+        db_conn.execute(
+            "UPDATE conversations SET updated_at = updated_at - 100 WHERE id = ?",
+            (id1,),
+        )
+        db_conn.commit()
+        id2 = create_conversation(db_conn, "user@example.com", title="Newer")
+
+        convos = list_conversations(db_conn, "user@example.com")
+        assert len(convos) == 2
+        assert convos[0]["id"] == id2
+        assert convos[1]["id"] == id1
+
+    def test_list_conversations_scoped_by_email(self, db_conn):
+        create_conversation(db_conn, "alice@example.com", title="Alice chat")
+        create_conversation(db_conn, "bob@example.com", title="Bob chat")
+
+        alice_convos = list_conversations(db_conn, "alice@example.com")
+        assert len(alice_convos) == 1
+        assert alice_convos[0]["title"] == "Alice chat"
+
+    def test_delete_conversation(self, db_conn):
+        conv_id = create_conversation(db_conn, "user@example.com", title="To delete")
+        result = delete_conversation(db_conn, conv_id)
+        assert result is True
+
+        convos = list_conversations(db_conn, "user@example.com")
+        assert len(convos) == 0
+
+    def test_delete_conversation_not_found(self, db_conn):
+        result = delete_conversation(db_conn, 9999)
+        assert result is False
+
+    def test_update_conversation_title(self, db_conn):
+        conv_id = create_conversation(db_conn, "user@example.com", title="Old title")
+        update_conversation_title(db_conn, conv_id, "New title")
+
+        row = db_conn.execute(
+            "SELECT title FROM conversations WHERE id = ?", (conv_id,)
+        ).fetchone()
+        assert row["title"] == "New title"

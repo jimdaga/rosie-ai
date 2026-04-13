@@ -730,3 +730,51 @@ def delete_credential(conn: sqlite3.Connection, service: str) -> bool:
     cursor = conn.execute("DELETE FROM credentials WHERE service = ?", (service,))
     conn.commit()
     return cursor.rowcount > 0
+
+
+def create_conversation(
+    conn: sqlite3.Connection,
+    user_email: str,
+    title: str | None = None,
+) -> int:
+    """Create a new conversation and return its ID."""
+    cursor = conn.execute(
+        "INSERT INTO conversations (user_email, title) VALUES (?, ?)",
+        (user_email, title),
+    )
+    conn.commit()
+    return cursor.lastrowid
+
+
+def list_conversations(
+    conn: sqlite3.Connection,
+    user_email: str,
+) -> list[dict]:
+    """List all conversations for a user, newest first."""
+    cursor = conn.execute(
+        "SELECT * FROM conversations WHERE user_email = ? ORDER BY updated_at DESC",
+        (user_email,),
+    )
+    return [dict(row) for row in cursor.fetchall()]
+
+
+def update_conversation_title(
+    conn: sqlite3.Connection,
+    conversation_id: int,
+    title: str,
+) -> None:
+    """Update a conversation's title."""
+    conn.execute(
+        "UPDATE conversations SET title = ? WHERE id = ?",
+        (title, conversation_id),
+    )
+    conn.commit()
+
+
+def delete_conversation(conn: sqlite3.Connection, conversation_id: int) -> bool:
+    """Delete a conversation and its messages (CASCADE). Returns True if found."""
+    cursor = conn.execute(
+        "DELETE FROM conversations WHERE id = ?", (conversation_id,)
+    )
+    conn.commit()
+    return cursor.rowcount > 0
