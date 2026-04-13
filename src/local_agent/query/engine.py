@@ -257,3 +257,22 @@ class QueryEngine:
         """Clear conversation history (for session reset)."""
         self.conversation_history = []
         logger.info("conversation_history_reset")
+
+    def generate_title(self, question: str, answer: str) -> str:
+        """Generate a short conversation title from the first exchange."""
+        response = self.client.messages.create(
+            model=self.model,
+            max_tokens=20,
+            system="Generate a concise 3-6 word title for this conversation. Return only the title, no quotes or punctuation.",
+            messages=[
+                {"role": "user", "content": question[:500]},
+                {"role": "assistant", "content": answer[:500]},
+                {"role": "user", "content": "Generate a short title for the conversation above."},
+            ],
+        )
+        title = ""
+        for block in response.content:
+            if block.type == "text":
+                title += block.text
+        return title.strip().strip('"\'')
+

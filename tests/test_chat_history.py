@@ -1,6 +1,7 @@
 """Tests for chat history persistence (conversations + chat_messages)."""
 import json
 import time
+from unittest.mock import MagicMock, patch
 from local_agent.storage.database import init_schema
 from local_agent.storage.models import (
     create_conversation,
@@ -10,6 +11,7 @@ from local_agent.storage.models import (
     insert_chat_message,
     get_conversation_messages,
 )
+from local_agent.query.engine import QueryEngine
 
 
 class TestChatHistorySchema:
@@ -219,3 +221,67 @@ class TestChatMessageCRUD:
         assert msgs1[0]["content"] == "In conv1"
         assert len(msgs2) == 1
         assert msgs2[0]["content"] == "In conv2"
+
+
+class TestGenerateTitle:
+    """QueryEngine.generate_title() produces short conversation titles."""
+
+    def test_generate_title_returns_string(self):
+        with patch("local_agent.query.engine.AnthropicVertex") as mock_vertex:
+            mock_text_block = MagicMock()
+            mock_text_block.type = "text"
+            mock_text_block.text = "Daily Schedule Review"
+
+            mock_response = MagicMock()
+            mock_response.content = [mock_text_block]
+            mock_vertex.return_value.messages.create.return_value = mock_response
+
+            mock_mcp = MagicMock()
+            mock_mcp.get_claude_tools.return_value = []
+            engine = QueryEngine(
+                mcp_client=mock_mcp, project_id="test", region="us-east5"
+            )
+
+            title = engine.generate_title("What's on my plate today?", "Here's your schedule...")
+            assert title == "Daily Schedule Review"
+
+    def test_generate_title_calls_api_without_tools(self):
+        with patch("local_agent.query.engine.AnthropicVertex") as mock_vertex:
+            mock_text_block = MagicMock()
+            mock_text_block.type = "text"
+            mock_text_block.text = "Title"
+
+            mock_response = MagicMock()
+            mock_response.content = [mock_text_block]
+            mock_vertex.return_value.messages.create.return_value = mock_response
+
+            mock_mcp = MagicMock()
+            mock_mcp.get_claude_tools.return_value = []
+            engine = QueryEngine(
+                mcp_client=mock_mcp, project_id="test", region="us-east5"
+            )
+
+            engine.generate_title("question", "answer")
+
+            call_kwargs = mock_vertex.return_value.messages.create.call_args.kwargs
+            assert "tools" not in call_kwargs
+            assert call_kwargs["max_tokens"] <= 30
+
+    def test_generate_title_strips_whitespace_and_quotes(self):
+        with patch("local_agent.query.engine.AnthropicVertex") as mock_vertex:
+            mock_text_block = MagicMock()
+            mock_text_block.type = "text"
+            mock_text_block.text = '  "Some Title"  '
+
+            mock_response = MagicMock()
+            mock_response.content = [mock_text_block]
+            mock_vertex.return_value.messages.create.return_value = mock_response
+
+            mock_mcp = MagicMock()
+            mock_mcp.get_claude_tools.return_value = []
+            engine = QueryEngine(
+                mcp_client=mock_mcp, project_id="test", region="us-east5"
+            )
+
+            title = engine.generate_title("q", "a")
+            assert title == "Some Title"
