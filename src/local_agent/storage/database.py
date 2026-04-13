@@ -190,3 +190,33 @@ def init_schema(conn: sqlite3.Connection) -> None:
         """)
         conn.execute("PRAGMA user_version = 7")
         conn.commit()
+
+    # Version 7 -> 8: Add conversations and chat_messages tables
+    if current_version < 8:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS conversations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_email TEXT NOT NULL,
+                title TEXT,
+                created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
+                updated_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_conversations_user
+                ON conversations(user_email, updated_at DESC);
+
+            CREATE TABLE IF NOT EXISTS chat_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                conversation_id INTEGER NOT NULL,
+                role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+                content TEXT NOT NULL,
+                meeting_context TEXT,
+                created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
+                FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_chat_messages_conversation
+                ON chat_messages(conversation_id, created_at);
+        """)
+        conn.execute("PRAGMA user_version = 8")
+        conn.commit()
