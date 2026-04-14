@@ -2,6 +2,72 @@
 import streamlit as st
 
 
+@st.dialog("New Quick Prompt")
+def _add_prompt_dialog():
+    """Modal dialog for adding a new quick prompt."""
+    from local_agent.config import add_quick_prompt
+
+    st.text_input(
+        "Summary",
+        placeholder="Short label shown on Dashboard",
+        key="dlg_prompt_summary",
+    )
+    st.text_area(
+        "Prompt",
+        placeholder="Full prompt sent to chat (can be detailed)",
+        key="dlg_prompt_text",
+        height=120,
+    )
+
+    col1, col2 = st.columns(2)
+    with col1:
+        if st.button("Add", type="primary", use_container_width=True):
+            text = st.session_state.dlg_prompt_text.strip()
+            summary = st.session_state.dlg_prompt_summary.strip()
+            if text:
+                add_quick_prompt(text, source="user", summary=summary)
+                st.rerun()
+            else:
+                st.warning("Prompt text is required.")
+    with col2:
+        if st.button("Cancel", use_container_width=True):
+            st.rerun()
+
+
+@st.dialog("Edit Quick Prompt")
+def _edit_prompt_dialog(index: int, prompt: dict):
+    """Modal dialog for editing an existing quick prompt."""
+    from local_agent.config import update_quick_prompt
+
+    summary = prompt.get("summary") or prompt["text"]
+
+    st.text_input(
+        "Summary",
+        value=summary,
+        key="dlg_edit_summary",
+    )
+    st.text_area(
+        "Prompt",
+        value=prompt["text"],
+        key="dlg_edit_text",
+        height=120,
+    )
+
+    col1, col2 = st.columns(2)
+    with col1:
+        if st.button("Save", type="primary", use_container_width=True):
+            text = st.session_state.dlg_edit_text.strip()
+            new_summary = st.session_state.dlg_edit_summary.strip()
+            if text:
+                update_quick_prompt(index, summary=new_summary or text, text=text)
+                st.rerun()
+            else:
+                st.warning("Prompt text is required.")
+    with col2:
+        if st.button("Cancel", use_container_width=True):
+            st.rerun()
+
+
 def _render_status_badge(service: str, conn):
     """Render status badge for integration tab."""
     from local_agent.config import get_integration_enabled
@@ -70,7 +136,7 @@ def settings_page():
         get_user_timezone, set_user_timezone,
         get_personality_text, set_personality_text,
         get_integration_enabled, set_integration_enabled,
-        get_quick_prompts, set_quick_prompts, add_quick_prompt, remove_quick_prompt
+        get_quick_prompts, set_quick_prompts, remove_quick_prompt
     )
     from local_agent.storage.models import save_credential, get_credential
     from local_agent.integrations.jira import test_jira_connection
@@ -167,7 +233,12 @@ def settings_page():
             set_personality_text(st.session_state.personality_text)
             st.success("Personality saved")
 
-        st.markdown("<div class='section-divider'>Quick Ask Prompts</div>", unsafe_allow_html=True)
+        _qa_label, _qa_btn = st.columns([4, 1], vertical_alignment="center")
+        with _qa_label:
+            st.markdown("<div class='section-divider'>Quick Ask Prompts</div>", unsafe_allow_html=True)
+        with _qa_btn:
+            if st.button(":material/add: Add", key="add_prompt_btn", type="primary"):
+                _add_prompt_dialog()
 
         st.markdown(
             "<p style='font-size: 0.85rem; opacity: 0.5; margin-bottom: 0.75rem;'>"
@@ -176,32 +247,34 @@ def settings_page():
         )
 
         prompts = get_quick_prompts()
-        prompts_changed = False
 
         for i, prompt in enumerate(prompts):
-            _p_col, _del_col = st.columns([6, 1], vertical_alignment="center")
-            with _p_col:
-                source_badge = ""
-                if prompt.get("source") == "ai":
-                    source_badge = " :material/smart_toy:"
-                st.markdown(f":material/chat: {prompt['text']}{source_badge}")
-            with _del_col:
-                if st.button(":material/close:", key=f"del_prompt_{i}", type="tertiary"):
-                    remove_quick_prompt(i)
-                    st.rerun()
+            summary = prompt.get("summary") or prompt["text"]
+            source_badge = ""
+            if prompt.get("source") == "ai":
+                source_badge = (
+                    '<span style="font-size:0.7rem;background:rgba(91,164,181,0.12);'
+                    'color:var(--accent-teal);padding:2px 8px;border-radius:999px;'
+                    'border:1px solid rgba(91,164,181,0.25);margin-left:0.5rem;">AI</span>'
+                )
 
-        # Add new prompt
-        _add_col, _btn_col = st.columns([5, 1], vertical_alignment="bottom")
-        with _add_col:
-            new_prompt = st.text_input(
-                "New prompt", placeholder="e.g., Summarize yesterday's emails",
-                key="new_quick_prompt", label_visibility="collapsed"
-            )
-        with _btn_col:
-            if st.button(":material/add:", key="add_prompt_btn", type="primary") and new_prompt:
-                add_quick_prompt(new_prompt, source="user")
-                del st.session_state["new_quick_prompt"]
-                st.rerun()
+            with st.container(border=True, key=f"prompt_container_{i}"):
+                _card_col, _e_col, _d_col = st.columns(
+                    [20, 1, 1], gap="small", vertical_alignment="center"
+                )
+                with _card_col:
+                    st.markdown(
+                        f'<div class="prompt-card-summary">{summary}{source_badge}</div>'
+                        f'<div class="prompt-card-text">{prompt["text"]}</div>',
+                        unsafe_allow_html=True,
+                    )
+                with _e_col:
+                    if st.button(":material/edit:", key=f"edit_prompt_{i}", type="secondary"):
+                        _edit_prompt_dialog(i, prompt)
+                with _d_col:
+                    if st.button(":material/delete:", key=f"del_prompt_{i}", type="secondary"):
+                        remove_quick_prompt(i)
+                        st.rerun()
 
     # --- Tab 2: General (System Status) ---
     with tab2:

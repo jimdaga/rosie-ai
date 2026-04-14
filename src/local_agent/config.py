@@ -97,9 +97,9 @@ def set_personality_text(text: str):
 
 
 _DEFAULT_QUICK_PROMPTS = [
-    {"text": "Team discussions this week", "source": "default"},
-    {"text": "Recent emails about deadlines", "source": "default"},
-    {"text": "Action items from meetings", "source": "default"},
+    {"summary": "Team discussions", "text": "Team discussions this week", "source": "default"},
+    {"summary": "Deadline emails", "text": "Recent emails about deadlines", "source": "default"},
+    {"summary": "Meeting action items", "text": "Action items from meetings", "source": "default"},
 ]
 
 
@@ -127,16 +127,32 @@ def set_quick_prompts(prompts: list[dict]):
     _save_config(config)
 
 
-def add_quick_prompt(text: str, source: str = "user"):
+def add_quick_prompt(text: str, source: str = "user", summary: str = ""):
     """Add a new Quick Ask prompt.
 
     Args:
-        text: Prompt text
+        text: Full prompt text sent to chat
         source: Origin — 'user', 'ai', or 'default'
+        summary: Short label shown on the dashboard (defaults to text if empty)
     """
     prompts = get_quick_prompts()
-    prompts.append({"text": text, "source": source})
+    prompts.append({"summary": summary or text, "text": text, "source": source})
     set_quick_prompts(prompts)
+
+
+def update_quick_prompt(index: int, summary: str, text: str):
+    """Update an existing Quick Ask prompt.
+
+    Args:
+        index: Prompt index to update
+        summary: New summary label
+        text: New full prompt text
+    """
+    prompts = get_quick_prompts()
+    if 0 <= index < len(prompts):
+        prompts[index]["summary"] = summary
+        prompts[index]["text"] = text
+        set_quick_prompts(prompts)
 
 
 def remove_quick_prompt(index: int):

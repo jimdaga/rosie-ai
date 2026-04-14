@@ -530,6 +530,40 @@ div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid=
 .meeting-pill .pill-time { opacity: 0.7; }
 .meeting-pill .pill-title { font-weight: 500; }
 
+/* ========== Section 7b: Chat History Sidebar ========== */
+/* Chat page sidebar: remove top clipping from first column */
+[data-testid="stHorizontalBlock"]:first-of-type > [data-testid="stColumn"]:first-child {
+    overflow: visible;
+    padding-top: 0;
+}
+
+/* Chat sidebar conversation buttons: subtle, text-like appearance */
+[data-testid="stColumn"]:first-child button[data-testid="stBaseButton-tertiary"][key^="conv_"],
+[data-testid="stColumn"]:first-child button[kind="tertiary"][key^="conv_"] {
+    font-size: 0.82rem;
+    text-align: left;
+    justify-content: flex-start;
+    padding: 0.4rem 0.6rem;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    opacity: 0.7;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+[data-testid="stColumn"]:first-child button[data-testid="stBaseButton-tertiary"][key^="conv_"]:hover,
+[data-testid="stColumn"]:first-child button[kind="tertiary"][key^="conv_"]:hover {
+    background: rgba(128, 128, 128, 0.12);
+    opacity: 1;
+}
+/* Active conversation: subtle highlight instead of button look */
+[data-testid="stColumn"]:first-child button[data-testid="stBaseButton-tertiary"][key^="conv_"].active-conv {
+    background: rgba(59, 107, 165, 0.18);
+    opacity: 1;
+    font-weight: 500;
+}
+
 /* ========== Section 8: Skeleton Loaders ========== */
 .skeleton {
     background: linear-gradient(90deg, rgba(200, 200, 200, 0.15) 0%, rgba(200, 200, 200, 0.25) 50%, rgba(200, 200, 200, 0.15) 100%);
@@ -782,6 +816,38 @@ div[data-testid="stColumn"]:first-child div[role="tabpanel"] button[data-testid=
     font-weight: 600;
     font-size: 0.9rem;
     flex: 1;
+}
+
+/* Quick Prompt Cards (Settings page) */
+.prompt-card-summary {
+    font-weight: 600;
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+}
+
+.prompt-card-text {
+    font-size: 0.8rem;
+    opacity: 0.5;
+    margin-top: 0.3rem;
+    margin-bottom: 0.5rem;
+    line-height: 1.4;
+}
+
+/* Prompt card action buttons — blue outlined icon buttons inside card */
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.prompt-card-summary) button[kind="secondary"] {
+    border: 1px solid rgba(59, 107, 165, 0.45) !important;
+    border-radius: 6px !important;
+    color: var(--primary-blue) !important;
+    background: rgba(59, 107, 165, 0.08) !important;
+    padding: 0.35rem 0.5rem !important;
+    font-size: 0.85rem !important;
+    min-height: unset !important;
+    transition: all var(--transition-quick) !important;
+}
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.prompt-card-summary) button[kind="secondary"]:hover {
+    background: rgba(59, 107, 165, 0.2) !important;
+    border-color: var(--primary-blue) !important;
 }
 </style>
 """

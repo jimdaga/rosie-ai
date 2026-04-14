@@ -103,8 +103,8 @@ def home_page():
     # Stat cards with secondary info (ROSA-style)
     stats = [
         ("IN PROGRESS", str(todo_counts['in_progress']), "var(--primary-blue)", ""),
-        ("PENDING", str(todo_counts['pending']), "var(--accent-teal)", ""),
-        ("NEXT MEETING", next_meeting_display, "var(--text-color)", next_meeting_name),
+        ("PENDING", str(todo_counts['pending']), "#9575CD", ""),
+        ("NEXT MEETING", next_meeting_display, "#fbbc04", next_meeting_name),
         ("MCP SERVERS", mcp_display, "var(--success-green)", "connected"),
     ]
 
@@ -118,6 +118,57 @@ def home_page():
                     f"<div style='font-size:0.75rem;opacity:0.4;margin-top:0.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'>{secondary or '&nbsp;'}</div>",
                     unsafe_allow_html=True,
                 )
+
+    # CSS-only colored top borders for stat cards (survives Streamlit reruns)
+    # Targets the first 4-column row's bordered containers by column position
+    _stat_row = '[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(4):last-child)'
+    # Target only the inner bordered stVerticalBlock (not the outer wrapper)
+    _bordered = '[data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"]'
+    _shadow = "0 2px 6px rgba(0,0,0,0.18), 0 1px 2px rgba(0,0,0,0.12)"
+    _hover_shadow = "0 4px 12px rgba(0,0,0,0.25), 0 2px 4px rgba(0,0,0,0.15)"
+    st.html(f"""<style>
+    /* Stat card accent bars + shadow */
+    {_stat_row} > [data-testid="stColumn"]:nth-child(1) {_bordered} {{
+        box-shadow: inset 0 3px 0 0 var(--primary-blue), {_shadow} !important;
+    }}
+    {_stat_row} > [data-testid="stColumn"]:nth-child(2) {_bordered} {{
+        box-shadow: inset 0 3px 0 0 #9575CD, {_shadow} !important;
+    }}
+    {_stat_row} > [data-testid="stColumn"]:nth-child(3) {_bordered} {{
+        box-shadow: inset 0 3px 0 0 #fbbc04, {_shadow} !important;
+    }}
+    {_stat_row} > [data-testid="stColumn"]:nth-child(4) {_bordered} {{
+        box-shadow: inset 0 3px 0 0 var(--success-green), {_shadow} !important;
+    }}
+
+    /* Hover lift for stat cards */
+    {_stat_row} > [data-testid="stColumn"] {_bordered}:hover {{
+        transform: translateY(-1px);
+    }}
+
+    /* Quick Ask accent + shadow */
+    {_bordered}:has([data-testid="stTextInput"]) {{
+        box-shadow: inset 0 3px 0 0 var(--accent-teal), {_shadow} !important;
+    }}
+
+    /* Schedule tile accent + shadow */
+    {_bordered}:has(a[href*="google.com/calendar"]) {{
+        box-shadow: inset 0 3px 0 0 var(--accent-teal), {_shadow} !important;
+    }}
+
+    /* Tasks tile accent + shadow */
+    {_bordered}:has([data-testid="stBaseButton-primary"]) {{
+        box-shadow: inset 0 3px 0 0 var(--accent-teal), {_shadow} !important;
+    }}
+
+    /* Hover lift for content tiles */
+    {_bordered}:has([data-testid="stTextInput"]):hover,
+    {_bordered}:has(a[href*="google.com/calendar"]):hover,
+    {_bordered}:has([data-testid="stBaseButton-primary"]):hover {{
+        box-shadow: inset 0 3px 0 0 var(--accent-teal), {_hover_shadow} !important;
+        transform: translateY(-1px);
+    }}
+    </style>""")
 
     # --- Quick Ask section ---
     st.markdown("<div class='section-divider'>Quick Ask</div>", unsafe_allow_html=True)
@@ -140,11 +191,14 @@ def home_page():
 
         quick_prompts = get_quick_prompts()
         if quick_prompts:
-            chip_cols = st.columns(len(quick_prompts))
-            for i, prompt in enumerate(quick_prompts):
-                with chip_cols[i]:
-                    if st.button(f":material/chat: {prompt['text']}", key=f"suggest_{i}", use_container_width=True):
-                        _navigate_to_chat(prompt['text'])
+            for row_start in range(0, len(quick_prompts), 3):
+                row = quick_prompts[row_start:row_start + 3]
+                chip_cols = st.columns(3)
+                for j, prompt in enumerate(row):
+                    with chip_cols[j]:
+                        label = prompt.get("summary") or prompt["text"]
+                        if st.button(f":material/chat: {label}", key=f"suggest_{row_start + j}", use_container_width=True):
+                            _navigate_to_chat(prompt['text'])
 
     # --- Calendar + Tasks section ---
     st.markdown("<div class='section-divider'>Today</div>", unsafe_allow_html=True)
@@ -310,11 +364,10 @@ def _show_calendar_error(e: Exception):
 
 
 def _navigate_to_chat(question: str):
-    """Store question in session state and navigate to chat page."""
-    if "messages" not in st.session_state:
-        st.session_state.messages = []
-    st.session_state.messages.append({"role": "user", "content": question})
+    """Store question in session state and navigate to chat page as a new conversation."""
+    st.session_state.messages = [{"role": "user", "content": question}]
     st.session_state["_pending_query"] = question
+    st.session_state["_quick_ask"] = True
     st.switch_page(st.session_state["_page_chat"])
 
 

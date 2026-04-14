@@ -201,8 +201,6 @@ def calendar_page():
 
 def _navigate_to_chat_meeting(summary: str, time_str: str, date_str: str = ""):
     """Navigate to chat with a meeting summary prompt and context pill."""
-    if "messages" not in st.session_state:
-        st.session_state.messages = []
     if date_str:
         question = f"Summarize this meeting for me: {summary} on {date_str}"
     else:
@@ -211,6 +209,7 @@ def _navigate_to_chat_meeting(summary: str, time_str: str, date_str: str = ""):
         "title": summary,
         "time": time_str,
     }
-    st.session_state.messages.append({"role": "user", "content": question})
+    st.session_state.messages = [{"role": "user", "content": question}]
     st.session_state["_pending_query"] = question
+    st.session_state["_quick_ask"] = True
     st.switch_page(st.session_state["_page_chat"])
